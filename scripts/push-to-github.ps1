@@ -1,5 +1,5 @@
 param(
-    [string]$Repository = 'https://github.com/srivarshan3005-oss/EMBERWAKE.git'
+    [string]$Repository = 'https://github.com/srivarshan3005-oss/EMBERWAKE_GAME.git'
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
@@ -44,4 +44,4 @@ git push -u origin main
 if ($LASTEXITCODE -ne 0) { throw 'Push failed. Confirm the public GitHub repository exists and GitHub authentication is complete.' }
 Write-Host 'Source pushed. GitHub Actions will now run tests and the Pages deployment workflow.' -ForegroundColor Green
 Write-Host 'After the deploy workflow succeeds, your shareable game link is:' -ForegroundColor Cyan
-Write-Host 'https://srivarshan3005-oss.github.io/EMBERWAKE/' -ForegroundColor Cyan
+Write-Host 'https://srivarshan3005-oss.github.io/EMBERWAKE_GAME/' -ForegroundColor Cyan
