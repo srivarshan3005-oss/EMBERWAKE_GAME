@@ -1,0 +1,89 @@
+# EMBERWAKE v0.6.1 — Windows 11 Setup
+
+## Requirements
+
+- Windows 11 64-bit.
+- Node.js 22 LTS (22.12 or newer) or Node.js 20.19 or newer.
+- npm 10 or newer.
+- A modern desktop browser with WebGL enabled.
+- Internet access for the first `npm ci`; the runtime does not require a paid service or API.
+
+## Install and launch
+
+1. Extract the release ZIP to a normal writable folder.
+2. Open PowerShell in the extracted `EMBERWAKE` directory.
+3. Check versions:
+
+```powershell
+node --version
+npm --version
+```
+
+4. Install exactly the versions pinned in the lockfile:
+
+```powershell
+npm ci
+```
+
+5. Launch using the repository's checked-in helper:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\scripts\run.ps1
+```
+
+6. Open the exact `Local` URL Vite prints. Use the URL it outputs rather than guessing a port.
+7. Stop the local server with `Ctrl+C`.
+
+## Manual development commands
+
+```powershell
+npm run dev -- --host 127.0.0.1
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run preview -- --host 127.0.0.1
+```
+
+Only run commands that are present in `package.json`. The production build is emitted to `dist/`.
+
+## Controls recorded in the current project
+
+| Key | Action |
+|---|---|
+| WASD | Move |
+| Mouse | Look |
+| Shift | Sprint |
+| Space | Jump |
+| Ctrl | Crouch |
+| E | Interact |
+| I | Inventory |
+| C | Crafting |
+| T | Research |
+| B | Settlement |
+| G | Building controls |
+| J | Quest journal |
+| M | Exploration sites/map panel |
+| Esc | Pause |
+
+The in-game help panels may show additional panel shortcuts.
+
+## Saves and profile
+
+Profiles and saves are local to the browser origin. They are not online accounts and are not synchronized between browsers or devices. Browser storage can be cleared or evicted; export important world saves from the in-game pause menu and keep an independent backup.
+
+## Troubleshooting
+
+- **Node version error:** install Node.js 22 LTS or a supported 20.19+ build, reopen PowerShell and retry.
+- **`npm ci` fails:** keep `package-lock.json`; check network/proxy access and retry. Do not delete the lockfile to work around an install error.
+- **Vite opens but game shows a WebGL error:** update the graphics driver, enable hardware acceleration and use a current Chrome/Edge/Firefox browser.
+- **Blank page or missing assets:** open browser developer tools, inspect the Console/Network panels and verify the project is being served from the Vite URL.
+- **GitHub Pages direct-refresh problem:** confirm the Vite `base` remains `/EMBERWAKE/` and deploy through the included Actions workflow.
+
+This setup file documents how to run the code; it does not claim the current release has been tested on your personal Windows 11 machine.
+
+
+## Zero-cost public GitHub Pages release
+
+The project is configured for a public repository named `EMBERWAKE` owned by `srivarshan3005-oss`. GitHub Pages is static hosting; it does not host a multiplayer server. To publish at no hosting cost, create the public repository first, then run `scripts/push-to-github.ps1`. The script now checks that the destination repository exists and is public before pushing. In GitHub, set **Settings → Pages → Source → GitHub Actions**. Share the Pages URL only after the `Deploy to GitHub Pages` workflow succeeds. The intended URL is `https://srivarshan3005-oss.github.io/EMBERWAKE/`; it is not live merely because the project is configured for it. See `GITHUB_PAGES_RELEASE.md`.

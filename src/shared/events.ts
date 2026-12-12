@@ -1,0 +1,41 @@
+import type { BiomeId, EraId, GamePhase, RegionId, Vec3 } from './types';
+import type { WorldFeature } from './contracts/world';
+
+/**
+ * Canonical event map. Convention: "<domain>:<pastTenseOrNoun>" in camelCase.
+ *
+ * Other teams add their own events WITHOUT editing this file, by declaration merging
+ * from inside their own module:
+ *
+ *   declare module '@/shared/events' {
+ *     interface GameEvents { 'inventory:changed': { itemId: string; delta: number } }
+ *   }
+ */
+export interface GameEvents {
+  'game:phaseChanged': { from: GamePhase; to: GamePhase };
+  'game:started': { seed: number; isNew: boolean };
+  /** A fresh journey has reset its save state and is about to load terrain for this seed. */
+  'world:seedChanged': { seed: number };
+  'game:eraChanged': { from: EraId; to: EraId };
+  'save:completed': { slot: string; reason: 'manual' | 'auto' };
+  'save:failed': { slot: string; error: string };
+  'save:loaded': { slot: string };
+  'player:spawned': { position: Vec3 };
+  /** Local profile appearance selection; this is not an authenticated account identity. */
+  'player:outfitChanged': { color: number };
+  'player:regionChanged': { from: RegionId | null; to: RegionId; isNewDiscovery: boolean };
+  'player:biomeChanged': { from: BiomeId | null; to: BiomeId };
+  'world:ready': { seed: number };
+  'world:chunkLoaded': { cx: number; cz: number; features: readonly WorldFeature[] };
+  'world:chunkUnloaded': { cx: number; cz: number };
+  'world:featureRemoved': { id: string };
+  /** Player pressed interact on a world feature. Claude 2 listens for this to implement gathering. */
+  'world:featureInteracted': { feature: WorldFeature };
+  'world:hourChanged': { hour: number; day: number };
+  'world:dayChanged': { day: number };
+  'interaction:focusChanged': { id: string | null; prompt: string | null };
+  'interaction:performed': { id: string };
+  'ui:toast': { message: string; kind?: 'info' | 'success' | 'warning' };
+  /** Opens the manual-signaling two-player co-op panel. */
+  'multiplayer:open': Record<string, never>;
+}

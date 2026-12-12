@@ -1,0 +1,11 @@
+import type { GameModule } from '@/shared/contracts/module';
+import { ExplorationModule } from './ExplorationModule';
+export { Phase5AdventureModule, Phase5AdventureToken } from './Phase5AdventureModule';
+export { Phase5AdventureSystem } from './Phase5AdventureSystem';
+export type { GiantCreatureState, CreaturePhase, SiegeState, Phase5Save } from './Phase5AdventureSystem';
+export { ExplorationModule, ExpeditionToken } from './ExplorationModule';
+export { ExpeditionSystem } from './ExpeditionSystem';
+export type { IslandRecord, CrewMember, ShipState, ExpeditionSave, VoyageResult, SeaEvent } from './ExpeditionSystem';
+export { ISLAND_BIOMES, WEATHER_DEFINITIONS, SHIP_PARTS } from './definitions';
+export type { IslandBiome, SeaWeather, CrewRole, ShipPart } from './definitions';
+export const explorationModules: readonly GameModule[] = [new ExplorationModule()];
