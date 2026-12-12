@@ -1,40 +1,26 @@
 # Publish EMBERWAKE free on GitHub Pages
 
-This build is configured for the public repository name **`EMBERWAKE`** under **`srivarshan3005-oss`**. GitHub Pages is free for public repositories on GitHub Free. The Vite build path is `/EMBERWAKE/`, matching that repository name.
+This project is hosted in the public repository **`EMBERWAKE_GAME`** under **`srivarshan3005-oss`**. GitHub Pages is available at no hosting charge for public repositories on GitHub Free, subject to GitHub plan limits and policies. The Vite build path is `/EMBERWAKE_GAME/`, matching this repository name.
 
 ## One-time repository setup
 
 1. Sign in to GitHub as `srivarshan3005-oss`.
-2. Create a **new public repository** named exactly `EMBERWAKE`.
-3. Do not add a README, license or `.gitignore` at repository creation; this project already contains those files.
-4. Extract this ZIP to a folder on the Windows laptop.
-5. Open PowerShell in that extracted folder and run:
+2. Open the existing public repository: https://github.com/srivarshan3005-oss/EMBERWAKE_GAME
+3. In **Settings → Pages**, under **Build and deployment**, set **Source** to **GitHub Actions**.
+4. Open **Actions** and confirm **Deploy to GitHub Pages** completes successfully.
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\scripts\push-to-github.ps1
-```
+The included deploy workflow runs project-integrity checks, type checking, lint, tests and the Vite production build before publishing `dist/`.
 
-The script uses Git Credential Manager / your existing Git for Windows authentication; it does not store a GitHub token in the project. To use a different repository, pass its `.git` URL:
+The public game URL, once deployment succeeds, is:
 
-```powershell
-.\scripts\push-to-github.ps1 -Repository 'https://github.com/OWNER/REPOSITORY.git'
-```
+`https://srivarshan3005-oss.github.io/EMBERWAKE_GAME/`
 
-## Enable Pages once
+Do not share the game URL as live until the deployment workflow finishes successfully. Every later push to `main` triggers another deployment.
 
-Open the repository's **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**. The included deploy workflow runs typecheck, lint, tests and the Vite production build before publishing `dist/`.
+## Cost and limitations
 
-The initial URL, once the workflow succeeds, is:
+The project, workflow and public Pages site do not require a paid game server or paid API. No third-party game backend is included. GitHub Pages hosting is subject to GitHub's service availability, account/repository status, plan limits and terms; a public URL is not a guarantee of permanent hosting forever.
 
-`https://srivarshan3005-oss.github.io/EMBERWAKE/`
+## If deployment fails
 
-Check the Actions tab. Do not share the link as published until **Deploy to GitHub Pages** finishes successfully. Every later push to `main` redeploys the site.
-
-## Cost and permanence
-
-The project code, npm dependencies, GitHub Actions workflow and public GitHub Pages path do not require a paid game server or paid API. GitHub Pages is available for public repositories on GitHub Free, subject to GitHub plan limits and policies. No third-party game backend is included. A public URL is not a guarantee of permanent hosting forever: GitHub controls service availability, account/repository status, plan limits and terms.
-
-## If first deployment fails
-
-Open **Actions**, select the failed workflow run and read the first failing step. A failed CI check prevents deployment on purpose. Fix the reported issue, commit and push again. The `scripts/verify.ps1` script runs the same local quality gates after dependencies have installed.
+Open **Actions**, select the failed workflow run and inspect the first failing step. A failed quality check prevents deployment intentionally. If the failure is at **Configure GitHub Pages**, verify that **Settings → Pages → Source** is set to **GitHub Actions**. Fix the reported issue, commit and push again.
