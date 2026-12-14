@@ -35,6 +35,10 @@ export class SaveManager implements ISaveService {
   lastLoadErrors: string[] = [];
   private readonly saveables = new Map<string, Saveable>();
   private pending: SaveEnvelope | null = null;
+  private readonly suspensions = new Set<string>();
+  /** Serializes storage access: autosave, pause-save and manual save can never interleave their writes. */
+  private queue: Promise<unknown> = Promise.resolve();
+  private warnings: string[] = [];
 
   constructor(
     private readonly storage: SaveStorage,
@@ -45,6 +49,28 @@ export class SaveManager implements ISaveService {
 
   get activeSlot(): string {
     return this.selectedSlot;
+  }
+
+  get suspended(): boolean {
+    return this.suspensions.size > 0;
+  }
+
+  get lastSaveWarnings(): readonly string[] {
+    return this.warnings;
+  }
+
+  suspend(owner: string): void {
+    this.suspensions.add(owner);
+  }
+
+  resume(owner: string): void {
+    this.suspensions.delete(owner);
+  }
+
+  private enqueue<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job, job);
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   setActiveSlot(slot: string): void {
@@ -69,15 +95,33 @@ export class SaveManager implements ISaveService {
     if (section) this.apply(saveable, section);
   }
 
-  async save(slot: string = this.selectedSlot, reason: 'manual' | 'auto' = 'manual'): Promise<boolean> {
+  save(slot: string = this.selectedSlot, reason: 'manual' | 'auto' = 'manual'): Promise<boolean> {
+    if (this.suspended) return Promise.resolve(false); // e.g. a match is running: the journey slot stays untouched
+    return this.enqueue(() => this.writeSave(slot, reason));
+  }
+
+  private async writeSave(slot: string, reason: 'manual' | 'auto'): Promise<boolean> {
+    if (this.suspended) return false;
     try {
       const sections: Record<string, SaveSection> = {};
+      const warnings: string[] = [];
+      let previous: SaveEnvelope | null | undefined;
       for (const s of this.saveables.values()) {
-        // JSON round-trip guarantees plain, serializable data and drops accidental class instances.
-        sections[s.saveId] = { version: s.saveVersion, data: JSON.parse(JSON.stringify(s.serialize() ?? null)) };
+        try {
+          // JSON round-trip guarantees plain, serializable data and drops accidental class instances.
+          sections[s.saveId] = { version: s.saveVersion, data: JSON.parse(JSON.stringify(s.serialize() ?? null)) };
+        } catch (err) {
+          // One broken serializer must not destroy the whole save: keep that section's last stored copy.
+          this.log.error(`serializing section "${s.saveId}" failed`, err);
+          warnings.push(s.saveId);
+          if (previous === undefined) previous = await this.storage.get(slot).catch(() => null);
+          const kept = previous && isSaveEnvelope(previous) ? previous.sections[s.saveId] : undefined;
+          if (kept) sections[s.saveId] = kept;
+        }
       }
       const envelope: SaveEnvelope = { format: 'emberwake-save', formatVersion: 1, slot, savedAt: this.now(), sections };
       await this.storage.put(envelope);
+      this.warnings = warnings;
       this.events?.emit('save:completed', { slot, reason });
       return true;
     } catch (err) {
@@ -88,6 +132,7 @@ export class SaveManager implements ISaveService {
   }
 
   async load(slot: string = this.selectedSlot): Promise<boolean> {
+    await this.queue; // never read a slot while a write to it is still in flight
     let envelope: SaveEnvelope | null;
     try {
       envelope = await this.storage.get(slot);
@@ -115,8 +160,8 @@ export class SaveManager implements ISaveService {
     }
   }
 
-  async deleteSave(slot: string = this.selectedSlot): Promise<void> {
-    await this.storage.remove(slot);
+  deleteSave(slot: string = this.selectedSlot): Promise<void> {
+    return this.enqueue(() => this.storage.remove(slot));
   }
 
   async exportSave(slot: string = this.selectedSlot): Promise<string | null> {
@@ -139,7 +184,7 @@ export class SaveManager implements ISaveService {
         format: 'emberwake-save', formatVersion: 1, slot,
         savedAt: parsed.savedAt, sections: parsed.sections,
       };
-      await this.storage.put(imported);
+      await this.enqueue(() => this.storage.put(imported));
       return true;
     } catch (err) {
       this.log.warn('save import rejected', err);
@@ -149,6 +194,7 @@ export class SaveManager implements ISaveService {
 
   resetAll(): void {
     this.pending = null;
+    this.lastLoadErrors = [];
     for (const s of this.saveables.values()) s.reset?.();
   }
 

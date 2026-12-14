@@ -61,6 +61,14 @@ export class HudModule implements GameModule {
     });
   }
 
+  private perfLine(): string {
+    const perf = this.ctx.services.tryGet(Tokens.Perf)?.snapshot;
+    const gfx = this.ctx.services.tryGet(Tokens.Graphics);
+    if (!perf) return '';
+    const heap = perf.heapMb === null ? '' : `  heap ${perf.heapMb.toFixed(0)}MB`;
+    return `\np95 ${perf.frameMsP95.toFixed(1)}ms  hitches ${perf.longFrames}  geo ${perf.geometries} tex ${perf.textures}${heap}` + (gfx ? `\ntier ${gfx.tier}  res ${(gfx.resolutionScale * 100).toFixed(0)}%` : '');
+  }
+
   private showBanner(title: string, subtitle: string): void {
     this.banner.innerHTML = '';
     this.banner.append(document.createTextNode(title.toUpperCase()));
@@ -99,7 +107,7 @@ export class HudModule implements GameModule {
           `pos ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}\n` +
           `${world.getRegionAt(p.x, p.z)} / ${world.getBiomeAt(p.x, p.z)}\n` +
           `seed ${world.seed}  chunks ${w.loadedChunkCount ?? '?'}\n` +
-          `calls ${info.render.calls}  tris ${info.render.triangles}`;
+          `calls ${info.render.calls}  tris ${info.render.triangles}` + this.perfLine();
       }
     }
   }

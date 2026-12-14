@@ -12,6 +12,7 @@ import type { ResourceNode } from '@/gameplay';
 export class ResourceNodeVisualModule implements GameModule {
   readonly id = 'resource-node-visuals';
   readonly dependsOn = ['gameplay', 'player', 'world'] as const;
+  readonly optional = true;
 
   private ctx!: GameContext;
   private readonly root = new THREE.Group();

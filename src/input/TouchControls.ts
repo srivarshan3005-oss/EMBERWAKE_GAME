@@ -4,6 +4,15 @@ const LOOK_SENSITIVITY = 0.0055;
 
 type TouchBinding = { code: string; label: string; description: string; mode: 'hold' | 'tap' };
 
+const QUICK: readonly TouchBinding[] = [
+  { code: 'Touch:gather', label: 'GATHER', description: 'Gather the nearest resource', mode: 'tap' },
+  { code: 'Touch:crafting', label: 'CRAFT', description: 'Open crafting', mode: 'tap' },
+  { code: 'Touch:build', label: 'BUILD', description: 'Open building', mode: 'tap' },
+  { code: 'Touch:inventory', label: 'BAG', description: 'Open inventory', mode: 'tap' },
+  { code: 'Touch:map', label: 'MAP', description: 'Open map', mode: 'tap' },
+  { code: 'Touch:character', label: 'ME', description: 'Open survivor panel', mode: 'tap' },
+];
+
 const ACTIONS: readonly TouchBinding[] = [
   { code: 'Touch:jump', label: 'JUMP', description: 'Jump', mode: 'hold' },
   { code: 'Touch:interact', label: 'USE', description: 'Interact or gather', mode: 'tap' },
@@ -13,6 +22,13 @@ const ACTIONS: readonly TouchBinding[] = [
   { code: 'Touch:crouch', label: 'CROUCH', description: 'Crouch while held', mode: 'hold' },
   { code: 'Touch:sprint', label: 'RUN', description: 'Sprint while held', mode: 'hold' },
   { code: 'Touch:view', label: 'VIEW', description: 'Change camera view', mode: 'tap' },
+  { code: 'Touch:inventory', label: 'BAG', description: 'Open inventory', mode: 'tap' },
+  { code: 'Touch:crafting', label: 'CRAFT', description: 'Open crafting', mode: 'tap' },
+  { code: 'Touch:science', label: 'SCI', description: 'Open science and research', mode: 'tap' },
+  { code: 'Touch:civilization', label: 'CIV', description: 'Open civilization', mode: 'tap' },
+  { code: 'Touch:revival', label: 'HUMAN', description: 'Open Humanity Registry', mode: 'tap' },
+  { code: 'Touch:missions', label: 'QUEST', description: 'Open missions', mode: 'tap' },
+  { code: 'Touch:map', label: 'MAP', description: 'Open full map', mode: 'tap' },
 ];
 
 /** Virtual joystick, right-side camera drag and full action controls for touch devices. */
@@ -50,7 +66,14 @@ export class TouchControls {
     system.className = 'ew-system-pad';
     this.root.appendChild(system);
     this.makeButton(system, 'II', 'Pause game', 'ew-tbtn--pause', 'Touch:pause', 'tap');
+    this.makeButton(system, 'BUILD', 'Open building panel', 'ew-tbtn--quick-build', 'Touch:build', 'tap');
+    this.makeButton(system, 'CHAR', 'Open character customization', 'ew-tbtn--quick-character', 'Touch:character', 'tap');
     this.makeButton(system, 'MENU', 'Open game panels', 'ew-tbtn--menu', 'Touch:frontier', 'tap');
+
+    const quick = document.createElement('div');
+    quick.className = 'ew-quick-pad';
+    this.root.appendChild(quick);
+    for (const q of QUICK) this.makeButton(quick, q.label, q.description, 'ew-tbtn--menu', q.code, q.mode);
 
     const actions = document.createElement('div');
     actions.className = 'ew-action-pad';
@@ -134,7 +157,7 @@ export class TouchControls {
       const e = event as PointerEvent;
       if (e.pointerId !== this.lookId) return;
       e.preventDefault();
-      this.state.addLook((e.clientX - this.lastLook.x) * LOOK_SENSITIVITY, (e.clientY - this.lastLook.y) * LOOK_SENSITIVITY);
+      this.state.addTouchLook((e.clientX - this.lastLook.x) * LOOK_SENSITIVITY, (e.clientY - this.lastLook.y) * LOOK_SENSITIVITY);
       this.lastLook = { x: e.clientX, y: e.clientY };
     });
     const finish = (event: Event): void => {

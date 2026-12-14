@@ -62,4 +62,13 @@ export interface ISaveService {
   /** Reset every registered saveable to its new-game state. */
   resetAll(): void;
   readonly defaultSlot: string;
+  /**
+   * Block every write (manual and automatic) while any owner holds a suspension. Used so a battle royale
+   * match can never overwrite the journey slot. Idempotent per owner.
+   */
+  suspend(owner: string): void;
+  resume(owner: string): void;
+  readonly suspended: boolean;
+  /** Sections whose fresh state could not be serialized in the last save (their previous stored copy was kept). */
+  readonly lastSaveWarnings: readonly string[];
 }

@@ -23,7 +23,18 @@ export class ChunkRenderer {
     this.root.name = 'chunks';
     this.shadows = shadows;
   }
-  private readonly shadows: boolean;
+  private shadows: boolean;
+
+  /** Live shadow toggle: updates future chunks and every already-built terrain/feature mesh. */
+  setShadows(on: boolean): void {
+    this.shadows = on;
+    this.features.setShadows(on);
+    this.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      if (o.userData['terrain'] === true) o.receiveShadow = on;
+      if (o.userData['shadowCaster'] === true) o.castShadow = on;
+    });
+  }
 
   get builtCount(): number {
     return this.built.size;
@@ -68,6 +79,7 @@ export class ChunkRenderer {
       const mesh = new THREE.Mesh(buildChunkGeometry(this.world.terrain, cx, cz), this.terrainMaterial);
       mesh.position.set(cx * CHUNK_SIZE, 0, cz * CHUNK_SIZE);
       mesh.receiveShadow = this.shadows;
+      mesh.userData['terrain'] = true;
       this.root.add(mesh);
       this.built.set(key(cx, cz), { terrain: mesh, features: this.buildFeatures(cx, cz) });
       n++;

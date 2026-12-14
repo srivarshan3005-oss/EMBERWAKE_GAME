@@ -27,3 +27,6 @@ NPC reactions: disasters shock villager morale and cause cooperation (if fed) or
 
 ## Not done
 No voiced/rich dialogue or cutscenes (text only); no UI. Quest text is functional rather than literary. Companion Kairo is the implicit player; Mira, Doran, Sena and Taven appear as villagers with `storyId`.
+
+## Second story line: the Stilling (Humanity Registry)
+Separate from *The Ember Road*, the Humanity Registry (**U**) tracks an original story about petrified humanity: *The Sleepers in the Grass* → *A Question of Stone* → *The First Waking* → … → *The Cradle Protocol* → *The Long Waking*, plus side, exploration, science, settlement and character missions. Details in `docs/HUMAN_REVIVAL_AND_RESTORATION.md`.

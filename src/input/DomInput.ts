@@ -2,6 +2,20 @@ import type { InputState } from './InputState';
 
 const LOOK_SENSITIVITY = 0.0023;
 
+/** True when the event target is somewhere the player types or operates a form control. */
+export function isEditableTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== 'string') return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag === 'INPUT') {
+    const type = (el as HTMLInputElement).type;
+    return !['checkbox', 'radio', 'button', 'range', 'submit', 'reset', 'file', 'color'].includes(type);
+  }
+  return false;
+}
+
 /** Attaches browser keyboard/mouse listeners to an InputState. */
 export class DomInput {
   private lastEscapeKey = 0;
@@ -18,6 +32,7 @@ export class DomInput {
     };
     on('keydown', (e) => {
       if (e.repeat) return;
+      if (isEditableTarget(e.target) && e.code !== 'Escape') return;
       if (e.code === 'Escape') this.lastEscapeKey = performance.now();
       if (this.state.isBoundCode(e.code)) e.preventDefault();
       this.state.keyDown(e.code);

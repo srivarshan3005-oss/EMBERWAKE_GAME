@@ -64,7 +64,7 @@ export function validateScienceContent(
   unique('recipe', recipes.map((r) => r.id));
   unique('experiment', experiments.map((e) => e.id));
   const techIds = new Set(techs.map((t) => t.id));
-  const stations = new Set<StationId>(['hand', 'campfire', 'drying_rack', 'workbench', 'kiln', 'furnace', 'forge', 'research_table', 'laboratory']);
+  const stations = new Set<StationId>(['hand', 'campfire', 'drying_rack', 'workbench', 'kiln', 'furnace', 'forge', 'research_table', 'laboratory', 'revival_basin']);
   const checkStacks = (owner: string, stacks: readonly { itemId: string; count: number }[]): void => {
     for (const stack of stacks) {
       if (!itemExists(stack.itemId)) errors.push(`${owner}: unknown item ${stack.itemId}`);

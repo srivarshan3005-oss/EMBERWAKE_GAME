@@ -93,7 +93,7 @@ describe('static data integrity', () => {
     RECIPE_DEFS.forEach((r) => r.outputs.forEach((o) => sources.add(o.itemId)));
     CROP_DEFS.forEach((c) => { c.produce.forEach((y) => sources.add(y.itemId)); sources.add(c.seedItem); });
     EXPERIMENT_DEFS.forEach((e) => (e.rewards ?? []).forEach((o) => sources.add(o.itemId)));
-    const external = new Set(['raw_meat', 'hide']); // supplied by Claude 3's wildlife (Phase 9)
+    const external = new Set(['raw_meat', 'hide', 'stone_sample']); // wildlife (Phase 9); tissue samples come from petrified humans (revival system)
     const unobtainable = ITEM_DEFS.map((i) => i.id).filter((id) => !sources.has(id) && !external.has(id));
     expect(unobtainable).toEqual([]);
   });

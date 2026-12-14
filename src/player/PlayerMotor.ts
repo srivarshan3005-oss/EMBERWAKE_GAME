@@ -16,6 +16,8 @@ export interface MotorInput {
   sprint: boolean;
   jump: boolean;
   crouch?: boolean;
+  /** While swimming, descend below the surface. */
+  dive?: boolean;
 }
 
 export interface MotorState {
@@ -28,6 +30,7 @@ export interface MotorState {
   sprinting: boolean;
   moving: boolean;
   crouched: boolean;
+  diving: boolean;
 }
 
 export interface MotorModifiers {
@@ -56,7 +59,7 @@ export const MOTOR = {
 } as const;
 
 export function createMotorState(x: number, y: number, z: number): MotorState {
-  return { x, y, z, vx: 0, vy: 0, vz: 0, yaw: 0, grounded: false, swimming: false, sprinting: false, moving: false, crouched: false };
+  return { x, y, z, vx: 0, vy: 0, vz: 0, yaw: 0, grounded: false, swimming: false, sprinting: false, moving: false, crouched: false, diving: false };
 }
 
 /** Pure character physics: no DOM, no Three.js. Deterministic for a given input stream. */
@@ -78,10 +81,12 @@ export function stepMotor(s: MotorState, input: MotorInput, world: MotorWorld, m
   }
   s.moving = wlen > 0.05;
   s.crouched = Boolean(input.crouch && s.grounded && !s.swimming);
+  s.diving = Boolean(input.dive && s.swimming);
   s.sprinting = input.sprint && s.moving && !s.swimming && !s.crouched && mods.sprintAllowed;
 
   let speed = s.swimming ? MOTOR.swimSpeed : s.sprinting ? MOTOR.sprintSpeed : s.crouched ? MOTOR.walkSpeed * 0.42 : MOTOR.walkSpeed;
   if (wading) speed *= MOTOR.wadeFactor;
+  if (s.diving) speed *= 0.85;
   speed *= mods.speedMultiplier;
 
   const rate = s.grounded || s.swimming ? MOTOR.groundAccel : MOTOR.airAccel;
@@ -123,7 +128,7 @@ export function stepMotor(s: MotorState, input: MotorInput, world: MotorWorld, m
   const ground = world.getHeightAt(s.x, s.z);
   if (s.swimming) {
     s.grounded = false;
-    const target = world.waterLevel - 1.0; // feet depth that keeps the head above water
+    const target = s.diving ? Math.max(ground + 0.1, world.waterLevel - 3.4) : world.waterLevel - 1.0; // surface keeps the head above water
     s.vy += (input.jump ? 5 : (target - s.y) * 6 - s.vy * 0.5) * dt * 4;
     s.vy = clamp(s.vy, -6, 6);
     s.y = Math.max(s.y + s.vy * dt, ground);

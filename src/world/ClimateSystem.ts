@@ -33,11 +33,11 @@ export interface ClimateWorld {
 const SEASON_TEMPERATURE: Record<ClimateSeason, number> = { spring: 2, summer: 8, autumn: 0, winter: -8 };
 const BIOME_TEMPERATURE: Record<BiomeId, number> = {
   rainforest: 24, highland: 10, alpine: 2, fertile_valley: 19, riverbank: 21,
-  beach: 23, shallows: 22, deep_water: 16, grassland: 18, wetland: 22, ruins: 17,
+  beach: 23, shallows: 22, deep_water: 16, grassland: 18, wetland: 22, ruins: 17, desert: 31,
 };
 const BIOME_RAIN_CHANCE: Record<BiomeId, number> = {
   rainforest: 0.56, highland: 0.32, alpine: 0.34, fertile_valley: 0.38, riverbank: 0.45,
-  beach: 0.34, shallows: 0.30, deep_water: 0.32, grassland: 0.25, wetland: 0.60, ruins: 0.18,
+  beach: 0.34, shallows: 0.30, deep_water: 0.32, grassland: 0.25, wetland: 0.60, ruins: 0.18, desert: 0.04,
 };
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 

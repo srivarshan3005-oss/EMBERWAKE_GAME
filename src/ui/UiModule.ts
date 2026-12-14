@@ -41,18 +41,32 @@ export const UI_CSS = `
 .ew-menu-slot-status{font:11px/1.5 system-ui;color:rgba(243,232,213,.66);margin:-7px 0 2px;max-width:320px}
 .ew-root.ew-reduced-motion *, .ew-root.ew-reduced-motion *::before, .ew-root.ew-reduced-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 .ew-settings-screen .ew-menu-copy,.ew-info-screen .ew-menu-copy{max-width:620px;text-align:center;line-height:1.8}
+.ew-settings-tabs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0 10px}
+.ew-settings-tabs .ew-btn{min-height:44px}
+.ew-settings-tabs .ew-tab-on{background:rgba(217,177,139,.28);border-color:#f2d3b0}
+.ew-settings-body{width:min(680px,94vw);display:flex;flex-direction:column;gap:2px}
+.ew-setting-row{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:44px;padding:2px 6px;border-bottom:1px solid rgba(255,255,255,.07);font:600 13px system-ui}
+.ew-setting-row input[type=checkbox]{width:24px;height:24px}
+.ew-setting-row .ew-btn{min-width:130px;min-height:40px}
+.ew-setting-slider{display:flex;gap:8px;align-items:center}.ew-setting-slider input{width:min(220px,40vw)}.ew-setting-slider output{min-width:34px;text-align:right}
+.ew-keylist{display:grid;gap:0;margin:8px 0}
+.ew-root.ew-large-text{font-size:118%}.ew-root.ew-large-text .ew-btn,.ew-root.ew-large-text .ew-setting-row{font-size:1.12em}
+.ew-root.ew-large-controls{--touch-size:clamp(58px,15vmin,76px)}.ew-root.ew-large-controls .ew-action-pad{--touch-size:clamp(58px,15vmin,76px)}.ew-root.ew-large-controls .ew-btn{min-height:52px}
+.ew-root.ew-high-contrast{--ew-fg:#fff;color:#fff}.ew-root.ew-high-contrast .ew-panel,.ew-root.ew-high-contrast .ew-screen{background:#000!important;border-color:#fff!important}.ew-root.ew-high-contrast .ew-btn{background:#000!important;color:#fff!important;border:2px solid #fff!important}.ew-root.ew-high-contrast .ew-menu-copy,.ew-root.ew-high-contrast .ew-menu-help{color:#fff!important;opacity:1!important;text-shadow:none!important}
+.ew-root.ew-clear-feedback button:focus-visible,.ew-root.ew-clear-feedback input:focus-visible,.ew-root.ew-clear-feedback select:focus-visible{outline:3px solid #ffd54a!important;outline-offset:3px}.ew-root.ew-clear-feedback button:active{transform:scale(.97);filter:brightness(1.4)}
 .ew-loading-screen .ew-sub{letter-spacing:.24em;color:#dca779}
 @media(max-width:600px){.ew-main-menu{padding:24px;align-items:center;text-align:center}.ew-menu-actions{align-items:center;width:100%}.ew-menu-actions .ew-btn{width:min(100%,290px);text-align:center}.ew-menu-copy{font-size:14px}.ew-menu-help{font-size:10px}}
 
 .ew-touch{position:absolute;inset:0;z-index:20;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
 .ew-touch-zone{position:absolute;top:0;bottom:0;pointer-events:auto;touch-action:none}
 .ew-touch-zone--left{left:0}.ew-touch-zone--right{right:0}
+.ew-quick-pad{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:calc(max(10px,env(safe-area-inset-top,0px)) + 50px);display:flex;gap:6px;flex-wrap:wrap;max-width:58vw;pointer-events:none}
 .ew-system-pad{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:max(10px,env(safe-area-inset-top,0px));display:flex;gap:7px;pointer-events:none}
 .ew-action-pad{--touch-size:clamp(44px,12vmin,58px);position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,var(--touch-size));grid-auto-rows:var(--touch-size);gap:5px;pointer-events:none}
 .ew-tbtn{position:relative;pointer-events:auto;width:var(--touch-size,52px);height:var(--touch-size,52px);min-width:44px;min-height:44px;box-sizing:border-box;border-radius:50%;background:rgba(14,17,22,.72);border:2px solid rgba(255,174,102,.72);color:#fff;font:800 clamp(8px,2.2vmin,11px)/1 system-ui;letter-spacing:.02em;display:flex;align-items:center;justify-content:center;padding:2px;white-space:nowrap;touch-action:none;-webkit-tap-highlight-color:transparent;box-shadow:0 2px 10px #0008}
 .ew-tbtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .ew-tbtn.on{background:rgba(255,138,61,.65);border-color:#ffd1a8;transform:scale(.96)}
-.ew-tbtn--pause,.ew-tbtn--menu{position:relative;width:auto;height:42px;min-width:44px;min-height:42px;border-radius:11px;padding:0 12px;font-size:11px}
+.ew-tbtn--pause,.ew-tbtn--menu,.ew-tbtn--quick-build,.ew-tbtn--quick-character{position:relative;width:auto;height:42px;min-width:44px;min-height:42px;border-radius:11px;padding:0 10px;font-size:10px}
 .ew-stick{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);display:none;pointer-events:none;box-sizing:border-box}
 .ew-stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,138,61,.62);box-shadow:0 2px 10px #0008}
 .ew-frontier-overlay{display:flex;flex-direction:column;min-height:0}
@@ -60,8 +74,95 @@ export const UI_CSS = `
 .ew-frontier-overlay>div:nth-child(2){flex:0 0 auto;min-height:48px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;touch-action:pan-x}
 .ew-frontier-overlay>div:last-child{flex:1 1 auto;min-height:0;height:auto!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 @media(max-width:600px){.ew-frontier-overlay{inset:2vh 2vw!important;border-radius:12px}.ew-frontier-overlay .ew-btn{min-height:44px;touch-action:manipulation}.ew-frontier-overlay>div:first-child{padding:8px 10px!important}.ew-frontier-overlay>div:first-child strong{font-size:10px!important}.ew-frontier-overlay>div:nth-child(2){padding:6px!important}.ew-frontier-overlay>div:nth-child(2) .ew-btn{font-size:11px!important;padding:8px 10px!important}.ew-frontier-overlay>div:last-child{padding:10px!important}}
-@media(max-height:460px){.ew-action-pad{--touch-size:clamp(42px,11vmin,50px);gap:4px}.ew-system-pad{top:max(6px,env(safe-area-inset-top,0px));left:max(6px,env(safe-area-inset-left,0px))}.ew-tbtn--pause,.ew-tbtn--menu{height:38px;min-height:38px}.ew-frontier-overlay{inset:1vh 1vw!important}.ew-frontier-overlay>div:first-child{padding:5px 8px!important}.ew-frontier-overlay>div:nth-child(2){min-height:40px}.ew-frontier-overlay>div:last-child{padding:8px!important}}
+@media(max-height:460px){.ew-action-pad{--touch-size:clamp(42px,11vmin,50px);gap:4px}.ew-system-pad{top:max(6px,env(safe-area-inset-top,0px));left:max(6px,env(safe-area-inset-left,0px))}.ew-tbtn--pause,.ew-tbtn--menu,.ew-tbtn--quick-build,.ew-tbtn--quick-character{height:38px;min-height:38px}.ew-frontier-overlay{inset:1vh 1vw!important}.ew-frontier-overlay>div:first-child{padding:5px 8px!important}.ew-frontier-overlay>div:nth-child(2){min-height:40px}.ew-frontier-overlay>div:last-child{padding:8px!important}}
 @media(orientation:portrait) and (max-width:600px){.ew-action-pad{--touch-size:clamp(46px,11vmin,56px);right:max(8px,env(safe-area-inset-right,0px));bottom:max(8px,env(safe-area-inset-bottom,0px))}}
+
+/* === EMBERWAKE: FRONTIER COMMAND LOBBY / TACTICAL HUD REDESIGN === */
+.ew-root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#f5f7fb}
+.ew-panel{background:rgba(8,13,22,.82);border:1px solid rgba(125,190,221,.22);border-radius:16px;backdrop-filter:blur(18px);box-shadow:0 18px 55px rgba(0,0,0,.42)}
+.ew-main-menu{
+  align-items:flex-start;justify-content:center;text-align:left;
+  padding:clamp(22px,5vw,76px);gap:9px;overflow:hidden;
+  background:
+    radial-gradient(ellipse at 76% 42%,rgba(38,117,151,.25),transparent 36%),
+    linear-gradient(90deg,rgba(3,8,15,.96) 0%,rgba(4,12,21,.86) 38%,rgba(5,13,22,.38) 72%,rgba(3,8,14,.28) 100%),
+    linear-gradient(0deg,rgba(2,7,13,.72),transparent 50%) !important;
+}
+.ew-main-menu:before{
+ content:"EMBERWAKE  /  FRONTIER OPERATIONS                                      SEASON 01  •  OFFLINE WORLD";
+ position:absolute;left:clamp(22px,5vw,76px);right:clamp(22px,5vw,76px);top:clamp(14px,3vh,28px);
+ height:36px;border-bottom:1px solid rgba(180,216,231,.2);
+ color:rgba(218,237,246,.72);font:700 10px/1.2 ui-monospace,monospace;letter-spacing:.2em;
+ display:flex;align-items:flex-start;white-space:pre-wrap;pointer-events:none;
+}
+.ew-main-menu:after{
+ content:"FIELD MAP  /  AUREN\\A\\A  ◈  VERDANT EXPANSE\\A  ───  RIVER BASIN\\A  ◇  IRONBACK RIDGE\\A\\A  DEPLOYMENT STATUS\\A  LOCAL WORLD  •  READY\\A  CONNECTION  •  OFFLINE";
+ white-space:pre;position:absolute;right:clamp(18px,5vw,76px);top:27%;width:min(34vw,390px);min-height:290px;
+ padding:24px;box-sizing:border-box;border:1px solid rgba(135,205,226,.27);border-radius:18px;
+ background:
+  radial-gradient(ellipse at 50% 45%,rgba(55,143,154,.24),transparent 55%),
+  repeating-linear-gradient(0deg,transparent 0 29px,rgba(143,197,210,.08) 30px),
+  repeating-linear-gradient(90deg,transparent 0 29px,rgba(143,197,210,.08) 30px),
+  linear-gradient(145deg,rgba(10,31,43,.82),rgba(4,12,22,.82));
+ box-shadow:0 22px 70px #0008,inset 0 0 45px rgba(64,151,172,.08);
+ color:rgba(217,239,245,.78);font:700 10px/2.2 ui-monospace,monospace;letter-spacing:.13em;
+ text-shadow:0 0 12px rgba(98,205,221,.3);pointer-events:none;
+}
+.ew-menu-eyebrow{font:800 10px system-ui;letter-spacing:.34em;color:#80d7e7;margin-top:24px}
+.ew-menu-title{font-size:clamp(54px,9vw,108px);letter-spacing:.13em;line-height:.9;color:#f5fbff;
+ text-shadow:0 5px 36px #000,0 0 32px rgba(91,199,218,.25)}
+.ew-menu-sub{font:800 clamp(12px,1.8vw,17px) system-ui;letter-spacing:.34em;color:#80d7e7;margin:4px 0 10px}
+.ew-menu-copy{max-width:min(490px,55vw);color:rgba(228,240,246,.8);font:400 clamp(13px,1.4vw,15px)/1.75 system-ui}
+.ew-menu-actions{display:grid;grid-template-columns:repeat(2,minmax(150px,205px));gap:9px;margin:12px 0}
+.ew-menu-actions .ew-btn{
+ min-width:0;width:100%;min-height:48px;text-align:left;padding:12px 14px;border-radius:10px;
+ border:1px solid rgba(131,197,218,.34);background:linear-gradient(135deg,rgba(12,31,44,.88),rgba(8,16,27,.88));
+ color:#eaf7fb;font:800 11px/1.35 system-ui;letter-spacing:.09em;text-transform:uppercase;
+ box-shadow:inset 0 1px rgba(255,255,255,.05),0 8px 20px rgba(0,0,0,.2);transition:transform .18s,border-color .18s,background .18s;
+}
+.ew-menu-actions .ew-btn:first-child{
+ background:linear-gradient(110deg,#1c9bb0,#17647d);border-color:rgba(147,235,246,.8);
+ color:#fff;box-shadow:0 8px 26px rgba(20,139,166,.28),inset 0 1px rgba(255,255,255,.24)
+}
+.ew-menu-actions .ew-btn:hover{transform:translateY(-2px);border-color:#8de4ef;background-color:rgba(29,94,115,.8)}
+.ew-menu-actions .ew-btn:focus-visible{outline:2px solid #a8f0f7;outline-offset:3px}
+.ew-menu-field-label{color:rgba(199,225,235,.75);font-size:9px;letter-spacing:.15em}
+.ew-menu-field-label .ew-input{width:210px;background:rgba(5,15,25,.82);border:1px solid rgba(130,193,213,.3);border-radius:8px;color:#f4fbff}
+.ew-menu-slot-status{color:#91c6d5}
+.ew-menu-help{max-width:600px;color:rgba(199,224,234,.55);font-size:10px}
+.ew-menu-footer{font:800 9px system-ui;letter-spacing:.28em;color:#7fc8d9;border-top:1px solid rgba(133,193,210,.2);padding-top:10px}
+.ew-input{background:rgba(5,15,25,.86);border-color:rgba(130,193,213,.35);color:#f4fbff}
+.ew-btn{border:1px solid rgba(127,200,220,.48);background:rgba(13,35,49,.82);color:#f3fbff;border-radius:10px}
+.ew-btn:hover,.ew-btn:focus-visible{background:rgba(25,100,119,.72)}
+.ew-tbtn{border:1.5px solid rgba(131,221,235,.8);background:linear-gradient(145deg,rgba(8,30,43,.88),rgba(3,12,22,.88));box-shadow:0 4px 16px #0009,inset 0 0 14px rgba(80,180,205,.12);color:#effcff}
+.ew-tbtn.on{background:linear-gradient(145deg,rgba(23,153,177,.95),rgba(10,81,109,.95));border-color:#c1faff;box-shadow:0 0 18px rgba(55,197,220,.4)}
+.ew-stick{border-color:rgba(153,223,235,.45);background:rgba(23,68,82,.22);backdrop-filter:blur(5px)}
+.ew-stick i{background:linear-gradient(145deg,#45b8cb,#17647d);box-shadow:0 3px 14px #0009}
+.ew-banner{color:#e7fbff;text-shadow:0 2px 22px #000,0 0 20px #40aabe}
+@media(max-width:760px){
+ .ew-main-menu{align-items:center;text-align:center;padding:62px 18px 20px;gap:7px;justify-content:center}
+ .ew-main-menu:before{left:16px;right:16px;top:12px;font-size:8px;letter-spacing:.1em;text-align:left}
+ .ew-main-menu:after{display:none}
+ .ew-menu-eyebrow{margin-top:0;font-size:9px}
+ .ew-menu-title{font-size:clamp(44px,13vw,72px)}
+ .ew-menu-sub{font-size:11px;letter-spacing:.2em}
+ .ew-menu-copy{max-width:540px;font-size:12px;line-height:1.55}
+ .ew-menu-actions{grid-template-columns:repeat(2,minmax(0,1fr));width:min(100%,440px);gap:7px}
+ .ew-menu-actions .ew-btn{width:100%;min-height:46px;text-align:center;padding:10px 7px;font-size:9px}
+ .ew-menu-field-label{align-items:center;font-size:8px}
+ .ew-menu-field-label .ew-input{width:min(42vw,190px);font-size:12px}
+ .ew-menu-help{font-size:9px;line-height:1.45}
+ .ew-menu-footer{font-size:8px;letter-spacing:.16em}
+}
+@media(max-height:620px) and (min-width:761px){
+ .ew-main-menu{padding-top:55px;padding-bottom:12px;gap:5px}
+ .ew-main-menu:after{top:24%;min-height:230px}
+ .ew-menu-title{font-size:clamp(44px,7vw,76px)}
+ .ew-menu-copy{font-size:12px;margin-bottom:5px}
+ .ew-menu-actions{margin:5px 0;gap:6px}
+ .ew-menu-actions .ew-btn{min-height:40px;padding:8px 12px}
+}
+
 `;
 
 export class UiModule implements GameModule {

@@ -3,6 +3,7 @@ import { CHUNK_SEGMENTS, CHUNK_SIZE } from '@/config/constants';
 import { smoothstep } from '@/core/math';
 import { BIOME_COLORS } from './TerrainSampler';
 import type { TerrainSample, TerrainSampler } from './TerrainSampler';
+import type { PaintSample } from './StructureLayer';
 
 const N = CHUNK_SEGMENTS;
 const STEP = CHUNK_SIZE / N;
@@ -26,6 +27,7 @@ export function buildChunkGeometry(sampler: TerrainSampler, cx: number, cz: numb
       if (gi >= 1 && gi <= N + 1 && gj >= 1 && gj <= N + 1) biomes[(gi - 1) * (N + 1) + (gj - 1)] = s.biome;
     }
   }
+  const paint: PaintSample = { r: 0, g: 0, b: 0, a: 0 };
   const V = (N + 1) * (N + 1);
   const pos = new Float32Array(V * 3);
   const nor = new Float32Array(V * 3);
@@ -57,6 +59,15 @@ export function buildChunkGeometry(sampler: TerrainSampler, cx: number, cz: numb
       col[v * 3] = ((base[0] * (1 - steep) + rock * steep) * jitter) * shade;
       col[v * 3 + 1] = ((base[1] * (1 - steep) + rock * 0.97 * steep) * jitter) * shade;
       col[v * 3 + 2] = ((base[2] * (1 - steep) + rock * 0.9 * steep) * jitter) * shade;
+      // Settlement ground and roads (flat colour so asphalt stays readable on every biome).
+      sampler.paintAt(wx, wz, paint);
+      if (paint.a > 0 && h >= -0.2) {
+        const k = paint.a * (1 - 0.6 * steep);
+        const j2 = 0.96 + 0.08 * (jitter - 0.92) / 0.16;
+        col[v * 3] = (col[v * 3] as number) * (1 - k) + paint.r * j2 * k;
+        col[v * 3 + 1] = (col[v * 3 + 1] as number) * (1 - k) + paint.g * j2 * k;
+        col[v * 3 + 2] = (col[v * 3 + 2] as number) * (1 - k) + paint.b * j2 * k;
+      }
     }
   }
   const idx = new Uint32Array(N * N * 6);

@@ -21,6 +21,7 @@ interface GrassBlade {
 export class WorldAtmosphereModule implements GameModule {
   readonly id = 'world-atmosphere';
   readonly dependsOn = ['world', 'player', 'flow'] as const;
+  readonly optional = true;
   private ctx!: GameContext;
   private readonly root = new THREE.Group();
   private readonly ruins = new THREE.Group();

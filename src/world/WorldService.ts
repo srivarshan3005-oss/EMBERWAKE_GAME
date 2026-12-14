@@ -3,6 +3,8 @@ import { CHUNK_SIZE, DEFAULT_SEED, WATER_LEVEL, WORLD_HALF, WORLD_SIZE } from '@
 import { generateChunkFeatures } from './FeatureGenerator';
 import { TerrainSampler } from './TerrainSampler';
 import { WorldClock } from './WorldClock';
+import { getBattleWorld } from '@/battleworld/layout';
+import type { BattleLayout } from '@/battleworld/types';
 import type { IslandTerrainPatch } from './IslandTerrainMath';
 import type { GameEvents } from '@/shared/events';
 import type { IWorldService, WorldFeature } from '@/shared/contracts/world';
@@ -38,6 +40,8 @@ export class WorldService implements IWorldService, Saveable {
   private removed = new Set<string>();
   private discovered = new Set<RegionId>();
   private islandPatches: readonly IslandTerrainPatch[] = [];
+  /** Deterministic settlements, roads and structures for the current seed. */
+  layout: BattleLayout;
 
   constructor(private readonly events?: EventBus<GameEvents>, seed = DEFAULT_SEED) {
     this.clock = new WorldClock(
@@ -47,6 +51,9 @@ export class WorldService implements IWorldService, Saveable {
     );
     this.seed = seed;
     this.sampler = new TerrainSampler(seed);
+    const bw = getBattleWorld(seed);
+    this.layout = bw.layout;
+    this.sampler.setLayer(bw.layer);
     this.spawnPoint = this.findSpawn();
   }
 
@@ -195,6 +202,9 @@ export class WorldService implements IWorldService, Saveable {
     for (const c of [...this.chunks.values()]) this.unloadChunk(c);
     this.seed = seed >>> 0;
     this.sampler = new TerrainSampler(this.seed);
+    const bw = getBattleWorld(this.seed);
+    this.layout = bw.layout;
+    this.sampler.setLayer(bw.layer);
     this.sampler.setIslandPatches(this.islandPatches);
     this.removed = new Set();
     this.discovered = new Set();
@@ -212,7 +222,7 @@ export class WorldService implements IWorldService, Saveable {
         const x = a.x + Math.cos(ang) * radius;
         const z = a.z + Math.sin(ang) * radius;
         const h = this.sampler.heightAt(x, z);
-        if (h >= 2.5 && h <= 18 && this.sampler.regionAt(x, z) === 'verdant_expanse' && this.sampler.slopeAt(x, z) < 0.3) {
+        if (h >= 2.5 && h <= 18 && this.sampler.regionAt(x, z) === 'verdant_expanse' && this.sampler.slopeAt(x, z) < 0.3 && !this.sampler.structureLayer?.coversFootprint(x, z, 4) && (this.sampler.structureLayer?.roadAt(x, z).distance ?? 99) > 3) {
           return { x, y: h, z };
         }
       }

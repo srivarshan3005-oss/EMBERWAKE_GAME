@@ -18,6 +18,7 @@ const TABLES: Readonly<Partial<Record<BiomeId, Table>>> = {
   grassland: [['tree', 0.03], ['bush', 0.07], ['rock', 0.02]],
   wetland: [['reed', 0.3], ['tree', 0.12], ['bush', 0.12]],
   ruins: [['ruin_pillar', 0.08], ['rock', 0.12], ['bush', 0.05], ['tree', 0.02]],
+  desert: [['cactus', 0.1], ['rock', 0.07], ['bush', 0.012]],
 };
 
 const KIND_CODE: Readonly<Record<FeatureKind, string>> = {
@@ -27,6 +28,7 @@ const KIND_CODE: Readonly<Record<FeatureKind, string>> = {
   reed: 'd',
   ore_outcrop: 'o',
   ruin_pillar: 'p',
+  cactus: 'c',
 };
 
 const ATTEMPTS = 150;
@@ -37,6 +39,7 @@ const MIN_SPACING: Readonly<Record<FeatureKind, number>> = {
   reed: 1.0,
   ore_outcrop: 3,
   ruin_pillar: 4,
+  cactus: 3,
 };
 
 /** Deterministic features for one chunk. Same seed + chunk => identical ids and positions. */
@@ -70,6 +73,13 @@ export function generateChunkFeatures(sampler: TerrainSampler, cx: number, cz: n
     if (kind === 'reed' ? h < WATER_LEVEL - 0.4 || h > 1.6 : h < WATER_LEVEL + 0.5) continue;
     if (kind === 'tree' || kind === 'ruin_pillar') {
       if (sampler.slopeAt(x, z) > 0.9) continue;
+    }
+    // Keep building footprints, doorways and road corridors clear of vegetation and rocks.
+    const layer = sampler.structureLayer;
+    if (layer) {
+      if (layer.coversFootprint(x, z, 2.6)) continue;
+      const road = layer.roadAt(x, z);
+      if (road.distance < 1.6) continue;
     }
     const spacing = MIN_SPACING[kind];
     let blocked = false;

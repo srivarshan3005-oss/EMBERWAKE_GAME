@@ -1,4 +1,5 @@
 import type { GameConfig } from '@/shared/contracts/module';
+import { QUALITY_PROFILES } from './qualityProfiles';
 
 export interface DeviceInfo {
   isTouch: boolean;
@@ -6,7 +7,10 @@ export interface DeviceInfo {
   hardwareConcurrency?: number;
 }
 
-/** Pure function so it can be unit-tested. URL params: ?quality=low|medium|high&debug=1 */
+/**
+ * Pure function so it can be unit-tested.
+ * URL params: ?quality=low|medium|high  ?debug=1  ?fps=30|45|60  ?adaptive=0
+ */
 export function createGameConfig(params: URLSearchParams, device: DeviceInfo): GameConfig {
   const requested = params.get('quality');
   let quality: GameConfig['quality'];
@@ -19,10 +23,15 @@ export function createGameConfig(params: URLSearchParams, device: DeviceInfo): G
   } else {
     quality = 'high';
   }
-  const table = {
-    low: { viewDistanceChunks: 3, maxPixelRatio: 1.25, shadows: false },
-    medium: { viewDistanceChunks: 5, maxPixelRatio: 1.5, shadows: false },
-    high: { viewDistanceChunks: 6, maxPixelRatio: 2, shadows: true },
-  } as const;
-  return { quality, ...table[quality], debug: params.get('debug') === '1' };
+  const { viewDistanceChunks, maxPixelRatio, shadows } = QUALITY_PROFILES[quality];
+  const fps = Number(params.get('fps'));
+  return {
+    quality,
+    viewDistanceChunks,
+    maxPixelRatio,
+    shadows,
+    debug: params.get('debug') === '1',
+    fpsCap: fps === 30 || fps === 45 || fps === 60 ? fps : 0,
+    adaptiveQuality: params.get('adaptive') !== '0',
+  };
 }

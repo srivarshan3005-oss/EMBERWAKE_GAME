@@ -51,7 +51,8 @@ export type StationId =
   | 'furnace'
   | 'forge'
   | 'research_table'
-  | 'laboratory';
+  | 'laboratory'
+  | 'revival_basin';
 
 export type ToolKind = 'axe' | 'pickaxe' | 'spear' | 'container';
 

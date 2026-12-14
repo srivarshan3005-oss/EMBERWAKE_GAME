@@ -298,6 +298,47 @@ function createStructureVisual(id: string, width: number, depth: number, complet
     house(id === 'civic_monument' ? mats.stone : id === 'generator_shed' || id === 'machine_workshop' ? mats.metal : mats.wood);
     if (id === 'generator_shed' || id === 'machine_workshop') { addBox(0.5, 2.8, 0.5, 2.0, mats.metal, width * 0.28, 0); addBox(0.8, 0.35, 0.8, 3.5, mats.metal, width * 0.28, 0); }
     if (id === 'civic_monument') { addBox(0.5, 3.6, 0.5, 3.0, mats.metal); const orb = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 8), mats.glass); orb.position.y = 5.2; g.add(orb); }
+  } else if (id === 'revival_basin') {
+    foundation();
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(width, depth) * 0.46, Math.min(width, depth) * 0.5, 0.55, 14), mats.stone); rim.position.y = 0.55; rim.castShadow = true; g.add(rim);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(width, depth) * 0.37, Math.min(width, depth) * 0.37, 0.08, 14), new THREE.MeshBasicMaterial({ color: complete ? 0xbfe7c8 : 0x7d8a80, transparent: true, opacity: 0.85 })); water.position.y = 0.84; g.add(water);
+    for (const s of [-1, 1]) { addBox(0.18, 1.6, 0.18, 1.0, mats.wood, s * width * 0.42, -depth * 0.35); }
+    addBox(width * 0.9, 0.1, 0.22, 1.85, mats.wood, 0, -depth * 0.35);
+  } else if (id === 'schoolhouse') {
+    house(mats.wood);
+    addBox(width * 0.5, 0.9, 0.1, 1.5, mats.green, 0, -depth * 0.41);
+    addBox(0.1, 0.9, 0.1, 4.25, mats.wood, width * 0.28, 0);
+    const bell = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 8), mats.metal); bell.position.set(width * 0.28, 3.9, 0); g.add(bell);
+  } else if (id === 'clinic') {
+    house(mats.wood);
+    const white = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.9, transparent: !complete, opacity: fade });
+    const red = new THREE.MeshBasicMaterial({ color: 0xc8483c });
+    addBox(width * 0.84, 0.3, depth * 0.8, 2.35, white);
+    addBox(0.9, 0.22, 0.05, 1.8, red, 0, -depth * 0.405); addBox(0.22, 0.9, 0.05, 1.8, red, 0, -depth * 0.405);
+  } else if (id === 'paved_road') {
+    const tiles = Math.max(2, Math.floor(width / 0.9));
+    for (let i = 0; i < tiles; i++) addBox(width / tiles - 0.08, 0.14, depth - 0.1, 0.07, i % 2 ? mats.stone : new THREE.MeshStandardMaterial({ color: 0x9a9690, roughness: 0.95, transparent: !complete, opacity: fade }), -width / 2 + (i + 0.5) * (width / tiles), 0);
+  } else if (id === 'community_hall') {
+    foundation(); addBox(width * 0.9, 2.3, depth * 0.78, 1.4, mats.wood);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(depth * 0.55, depth * 0.55, width * 0.95, 3), mats.roof); roof.rotation.z = Math.PI / 2; roof.rotation.x = Math.PI; roof.position.y = 3.2; roof.castShadow = true; g.add(roof);
+    addBox(1.1, 1.6, 0.12, 1.05, mats.roof, 0, -depth * 0.4);
+    for (const s of [-1, 1]) { addBox(0.3, 2.4, 0.3, 1.4, mats.stone, s * width * 0.42, -depth * 0.4); }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshBasicMaterial({ color: complete ? 0xffd58b : 0x827967 })); lamp.position.set(0, 2.5, -depth * 0.45); g.add(lamp);
+  } else if (id === 'water_cistern') {
+    foundation();
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(width, depth) * 0.4, Math.min(width, depth) * 0.42, 1.8, 14), mats.stone); tank.position.y = 1.1; tank.castShadow = true; g.add(tank);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(width, depth) * 0.34, Math.min(width, depth) * 0.34, 0.06, 14), new THREE.MeshBasicMaterial({ color: complete ? 0x7fc4e0 : 0x7d8a90, transparent: true, opacity: 0.85 })); water.position.y = 2.0; g.add(water);
+    addBox(0.3, 0.3, 0.9, 0.6, mats.metal, 0, -depth * 0.5);
+  } else if (id === 'manufactory') {
+    house(mats.metal);
+    addBox(0.55, 3.2, 0.55, 2.4, mats.stone, width * 0.3, depth * 0.2);
+    addBox(width * 0.5, 0.12, 0.5, 0.5, mats.metal, 0, depth * 0.55);
+    for (const x of [-0.3, 0.3]) addBox(0.2, 0.2, 0.9, 0.5, mats.wood, width * 0.1 + x, depth * 0.55);
+  } else if (id === 'restoration_lab') {
+    foundation(); addBox(width * 0.8, 2.2, depth * 0.8, 1.35, mats.stone);
+    addBox(width * 0.7, 1.0, depth * 0.7, 2.9, mats.glass);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), new THREE.MeshBasicMaterial({ color: complete ? 0xbfe7c8 : 0x7d8a80, transparent: true, opacity: 0.8 })); orb.position.y = 3.9; g.add(orb);
+    addBox(1.0, 1.5, 0.1, 1.0, mats.glass, 0, -depth * 0.41);
   } else {
     house(id.includes('stone') || id.includes('wall') ? mats.stone : mats.wood);
     if (id === 'field_hospital') addBox(0.7, 1.2, 0.14, 1.1, mats.glass, 0, -depth * 0.41);

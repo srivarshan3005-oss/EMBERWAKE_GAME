@@ -57,8 +57,7 @@ export class RemotePlayerAvatar {
     const yawDelta = Math.atan2(Math.sin(target.yaw - this.group.rotation.y), Math.cos(target.yaw - this.group.rotation.y));
     this.group.rotation.y += yawDelta * alpha;
     this.currentSpeed = THREE.MathUtils.lerp(this.currentSpeed, target.speed, alpha);
-    this.avatar.group.scale.y = target.crouched ? 0.72 : 1;
-    this.avatar.animate(dt, this.currentSpeed, target.grounded);
+    this.avatar.animate(dt, this.currentSpeed, target.grounded, target.crouched);
   }
 
   dispose(): void {

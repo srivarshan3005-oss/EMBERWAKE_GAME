@@ -24,18 +24,18 @@ export class SkyLighting {
   private readonly horizon = new THREE.Color();
   private readonly lower = new THREE.Color();
 
+  setShadows(on: boolean): void { this.sunLight.castShadow = on; }
+
   constructor(private readonly scene: THREE.Scene, far: number, shadows: boolean) {
     this.radius = far * 0.85;
     scene.fog = new THREE.Fog(0x88c4f2, far * 0.4, far * 0.95);
     this.hemi = new THREE.HemisphereLight(0xcfe8ff, 0x3a3a2a, 0.9);
     this.sunLight = new THREE.DirectionalLight(0xfff1d6, 1.1);
-    if (shadows) {
-      this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(2048, 2048);
-      const c = this.sunLight.shadow.camera;
-      c.left = -70; c.right = 70; c.top = 70; c.bottom = -70; c.near = 10; c.far = 600;
-      this.sunLight.shadow.bias = -0.0005;
-    }
+    this.sunLight.castShadow = shadows;
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    const shadowCamera = this.sunLight.shadow.camera;
+    shadowCamera.left = -70; shadowCamera.right = 70; shadowCamera.top = 70; shadowCamera.bottom = -70; shadowCamera.near = 10; shadowCamera.far = 600;
+    this.sunLight.shadow.bias = -0.0005;
     scene.add(this.hemi, this.sunLight, this.sunLight.target);
 
     this.skyDome = new THREE.Mesh(

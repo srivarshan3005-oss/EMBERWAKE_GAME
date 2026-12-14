@@ -54,6 +54,7 @@ const DURATION = 18;
 export class CinematicIntroModule implements GameModule {
   readonly id = 'cinematic-intro';
   readonly dependsOn = ['world-atmosphere', 'player', 'flow'] as const;
+  readonly optional = true;
   private ctx!: GameContext;
   private active = false;
   private elapsed = 0;
@@ -74,8 +75,8 @@ export class CinematicIntroModule implements GameModule {
   init(ctx: GameContext): void {
     this.ctx = ctx;
     this.buildOverlay();
-    ctx.events.on('game:started', ({ isNew }) => {
-      if (isNew) this.start();
+    ctx.events.on('game:started', ({ isNew, mode }) => {
+      if (isNew && mode !== 'battleRoyale') this.start();
     });
     ctx.events.on('game:phaseChanged', ({ to }) => {
       if (this.active && to !== 'playing') this.finish();

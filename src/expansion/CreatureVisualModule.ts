@@ -4,6 +4,7 @@ import { Tokens } from '@/shared/tokens';
 import { CivilizationWorldToken } from '@/civilization/FoundationCivilizationModule';
 import type { WorldSystem } from '@/civilization/world';
 import type { Villager } from '@/civilization/types';
+import { lookFor } from '@/revival/look';
 import type { AnimalView } from '@/civilization/wildlife';
 
 interface ActorVisual {
@@ -20,6 +21,7 @@ interface ActorVisual {
 export class CreatureVisualModule implements GameModule {
   readonly id = 'creature-visuals';
   readonly dependsOn = ['civilization', 'world', 'player', 'game'] as const;
+  readonly optional = true;
   private ctx!: GameContext;
   private readonly root = new THREE.Group();
   private readonly villagers = new Map<string, ActorVisual>();
@@ -116,19 +118,27 @@ export class CreatureVisualModule implements GameModule {
 function makeHumanoid(v: Villager): ActorVisual {
   const group = new THREE.Group();
   const seed = hash(v.id);
-  const tunic = new THREE.MeshStandardMaterial({ color: [0x9a5434, 0x557b78, 0x887044, 0x6b638f, 0x8a5d6c][seed % 5], roughness: 0.92 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xc9906a, roughness: 0.95 });
-  const hair = new THREE.MeshStandardMaterial({ color: [0x33261f, 0x5b4030, 0x1d2429][(seed >>> 3) % 3], roughness: 1 });
-  addMesh(group, new THREE.BoxGeometry(0.5, 0.67, 0.3), tunic, 0, 1.0, 0);
+  const look = lookFor(v.storyId);
+  const tunic = new THREE.MeshStandardMaterial({ color: look ? look.outfit : [0x9a5434, 0x557b78, 0x887044, 0x6b638f, 0x8a5d6c][seed % 5], roughness: 0.92 });
+  const skin = new THREE.MeshStandardMaterial({ color: look ? look.skin : 0xc9906a, roughness: 0.95 });
+  const hair = new THREE.MeshStandardMaterial({ color: look ? look.hair : [0x33261f, 0x5b4030, 0x1d2429][(seed >>> 3) % 3], roughness: 1 });
+  const trim = new THREE.MeshStandardMaterial({ color: look ? look.accent : 0x887044, roughness: 0.9 });
+  const b = look?.build ?? 1;
+  addMesh(group, new THREE.BoxGeometry(0.5 * b, 0.67, 0.3 * b), tunic, 0, 1.0, 0);
+  if (look) addMesh(group, new THREE.BoxGeometry(0.52 * b, 0.08, 0.32 * b), trim, 0, 0.72, 0);
   addMesh(group, new THREE.IcosahedronGeometry(0.19, 1), skin, 0, 1.55, 0);
-  addMesh(group, new THREE.BoxGeometry(0.38, 0.13, 0.36), hair, 0, 1.71, 0);
+  const style = look?.hairStyle ?? 'short';
+  if (style !== 'bald') addMesh(group, new THREE.BoxGeometry(0.38, style === 'cropped' ? 0.08 : 0.13, 0.36), hair, 0, 1.71, 0);
+  if (style === 'long' || style === 'tied') addMesh(group, new THREE.BoxGeometry(0.3, 0.3, 0.1), hair, 0, 1.5, 0.17);
+  if (style === 'curly') addMesh(group, new THREE.IcosahedronGeometry(0.24, 0), hair, 0, 1.68, 0);
   const legs: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
-    const leg = addMesh(group, new THREE.BoxGeometry(0.19, 0.62, 0.2), hair, side * 0.13, 0.48, 0);
+    const leg = addMesh(group, new THREE.BoxGeometry(0.19, 0.62, 0.2), look ? trim : hair, side * 0.13, 0.48, 0);
     leg.geometry.translate(0, -0.31, 0); leg.position.y = 0.78; legs.push(leg);
     const arm = addMesh(group, new THREE.BoxGeometry(0.14, 0.58, 0.15), skin, side * 0.34, 1.05, 0);
     arm.rotation.z = side * -0.08;
   }
+  if (look) group.scale.setScalar(look.height);
   return actor(group, v.position, legs);
 }
 

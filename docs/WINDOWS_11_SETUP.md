@@ -32,7 +32,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\run.ps1
 ```
 
-6. Open the exact `Local` URL Vite prints. Use the URL it outputs rather than guessing a port.
+6. Open the exact `Local` URL Vite prints (default base path `/EMBERWAKE_GAME/`). Use the URL it outputs rather than guessing a port.
 7. Stop the local server with `Ctrl+C`.
 
 ## Manual development commands
@@ -66,6 +66,8 @@ Only run commands that are present in `package.json`. The production build is em
 | J | Quest journal |
 | M | Exploration sites/map panel |
 | Esc | Pause |
+| U | Humanity Registry (sleepers, people, settlement, missions, lore) |
+| 1–5 / ← → (registry open) | Switch registry tab |
 
 The in-game help panels may show additional panel shortcuts.
 

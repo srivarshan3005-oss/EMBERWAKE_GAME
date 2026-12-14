@@ -15,6 +15,7 @@ const LABELS: Readonly<Record<FeatureKind, string>> = {
   reed: 'reeds',
   ore_outcrop: 'mineral outcrop',
   ruin_pillar: 'ancient pillar',
+  cactus: 'cactus',
 };
 
 /** Maps gameplay-owned targets onto the foundation E-key interaction contract. */

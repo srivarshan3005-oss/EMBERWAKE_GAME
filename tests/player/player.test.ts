@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from '@/player/CameraRig';
+import { runtimeSettings } from '@/config/runtimeSettings';
 import { resolveFeatureCollisions, PLAYER_RADIUS } from '@/player/collision';
 import { MOTOR, createMotorState, stepMotor } from '@/player/PlayerMotor';
 import type { MotorInput, MotorWorld } from '@/player/PlayerMotor';
@@ -138,5 +139,26 @@ describe('CameraRig', () => {
     rig.toggleMode();
     rig.update(0.1, { x: 1, y: 2, z: 3 }, 1.6, () => 0);
     expect(cam.position.toArray()).toEqual([1, 3.6, 3]);
+  });
+});
+
+
+describe('CameraRig accessibility movement strength', () => {
+  it('scales look rotation and permits full rotation at the default strength', () => {
+    const camera = new THREE.PerspectiveCamera();
+    const rig = new CameraRig(camera);
+    runtimeSettings.cameraMotion = 1;
+    rig.applyInput(0.5, 0.25, 0);
+    expect(rig.yaw).toBeCloseTo(-0.5);
+    expect(rig.pitch).toBeCloseTo(-0.1);
+  });
+  it('reduces camera rotation to zero when camera movement strength is zero', () => {
+    const camera = new THREE.PerspectiveCamera();
+    const rig = new CameraRig(camera);
+    runtimeSettings.cameraMotion = 0;
+    rig.applyInput(0.5, 0.25, 0);
+    expect(rig.yaw).toBe(0);
+    expect(rig.pitch).toBe(0.15);
+    runtimeSettings.cameraMotion = 1;
   });
 });

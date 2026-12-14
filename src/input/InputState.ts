@@ -11,15 +11,19 @@ export const DEFAULT_BINDINGS: Readonly<Record<string, readonly string[]>> = {
   toggleView: ['KeyV', 'Touch:view'],
   pause: ['Escape', 'KeyP', 'Touch:pause'],
   debug: ['F3'],
-  inventory: ['KeyI'],
-  crafting: ['KeyC'],
-  journal: ['KeyJ'],
-  map: ['KeyM'],
-  research: ['KeyT'],
-  build: ['KeyB'],
+  inventory: ['KeyI', 'Touch:inventory'],
+  crafting: ['KeyC', 'Touch:crafting'],
+  journal: ['KeyJ', 'Touch:missions'],
+  map: ['KeyM', 'KeyY', 'Touch:map'],
+  worldMap: ['KeyY', 'Touch:map'],
+  revival: ['KeyU', 'Touch:revival'],
+  research: ['KeyT', 'Touch:science'],
+  build: ['KeyB', 'Touch:build'],
+  gather: ['KeyX', 'Touch:gather'],
+  character: ['KeyZ', 'Touch:character'],
   adventure: ['KeyN'],
   villagers: ['KeyL'],
-  civilization: ['KeyO'],
+  civilization: ['KeyO', 'Touch:civilization'],
   blocks: ['KeyG'],
   climate: ['KeyH'],
   stockpile: ['KeyK'],
@@ -33,11 +37,16 @@ export const DEFAULT_BINDINGS: Readonly<Record<string, readonly string[]>> = {
 const ALWAYS_ON: ReadonlySet<string> = new Set(['pause', 'debug']);
 
 /** Pure input model (no DOM). The DOM layer feeds it key codes, look deltas and touch axes. */
+/** Player preference applied to mouse and touch look. */
+export const lookSettings = { sensitivity: 1, touchSensitivity: 1, /** Overall camera multiplier applied to mouse and touch. */ cameraSensitivity: 1, invertY: false };
+
 export class InputState implements IInputService {
   readonly isTouch: boolean;
   private readonly down = new Set<string>();
   private readonly pressedThisFrame = new Set<string>();
   private readonly bindings = new Map<string, Set<string>>();
+  /** Actions whose keyboard codes were chosen by the player; later module bind() calls must not re-add defaults. */
+  private readonly overridden = new Set<string>();
   private lookX = 0;
   private lookY = 0;
   private zoom = 0;
@@ -64,7 +73,33 @@ export class InputState implements IInputService {
       set = new Set();
       this.bindings.set(action, set);
     }
+    if (this.overridden.has(action)) return;
     for (const c of codes) set.add(c);
+  }
+
+  /** Replace the keyboard codes of the given actions (touch codes are kept). `worldMap` also drives the shared `map` action. */
+  applyBindings(custom: Readonly<Record<string, readonly string[]>>): void {
+    const replace = (action: string, keys: readonly string[]): void => {
+      const old = this.bindings.get(action) ?? new Set<string>();
+      const next = new Set<string>(keys);
+      for (const c of old) if (c.startsWith('Touch:')) next.add(c);
+      this.bindings.set(action, next);
+      this.overridden.add(action);
+    };
+    for (const [action, keys] of Object.entries(custom)) {
+      replace(action, keys);
+      if (action === 'worldMap') replace('map', ['KeyM', ...keys]);
+    }
+  }
+
+  /** Back to the built-in bindings (including the U and Y shortcuts). */
+  resetBindings(): void {
+    this.overridden.clear();
+    for (const [action, codes] of Object.entries(DEFAULT_BINDINGS)) this.bindings.set(action, new Set(codes));
+  }
+
+  keyCodes(action: string): string[] {
+    return [...(this.bindings.get(action) ?? [])].filter((c) => !c.startsWith('Touch:'));
   }
   private allowed(action: string): boolean {
     return this.enabled || ALWAYS_ON.has(action);
@@ -123,8 +158,12 @@ export class InputState implements IInputService {
     this.pressedThisFrame.add(code);
   }
   addLook(dx: number, dy: number): void {
-    this.lookX += dx;
-    this.lookY += dy;
+    this.lookX += dx * lookSettings.sensitivity * lookSettings.cameraSensitivity;
+    this.lookY += dy * lookSettings.sensitivity * lookSettings.cameraSensitivity * (lookSettings.invertY ? -1 : 1);
+  }
+  addTouchLook(dx: number, dy: number): void {
+    this.lookX += dx * lookSettings.touchSensitivity * lookSettings.cameraSensitivity;
+    this.lookY += dy * lookSettings.touchSensitivity * lookSettings.cameraSensitivity * (lookSettings.invertY ? -1 : 1);
   }
   addZoom(dz: number): void {
     this.zoom += dz;

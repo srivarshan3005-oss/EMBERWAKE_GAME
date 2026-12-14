@@ -1,4 +1,4 @@
-# EMBERWAKE — Rise of Civilization · v0.6.9 Mobile Touch Upgrade
+# EMBERWAKE — Rise of Civilization · v0.7.0 Frontier Operations Interface
 
 
 > **v0.6.1 status:** This release adds an experimental two-player WebRTC Duo session using manual offer/answer exchange, host-validated shared E-key interactions, remote avatar snapshots and shared-state transfer. It remains **IMPLEMENTED, NOT TESTED** as an end-to-end multiplayer feature: no browser two-tab or separate-device/network session was verified. The offline-first single-player mode remains the baseline. See `docs/EMBERWAKE-v0.6.1-REPAIR-REPORT.md` and `docs/TEST_REPORT.md` for exact scope and evidence.
@@ -11,6 +11,18 @@ A free-first, offline-first 3D browser survival and civilization sandbox. This r
 - Cinematic presentation: an original layered survivor avatar, a skippable 18-second opening camera sequence, an atmospheric gradient sky/cloud bank, overgrown human-made landmarks, wind-swayed grass and floating environmental motes
 
 The original setting is **Auren**. You play as Kairo and build relationships with Mira, Doran, Sena and Taven while discovering the history of the Vael and the Quenching. The world design defines seven regions (Verdant Expanse, Ironback Highlands, Silverflow Basin, Endless Coast, Sunken Plains, Mistveil Wetlands and Forgotten Reach), six hearth-peoples and eight technology eras from Survival to Industrial. Region anchors and content definitions exist in source; their final terrain placement and balance still need in-game playtesting.
+
+## v0.7.0 Frontier Operations interface
+
+The title screen and touch HUD now use an original premium tactical/frontier visual direction: responsive command-lobby layout, cyan/steel console styling, map-inspired decorative panel, redesigned action buttons and improved mobile spacing. Existing survival/civilization gameplay, saves, profile/outfit selection and experimental Duo Co-op entry points are preserved. See [`docs/FRONTIER_LOBBY_REDESIGN.md`](docs/FRONTIER_LOBBY_REDESIGN.md) for exact scope.
+
+This is a visual/interface upgrade, not a battle-royale conversion. The current project does not include a global matchmaking backend, friends/accounts, a live battle-royale minimap/zone, firearm combat/loot systems or voice chat. Duo Co-op remains experimental two-peer WebRTC and has not been independently verified end-to-end. No paid assets, paid APIs or new hosted services were added.
+
+## Human revival, characters and civilization restoration
+
+A new feature layer (`src/revival/`, documented in [`docs/HUMAN_REVIVAL_AND_RESTORATION.md`](docs/HUMAN_REVIVAL_AND_RESTORATION.md)): 24 original petrified survivors across the seven regions, a science-gated revival process (research Petrification Studies and Restoration Fluid, build a Revival Basin, brew fluid from herbs, charcoal and clay, then wake a sleeper in an 8-second ceremony), persistent revived villagers with 13 skills that have real gameplay effects, NPC routines and relationships, eight new settlement buildings, ten settlement metrics with eight tiers, and an original Stilling/Cradle Protocol story with 40+ missions and lore. Press **U** for the Humanity Registry; a tracker at the top left always shows the next step.
+
+Verified with unit/integration tests and a headless-Chromium run of the real game (revival, save/reload, registry layout). Not verified on real GPUs, Android/iOS devices, or in long play sessions. See the document above for exact scope.
 
 ## Run on Windows 11
 
@@ -25,7 +37,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\scripts\run.ps1
 ```
 
-4. Open the exact `Local` URL printed by Vite. The configured base path is `/EMBERWAKE/`.
+4. Open the exact `Local` URL printed by Vite (the default base path is `/EMBERWAKE_GAME/`; set the `EMBERWAKE_BASE` environment variable to change it). Use `npm ci` once if `run.ps1` is not used, and `npm run verify` to run every check.
 
 First run installs pinned npm dependencies (`npm ci`), which requires internet access. After installation, the game runs locally without a paid service, API key, hosted backend, or subscription. Browser graphics performance depends on the PC and GPU.
 

@@ -5,6 +5,8 @@ export interface LoopCallbacks {
   isPlaying(): boolean;
   fixed(dt: number): void;
   frame(info: FrameInfo): void;
+  /** Maximum rendered frames per second for the current state; 0 / undefined = every display refresh. */
+  frameCap?(playing: boolean): number;
 }
 
 /**
@@ -19,8 +21,19 @@ export class GameLoop {
   private rafId = 0;
   private last = 0;
   private running = false;
+  private suspendedFlag = false;
 
   constructor(private readonly cb: LoopCallbacks) {}
+
+  get isRunning(): boolean {
+    return this.running;
+  }
+
+  /** While suspended (lost WebGL context) frames are skipped entirely and no simulation time passes. */
+  setSuspended(suspended: boolean): void {
+    this.suspendedFlag = suspended;
+    if (!suspended) this.last = performance.now(); // do not treat the outage as one huge frame
+  }
 
   advance(realDt: number): FrameInfo {
     const clamped = Math.min(Math.max(realDt, 0), 0.25);
@@ -55,6 +68,10 @@ export class GameLoop {
     const tick = (now: number): void => {
       if (!this.running) return;
       this.rafId = requestAnimationFrame(tick);
+      if (this.suspendedFlag) return;
+      const cap = this.cb.frameCap?.(this.cb.isPlaying()) ?? 0;
+      // 1 ms of tolerance: rAF timestamps jitter, and a 60 fps cap must not skip every other 60 Hz frame.
+      if (cap > 0 && now - this.last < 1000 / cap - 1) return;
       this.advance((now - this.last) / 1000);
       this.last = now;
     };

@@ -126,3 +126,18 @@ The isolated Phase 7 simulation checks passed 27 runtime assertions; cargo remov
 | Hold-to-crouch and hold-to-run | IMPLEMENTED AND INPUT-TESTED | Hold state engages on pointer down and releases on pointer up/cancel, blur and hidden controls | Verify animation/grounded behaviour on real device |
 | Responsive action layout and menu/panel scrolling | IMPLEMENTED AND LAYOUT-TESTED | No control overlap or off-screen action buttons at 412×915, 844×390 and 667×375 | Test on devices with unusual aspect ratios/notches |
 | Touch-only crafting and voxel building | IMPLEMENTED IN UI; AUTOMATED ACCEPTANCE SCRIPT ADDED, NOT RUN | `scripts/mobile-smoke.py` covers actual Crafting and Block Build buttons against a running production preview | Full application browser execution unavailable in this environment |
+
+## Human revival, characters and civilization restoration (Claude 5)
+
+| System | Current status | Evidence / scope | Remaining work |
+|---|---|---|---|
+| 24 petrified characters, placement and discovery | IMPLEMENTED AND TESTED | `tests/revival/`; placement checked on real terrain for four seeds; discovery exercised in headless Chromium | Playtesting of region placement balance |
+| Revival lifecycle (research, basin, fluid, ceremony, villager creation) | IMPLEMENTED AND TESTED | Unit tests plus a real-game headless run: research → basin → craft → Revive via the registry → villager → save → reload | Real-GPU visual QA |
+| Revival animation and statue visuals | IMPLEMENTED; VISUALLY CHECKED IN SOFTWARE-GL HEADLESS CHROMIUM | Screenshots of stone statue, mid-ceremony light/colour change and woken villager | Real-device inspection, polish |
+| 13 skills with gameplay effects | IMPLEMENTED AND UNIT-TESTED | One test per effect | Live long-session balance |
+| NPC routines, danger shelter, disputes, feasts, recruitment | IMPLEMENTED AND UNIT-TESTED | `effects.test.ts`, `revival.test.ts` | Live multi-day observation |
+| Eight new buildings | IMPLEMENTED; SIX SEEN IN-GAME | Functions unit-tested; models seen: basin, clinic, road-segment placement, hall, cistern, manufactory | Visual check of Schoolhouse and Restoration Lab |
+| Settlement metrics and eight tiers | IMPLEMENTED AND UNIT-TESTED | Synthetic-input tier tests; live game reached Waking Camp | Reaching higher tiers by real play |
+| Story, missions, lore, cutscenes | IMPLEMENTED AND TESTED (graph, rewards, gating) | Mission graph test; live first missions completed | Full-story playthrough |
+| Humanity Registry (U) | IMPLEMENTED; CHECKED AT 800×500 AND 390×780 | Real clicks on Revive, tabs, keyboard nav | Real touch hardware |
+| `revival` save section and old-save loading | IMPLEMENTED AND TESTED | Real `SaveManager` tests; browser save/reload | Long-term migration needs future versions |

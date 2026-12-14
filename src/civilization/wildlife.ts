@@ -61,6 +61,8 @@ const cellKey = (x: number, z: number) => (Math.floor(x / CELL) + 5000) * 10007 
 const finite = (...n: number[]) => n.every((x) => Number.isFinite(x));
 
 export class WildlifeSystem implements WildlifeHooks {
+  /** Multiplier on how far animals notice the player: crouching lowers it, sprinting raises it. */
+  stealth = 1;
   private animals = new Map<string, Animal>();
   private carcasses = new Map<string, Carcass>();
   private regionState = new Map<RegionId, RegionState>();
@@ -242,7 +244,7 @@ export class WildlifeSystem implements WildlifeHooks {
     // Desperate animals only run from threats that are practically on top of them.
     const desperate = a.thirst < 15 || a.hunger < 10;
     if (threat && (!desperate || d2(a.position, threat) < 12)) { a.state = 'flee'; this.flee(a, def, threat, dt); return; }
-    if (adult && def.aggression > 0 && player && d2(a.position, player) < def.aggression && (a.hunger < 85 || def.territory > 0)) { this.attackPlayer(a, def, dt, player); return; }
+    if (adult && def.aggression > 0 && player && d2(a.position, player) < def.aggression * this.stealth && (a.hunger < 85 || def.territory > 0)) { this.attackPlayer(a, def, dt, player); return; }
     if (def.prey.length > 0 && a.hunger < (def.diet === 'omnivore' ? 35 : 60) && this.hunt(a, def, dt, adult ? 1 : 0.5)) return;
     if (a.thirst < 45 || (a.state === 'drink' && a.thirst < 85)) { if (this.drink(a, def, dt, dtDays)) return; }
     if (def.diet !== 'carnivore' && a.hunger < 30 && this.graze(a, def, dt, dtDays, this.rs(a.region))) return;
@@ -253,7 +255,7 @@ export class WildlifeSystem implements WildlifeHooks {
   }
 
   private findThreat(a: Animal, def: SpeciesDef, player: Vec3 | null): Vec3 | null {
-    if (def.skittish > 0 && player && d2(a.position, player) < def.skittish) return player;
+    if (def.skittish > 0 && player && d2(a.position, player) < def.skittish * this.stealth) return player;
     const preds = this.predatorsOf.get(def.id);
     if (!preds) return null;
     const p = this.nearby(a.position, def.sense, (o) => preds.has(o.species) && o.hunger < 75 && !o.domesticated);

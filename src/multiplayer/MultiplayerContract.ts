@@ -7,6 +7,8 @@ export interface MultiplayerService {
   readonly connected: boolean;
   readonly state: DuoConnectionState;
   requestAction(targetId: string, action: SharedAction, actorPosition: Vec3): boolean;
+  /** Latest replicated position of the connected partner (for team markers on the map), or null. */
+  remotePeer?(): { name: string; x: number; z: number } | null;
 }
 
 export const MultiplayerToken = createToken<MultiplayerService>('MultiplayerService');

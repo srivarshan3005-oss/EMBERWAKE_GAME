@@ -81,6 +81,8 @@ export class FoundationGameplayModule implements GameModule {
       this.api?.resources.unloadArea({ minX: cx * size, minZ: cz * size, maxX: (cx + 1) * size, maxZ: (cz + 1) * size });
     }));
     this.offs.push(ctx.events.on('world:seedChanged', ({ seed }) => this.api?.reseedWorld(seed)));
+    // Death used to be terminal (nothing revived the vitals). The game flow now asks for a respawn explicitly.
+    this.offs.push(ctx.events.on('player:respawnRequested', () => this.api?.vitals.respawn()));
     // Expose a stable runtime reference for later UI modules without creating a second system.
     ctx.services.register(GameplayApiToken, api);
   }

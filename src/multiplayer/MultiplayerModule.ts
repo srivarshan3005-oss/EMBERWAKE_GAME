@@ -46,6 +46,7 @@ interface PendingTransfer {
 export class MultiplayerModule implements GameModule {
   readonly id = 'multiplayer';
   readonly dependsOn = ['flow', 'ui', 'world', 'player', 'save', 'gameplay', 'civilization'] as const;
+  readonly optional = true;
 
   private ctx!: GameContext;
   private screen!: HTMLElement;
@@ -117,6 +118,11 @@ export class MultiplayerModule implements GameModule {
       get connected() { return getConnected(); },
       get state() { return getState(); },
       requestAction,
+      remotePeer: () => {
+        const snap = this.latestRemoteSnapshot;
+        if (!snap || !this.connected || performance.now() - this.latestRemoteSnapshotAt > 4_000) return null;
+        return { name: this.remoteName || 'Partner', x: snap.x, z: snap.z };
+      },
     });
     this.offs.push(ctx.events.on('multiplayer:open', () => this.open()));
     this.offs.push(ctx.events.on('game:phaseChanged', ({ to }) => {

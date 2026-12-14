@@ -3,6 +3,7 @@ import { lerp, smoothstep } from '@/core/math';
 import { WATER_LEVEL, WORLD_HALF } from '@/config/constants';
 import { REGIONS } from '@/shared/regions';
 import { islandPatchHeight, type IslandTerrainPatch } from './IslandTerrainMath';
+import type { PaintSample, StructureLayer } from './StructureLayer';
 import type { BiomeId, RegionId } from '@/shared/types';
 
 export interface TerrainSample {
@@ -40,6 +41,7 @@ export class TerrainSampler {
   private readonly detail: Noise2D;
   private readonly w = new Float64Array(REGION_COUNT);
   private islandPatches: readonly IslandTerrainPatch[] = [];
+  private layer: StructureLayer | null = null;
   private seaLanes: Array<{ ax: number; az: number; bx: number; bz: number; minX: number; maxX: number; minZ: number; maxZ: number; lengthSq: number }> = [];
   private readonly d = new Float64Array(REGION_COUNT);
 
@@ -140,6 +142,18 @@ export class TerrainSampler {
     }
   }
 
+  private islandTouches(x: number, z: number): boolean {
+    for (const p of this.islandPatches) if (Math.abs(x - p.x) <= p.radius + 28 && Math.abs(z - p.z) <= p.radius + 28) return true;
+    for (const lane of this.seaLanes) {
+      if (x < lane.minX || x > lane.maxX || z < lane.minZ || z > lane.maxZ) continue;
+      const dx = lane.bx - lane.ax;
+      const dz = lane.bz - lane.az;
+      const t = Math.max(0, Math.min(1, ((x - lane.ax) * dx + (z - lane.az) * dz) / Math.max(1, lane.lengthSq)));
+      if (Math.hypot(x - (lane.ax + dx * t), z - (lane.az + dz * t)) < 60) return true;
+    }
+    return false;
+  }
+
   private applyIslandOverlay(x: number, z: number, baseHeight: number): number {
     let landHeight: number | null = null;
     let inWaterRing = false;
@@ -175,7 +189,51 @@ export class TerrainSampler {
     return 1 - smoothstep(0, 0.03, r);
   }
 
+  /** Installs settlement pads, roads and structures (see StructureLayer). Null removes them. */
+  setLayer(layer: StructureLayer | null): void {
+    this.layer = layer;
+  }
+  get structureLayer(): StructureLayer | null {
+    return this.layer;
+  }
+
+  /** 0..1 desert coverage; the arid belt lives in the south-west of the continent. */
+  desertMask(x: number, z: number): number {
+    const dist = Math.hypot(x + 720, z - 380) / 430;
+    return 1 - smoothstep(0.55, 1.0, dist + 0.3 * this.nA.fbm(x * 0.006 + 9.1, z * 0.006 - 4.4, 3));
+  }
+
+  /** Terrain with settlement pads and road causeways but WITHOUT structures (this is what gets meshed). */
+  groundHeightAt(x: number, z: number): number {
+    const layer = this.layer;
+    if (!layer) return this.baseHeightAt(x, z);
+    // Pads and roads shape the continent first; island patches (sea lanes, islets) still win on top of them.
+    return this.applyIslandOverlay(x, z, layer.applyRoads(x, z, layer.applyPads(x, z, this.coreHeightAt(x, z))));
+  }
+
+  /** Collision surface: ground plus walkable structure surfaces (floors, walls, roofs, ramps). */
   heightAt(x: number, z: number): number {
+    const g = this.groundHeightAt(x, z);
+    const layer = this.layer;
+    if (!layer) return g;
+    // Island patches / sea lanes are authoritative: settlement structures never stand in their water rings.
+    if (this.islandPatches.length > 0 && this.islandTouches(x, z)) return g;
+    const s = layer.structureHeightAt(x, z);
+    return s !== null && s > g ? s : g;
+  }
+
+  paintAt(x: number, z: number, out: PaintSample): PaintSample {
+    out.a = 0;
+    return this.layer ? this.layer.paintAt(x, z, out) : out;
+  }
+
+  /** The original continent height function (no pads, roads or structures). Layout generation samples this. */
+  baseHeightAt(x: number, z: number): number {
+    return this.applyIslandOverlay(x, z, this.coreHeightAt(x, z));
+  }
+
+  /** Continent height before island patches, pads, roads and structures. */
+  private coreHeightAt(x: number, z: number): number {
     const w = this.w;
     this.regionWeights(x, z, w);
     let h = 0;
@@ -189,7 +247,7 @@ export class TerrainSampler {
       h = lerp(h, Math.min(h, -2.2), f);
     }
     const edge = Math.max(Math.abs(x), Math.abs(z)) / WORLD_HALF;
-    return this.applyIslandOverlay(x, z, h - 45 * smoothstep(0.84, 1.0, edge));
+    return h - 45 * smoothstep(0.84, 1.0, edge);
   }
 
   slopeAt(x: number, z: number): number {
@@ -215,11 +273,13 @@ export class TerrainSampler {
     }
     const edge = Math.max(Math.abs(x), Math.abs(z)) / WORLD_HALF;
     h -= 45 * smoothstep(0.84, 1.0, edge);
+    if (this.layer) h = this.layer.applyRoads(x, z, this.layer.applyPads(x, z, h));
     h = this.applyIslandOverlay(x, z, h);
     out.height = h;
     out.river = river;
     out.region = (REGIONS[best] as (typeof REGIONS)[number]).id;
     out.biome = biomeFor(out.region, h, river);
+    if (out.biome === 'grassland' && this.desertMask(x, z) > 0.5) out.biome = 'desert';
     return out;
   }
 
@@ -263,4 +323,5 @@ export const BIOME_COLORS: Readonly<Record<BiomeId, readonly [number, number, nu
   grassland: [0.55, 0.62, 0.26],
   wetland: [0.26, 0.4, 0.28],
   ruins: [0.5, 0.46, 0.4],
+  desert: [0.8, 0.66, 0.4],
 };

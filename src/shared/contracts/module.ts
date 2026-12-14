@@ -10,6 +10,10 @@ export interface GameConfig {
   readonly maxPixelRatio: number;
   readonly shadows: boolean;
   readonly debug: boolean;
+  /** Frame cap while playing. 0 / undefined = display refresh rate. */
+  readonly fpsCap?: number;
+  /** Let the engine lower render resolution / quality tier when the framerate drops. */
+  readonly adaptiveQuality?: boolean;
 }
 
 export interface RenderContext {
@@ -45,6 +49,11 @@ export interface FrameInfo {
 export interface GameModule {
   readonly id: string;
   readonly dependsOn?: readonly string[];
+  /**
+   * Optional modules never block offline play: if one fails to initialize (or one of its dependencies
+   * did) the game starts without it and reports `engine:moduleFailed`. Required modules abort startup.
+   */
+  readonly optional?: boolean;
   /** Register services, subscribe to events, build scene objects. */
   init(ctx: GameContext): void | Promise<void>;
   /** Fixed 60 Hz simulation step. Not called while not playing. Put gameplay logic here. */

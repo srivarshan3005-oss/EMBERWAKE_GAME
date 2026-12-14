@@ -45,6 +45,24 @@ export const RECIPE_DEFS: readonly RecipeDef[] = [
   // Unlocked by technology
   r('charcoal', 'Charcoal', 'campfire', [['wood', 3]], [['charcoal', 1]], 8, 'fire_control', { method: 'Slow heating of wood in a low-oxygen covered burn.', stages: ['Dry the wood', 'Heat while limiting oxygen', 'Cool before exposing the charcoal to air'], temperatureC: { min: 350, max: 600 }, note: 'The campfire station represents a covered charcoal clamp in this simplified model; an open flame alone does not make good charcoal.' }),
   r('poultice', 'Herbal Poultice', 'hand', [['healing_herb', 2], ['plant_fiber', 1]], [['poultice', 1]], 3, 'foraging_lore'),
+  r('thaw_tonic', 'Thaw Tonic', 'campfire', [['healing_herb', 3], ['charcoal', 1], ['plant_fiber', 1]], [['thaw_tonic', 1]], 10, 'revival_science', {
+    method: 'Steep crushed healing herb in charcoal-filtered water over a low fire until the liquor turns amber.',
+    stages: ['Crush the herbs', 'Filter through charcoal', 'Simmer without boiling', 'Cool and seal'],
+    temperatureC: { min: 60, max: 90 },
+    note: 'A mild tonic loosens a shallow mineral crust on petrified skin.',
+  }),
+  r('thaw_serum', 'Thaw Serum', 'campfire', [['thaw_tonic', 1], ['healing_herb', 3], ['charcoal', 2]], [['thaw_serum', 1]], 16, 'thaw_refinement', {
+    method: 'Re-steep a finished tonic with fresh herbs to concentrate the active compounds.',
+    stages: ['Warm the tonic', 'Add fresh herb mash', 'Reduce by half', 'Filter twice'],
+    temperatureC: { min: 70, max: 95 },
+    note: 'Concentration, not heat, is what reaches deeper mineral layers.',
+  }),
+  r('thaw_elixir', 'Thaw Elixir', 'laboratory', [['thaw_serum', 1], ['herbal_tincture', 1], ['glass', 1]], [['thaw_elixir', 1]], 24, 'deep_revival', {
+    method: 'Combine concentrated serum with a medical tincture in clean glassware under controlled conditions.',
+    stages: ['Sterilise glassware', 'Blend serum and tincture', 'Stabilise at constant temperature', 'Seal in glass'],
+    temperatureC: { min: 35, max: 45 },
+    note: 'Deep petrification needs a clean, repeatable preparation.',
+  }),
   r('flatbread', 'Flatbread', 'campfire', [['millet', 3]], [['flatbread', 1]], 5, 'agriculture'),
   r('compost', 'Compost', 'hand', [['plant_fiber', 6]], [['compost', 1]], 3, 'agriculture'),
   r('dried_meat', 'Dried Meat', 'drying_rack', [['raw_meat', 2]], [['dried_meat', 2]], 20, 'food_preservation'),
@@ -87,4 +105,14 @@ export const RECIPE_DEFS: readonly RecipeDef[] = [
   r('preserved_ration', 'Prepare Trail Rations', 'campfire', [['cooked_meat', 1], ['flatbread', 1], ['berries', 1]], [['preserved_ration', 2]], 18, 'food_science'),
   r('biofertilizer', 'Culture Biofertilizer', 'laboratory', [['compost', 2], ['healing_herb', 1], ['millet', 2]], [['biofertilizer', 2]], 24, 'horticulture'),
   r('signal_flare', 'Assemble Signal Flare', 'workbench', [['linen_cloth', 1], ['charcoal', 1], ['copper_wire', 1]], [['signal_flare', 2]], 12, 'electric_lighting'),
+  // Revival chain (Claude 5)
+  r('revival_fluid', 'Brew Restoration Fluid', 'revival_basin', [['healing_herb', 3], ['charcoal', 1], ['clay', 1]], [['revival_fluid', 1]], 20, 'revival_fluid', {
+    method: 'Steep medicinal herbs in a clay-lined basin with charcoal as a filter, then let the infusion settle until the sediment drops out.',
+    stages: ['Crush herbs', 'Steep in basin', 'Filter through charcoal', 'Decant clear fluid'],
+    note: 'The fluid softens mineral crusts and carries nutrients into dormant tissue; it is slow, careful chemistry rather than magic.',
+  }),
+  r('refined_revival_fluid', 'Refine Restoration Fluid', 'laboratory', [['revival_fluid', 2], ['glass', 1], ['herbal_tincture', 1]], [['refined_revival_fluid', 1]], 30, 'restorative_chemistry', {
+    method: 'Concentrate the infusion and stabilise it with a tincture so it can reach deeper, more damaged tissue.',
+    stages: ['Combine batches', 'Concentrate gently', 'Stabilise with tincture', 'Seal in glass'],
+  }),
 ];

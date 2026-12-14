@@ -47,6 +47,11 @@ export const ITEM_DEFS: readonly ItemDef[] = [
   food('flatbread', 'Flatbread', 20, { hunger: 30 }),
   food('dried_meat', 'Dried Meat', 20, { hunger: 35 }),
 
+  // Revival chemistry (Stillfall thaw agents; consumed by the revival ritual, never eaten)
+  { id: 'thaw_tonic', name: 'Thaw Tonic', category: 'medicine', stackSize: 10 },
+  { id: 'thaw_serum', name: 'Thaw Serum', category: 'medicine', stackSize: 8 },
+  { id: 'thaw_elixir', name: 'Thaw Elixir', category: 'medicine', stackSize: 5 },
+
   // Medicine
   { id: 'bandage', name: 'Bandage', category: 'medicine', stackSize: 10, consumable: { health: 15 } },
   { id: 'poultice', name: 'Herbal Poultice', category: 'medicine', stackSize: 10, consumable: { health: 25, cureSickness: true } },
@@ -99,4 +104,8 @@ export const ITEM_DEFS: readonly ItemDef[] = [
   food('preserved_ration', 'Trail Ration', 20, { hunger: 42, thirst: 2 }),
   mat('biofertilizer', 'Biofertilizer', 30),
   { id: 'signal_flare', name: 'Signal Flare', category: 'fuel', stackSize: 10, fuelSeconds: 30 },
+  // Revival chain (Claude 5): the science of waking petrified people.
+  res('stone_sample', 'Petrified Tissue Sample', 20),
+  { id: 'revival_fluid', name: 'Restoration Fluid', category: 'medicine', stackSize: 10 },
+  { id: 'refined_revival_fluid', name: 'Refined Restoration Fluid', category: 'medicine', stackSize: 10 },
 ];

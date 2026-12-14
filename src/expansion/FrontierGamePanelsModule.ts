@@ -15,8 +15,12 @@ import { Phase5AdventureToken } from '@/exploration/Phase5AdventureModule';
 import { Phase6WorldToken } from '@/expansion/Phase6WorldModule';
 import { Phase7SiegeToken } from '@/expansion/Phase7SiegeModule';
 
-type Tab = 'inventory' | 'craft' | 'research' | 'build' | 'blocks' | 'journal' | 'map' | 'villagers' | 'events' | 'civilization' | 'climate' | 'stockpile';
+type Tab = 'character' | 'inventory' | 'craft' | 'research' | 'build' | 'blocks' | 'journal' | 'map' | 'villagers' | 'events' | 'civilization' | 'climate' | 'stockpile';
+declare module '@/shared/events' {
+  interface GameEvents { 'ui:openPanel': { tab: Tab } }
+}
 const TABS: Array<{ id: Tab; label: string; key: string }> = [
+  { id: 'character', label: 'Character', key: 'TOUCH' },
   { id: 'inventory', label: 'Inventory', key: 'I' }, { id: 'craft', label: 'Crafting', key: 'C' },
   { id: 'research', label: 'Research', key: 'T' }, { id: 'build', label: 'Structures', key: 'B' },
   { id: 'blocks', label: 'Block build', key: 'G' }, { id: 'journal', label: 'Journal', key: 'J' },
@@ -31,6 +35,7 @@ const BLOCKS: VoxelKind[] = ['wood', 'stone', 'brick', 'glass', 'metal'];
 export class FrontierGamePanelsModule implements GameModule {
   readonly id = 'frontier-panels';
   readonly dependsOn = ['gameplay', 'civilization', 'frontier-build', 'frontier-events', 'exploration', 'phase5-adventure', 'phase6-world', 'phase7-siege', 'ui', 'input', 'player', 'game'] as const;
+  readonly optional = true;
   private ctx!: GameContext;
   private overlay!: HTMLDivElement;
   private content!: HTMLDivElement;
@@ -60,6 +65,7 @@ export class FrontierGamePanelsModule implements GameModule {
     this.content.style.cssText = 'padding:14px 18px 22px;overflow:auto;flex:1 1 auto;min-height:0;box-sizing:border-box;-webkit-overflow-scrolling:touch';
     this.overlay.append(head, nav, this.content);
     root.appendChild(this.overlay);
+    ctx.events.on('ui:openPanel', ({ tab }) => { if (ctx.services.get(Tokens.Game).phase === 'playing') this.show(tab); });
   }
 
   update(): void {
@@ -132,6 +138,30 @@ export class FrontierGamePanelsModule implements GameModule {
     const notify = (message: string, ok = false): void => this.ctx.events.emit('ui:toast', { message, kind: ok ? 'success' : 'warning' });
 
     switch (this.active) {
+      case 'character': {
+        const root = section('Survivor appearance', 'Customize the active survivor. Choices are saved locally on this device and also update the in-world avatar.');
+        const storage = (() => { try { return window.localStorage; } catch { return null; } })();
+        const select = (label: string, key: string, options: Array<[string, string]>, changed: (value: string) => void): void => {
+          const wrap = document.createElement('label'); wrap.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;padding:9px 12px;background:#ffffff0a;border-radius:8px';
+          const text = document.createElement('span'); text.textContent = label;
+          const input = document.createElement('select'); input.style.cssText = 'max-width:55%;background:#1d282a;color:white;border:1px solid #ffffff40;padding:8px;border-radius:7px';
+          for (const [value, name] of options) input.add(new Option(name, value));
+          const saved = storage?.getItem(key); if (saved && options.some(([value]) => value === saved)) input.value = saved;
+          input.addEventListener('change', () => { try { storage?.setItem(key, input.value); } catch { /* appearance remains active for this session */ } changed(input.value); });
+          wrap.append(text, input); root.append(wrap);
+        };
+        select('Face preset', 'emberwake.look.facePreset', [['classic', 'Classic'], ['round', 'Round'], ['angular', 'Angular']], (value) => this.ctx.events.emit('player:facePresetChanged', { facePreset: value as 'classic' | 'round' | 'angular' }));
+        select('Hair style', 'emberwake.look.hairStyle', [['short', 'Short'], ['swept', 'Swept'], ['tied', 'Tied back'], ['curly', 'Curly'], ['long', 'Long']], (value) => this.ctx.events.emit('player:styleChanged', { hairStyle: value as 'short' | 'swept' | 'tied' | 'curly' | 'long', accessory: (storage?.getItem('emberwake.look.accessory') ?? 'none') as 'none' | 'goggles' | 'headband' | 'scarf' | 'respirator' | 'helmet' | 'pauldron' | 'radio' }));
+        select('Wearable equipment', 'emberwake.look.accessory', [['none', 'None'], ['goggles', 'Goggles'], ['headband', 'Headband'], ['scarf', 'Scarf'], ['respirator', 'Dust respirator'], ['helmet', 'Scout helmet'], ['pauldron', 'Armoured shoulder'], ['radio', 'Field radio']], (value) => this.ctx.events.emit('player:styleChanged', { hairStyle: (storage?.getItem('emberwake.look.hairStyle') ?? 'short') as 'short' | 'swept' | 'tied' | 'curly' | 'long', accessory: value as 'none' | 'goggles' | 'headband' | 'scarf' | 'respirator' | 'helmet' | 'pauldron' | 'radio' }));
+        select('Outfit colour', 'emberwake.profile.outfit', [['0x46534d', 'Moss'], ['0x765044', 'Rust'], ['0x46576f', 'Slate'], ['0x6b5944', 'Sand'], ['0x344b52', 'Ocean'], ['0x6b3940', 'Ember']], (value) => this.ctx.events.emit('player:outfitChanged', { color: Number(value) }));
+        for (const [label, key] of [['Skin tone', 'skin'], ['Hair colour', 'hair']] as const) {
+          select(label, `emberwake.look.${key}`, (key === 'skin' ? [['0xb98262', 'Warm'], ['0xdcae8c', 'Light'], ['0x6e4632', 'Deep']] : [['0x211d1a', 'Black'], ['0x5a3a22', 'Brown'], ['0xb8924f', 'Blond'], ['0x8a8a86', 'Grey']]) as Array<[string, string]>, (value) => {
+            const skin = Number(storage?.getItem('emberwake.look.skin') ?? '0xb98262'); const hair = Number(storage?.getItem('emberwake.look.hair') ?? '0x211d1a');
+            this.ctx.events.emit('player:appearanceChanged', { skin: key === 'skin' ? Number(value) : skin, hair: key === 'hair' ? Number(value) : hair });
+          });
+        }
+        break;
+      }
       case 'inventory': {
         const root = section('Field inventory', `${api.inventory.getSlots().filter(Boolean).length}/${api.inventory.slotCount} occupied slots · ${api.inventory.slotCount} total slots`);
         api.inventory.getSlots().forEach((stack, index) => {

@@ -46,3 +46,9 @@ The script runs portrait and landscape touchscreen contexts. It starts a new jou
 - The complete Vite application was not built or run in this workspace. `npm ci --ignore-scripts --no-audit --no-fund --prefer-offline` timed out, leaving no installed project dependencies. Therefore full project typecheck, ESLint, Vitest, production build, and `scripts/mobile-smoke.py` against the real game preview are not claimed as passed.
 - No physical Android or iOS device was available for touch latency, thermals, battery use, real safe-area/notch behaviour, GPU performance or extended playtesting.
 - The full touch-only crafting/building automation is included for execution after a normal dependency install; it was not run against the complete game in this workspace.
+
+## Claude 6 remaining-work update (2026-12-14)
+
+The system pad now includes **BUILD** and **CHAR** quick actions in addition to Pause and MENU. BUILD opens the existing Structures panel; CHAR opens the new in-game Character panel. The existing joystick/look zones, safe-area offsets, pointer cancellation, focus/visibility release and disposal cleanup were preserved. Input tests now include the BUILD, CHAR and MENU action codes.
+
+This update received a TypeScript syntax/transpile audit and project integrity check only. The full Vitest suite, production browser preview, mobile smoke script and physical Android testing were not run because `npm ci` did not complete in the execution environment. See `docs/CLAUDE6_FINAL_COMPLETION.md` for exact verification results.

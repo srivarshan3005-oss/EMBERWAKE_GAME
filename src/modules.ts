@@ -1,4 +1,11 @@
+import { createBattleWorldModules } from '@/battleworld';
 import { civilizationModules } from '@/civilization';
+import { AudioModule } from '@/engine/AudioModule';
+import { EngineModule } from '@/engine/EngineModule';
+import { GraphicsModule } from '@/engine/GraphicsModule';
+import { SettingsModule } from '@/engine/SettingsModule';
+import { RevivalModule } from '@/revival/RevivalModule';
+import { MapHudModule } from '@/ui/MapHudModule';
 import { FlowModule } from '@/game/FlowModule';
 import { GameStateModule } from '@/game/GameStateModule';
 import { gameplayModules } from '@/gameplay';
@@ -12,6 +19,7 @@ import { FrontierBuildModule } from '@/expansion/FrontierBuildModule';
 import { FrontierEventModule } from '@/expansion/FrontierEvents';
 import { FrontierGamePanelsModule } from '@/expansion/FrontierGamePanelsModule';
 import { SurvivalMovementModule } from '@/expansion/SurvivalMovementModule';
+import { CharacterModule } from '@/character/CharacterModule';
 import { CreatureVisualModule } from '@/expansion/CreatureVisualModule';
 import { WorldAtmosphereModule } from '@/expansion/WorldAtmosphereModule';
 import { CinematicIntroModule } from '@/expansion/CinematicIntroModule';
@@ -33,8 +41,12 @@ import type { GameModule } from '@/shared/contracts/module';
 export function createModules(): GameModule[] {
   return [
     // --- Foundation (Claude 1) ---
+    new EngineModule(),
     new SaveModule(),
     new GameStateModule(),
+    new SettingsModule(),
+    new GraphicsModule(),
+    new AudioModule(),
     new UiModule(),
     new WorldModule(),
     new InputModule(),
@@ -58,6 +70,14 @@ export function createModules(): GameModule[] {
     new SurvivalMovementModule(),
     new CreatureVisualModule(),
     new FrontierGamePanelsModule(),
+    // --- Character: appearance, traversal feedback, petrified humans and revival, exploration, carrying ---
+    new CharacterModule(),
+    // --- Open world (Claude 2): settlements, roads, map/minimap, battle-royale match flow ---
+    ...createBattleWorldModules(),
+    // --- Human revival, NPCs, civilization and story (Claude 5) ---
+    new RevivalModule(),
+    // --- Map HUD (Claude 6) ---
+    new MapHudModule(),
     // --- Game flow: menu / pause / new game / continue ---
     new FlowModule(),
     // --- Visual presentation: original cinematic intro and living-world details ---

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { InputState } from '@/input/InputState';
+import { InputState, lookSettings } from '@/input/InputState';
 
 describe('InputState', () => {
   it('maps keys to movement axes and normalises diagonals', () => {
@@ -86,12 +86,42 @@ describe('InputState', () => {
     i.keyUp('KeyZ'); i.keyDown('Space');
     expect(i.isDown('jump')).toBe(true); // default binding preserved
   });
+
+  it('applies independent touch-look sensitivity without changing mouse-look sensitivity', () => {
+    const input = new InputState(true);
+    lookSettings.sensitivity = 1;
+    lookSettings.touchSensitivity = 1.5;
+    input.addLook(2, 1);
+    input.addTouchLook(2, 1);
+    expect(input.consumeLook()).toEqual({ dx: 5, dy: 2.5 });
+    lookSettings.touchSensitivity = 1;
+  });
   it('releaseAll clears stuck keys and touch axes', () => {
     const i = new InputState(true);
     i.keyDown('KeyW'); i.keyDown('Touch:crouch'); i.setTouchAxis(0.8, 0.6); i.releaseAll();
     expect(i.move).toEqual({ x: 0, y: 0 });
     expect(i.isDown('crouch')).toBe(false);
   });
+  it('routes mobile quick actions and preserves U / Y registry and map shortcuts', () => {
+    const touch = new InputState(true);
+    for (const [code, action] of [
+      ['Touch:inventory', 'inventory'], ['Touch:crafting', 'crafting'], ['Touch:science', 'research'],
+      ['Touch:civilization', 'civilization'], ['Touch:revival', 'revival'], ['Touch:missions', 'journal'], ['Touch:map', 'map'],
+      ['Touch:build', 'build'], ['Touch:character', 'character'], ['Touch:frontier', 'frontierPanel'],
+    ] as const) {
+      touch.tap(code);
+      expect(touch.wasPressed(action)).toBe(true);
+      touch.endFrame();
+    }
+    const desktop = new InputState();
+    desktop.keyDown('KeyU');
+    expect(desktop.wasPressed('revival')).toBe(true);
+    desktop.endFrame();
+    desktop.keyDown('KeyY');
+    expect(desktop.wasPressed('map')).toBe(true);
+    expect(desktop.wasPressed('worldMap')).toBe(true);
+  });
+
   it('releases held touch actions when gameplay input is disabled', () => {
     const i = new InputState(true);
     i.keyDown('Touch:crouch'); i.setTouchAxis(0, 1);
