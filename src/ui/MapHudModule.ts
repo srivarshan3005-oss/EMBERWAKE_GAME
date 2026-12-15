@@ -1,0 +1,120 @@
+import { CivilizationWorldToken } from '@/civilization/FoundationCivilizationModule';
+import { TRIBE_IDS } from '@/civilization/tribes';
+import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
+import { Tokens } from '@/shared/tokens';
+
+/** Minimap, full map (N or tap) and tracked objective, all read from live game state. */
+export class MapHudModule implements GameModule {
+  readonly id = 'map-hud';
+  readonly dependsOn = ['ui', 'world', 'player', 'input', 'game', 'civilization', 'hud'] as const;
+  private ctx!: GameContext;
+  private box!: HTMLDivElement;
+  private canvas!: HTMLCanvasElement;
+  private info!: HTMLDivElement;
+  private full = false;
+  private wait = 0;
+
+  init(ctx: GameContext): void {
+    this.ctx = ctx;
+    ctx.services.get(Tokens.Input).bind('worldMap', ['KeyY']);
+    this.box = document.createElement('div');
+    this.box.className = 'ew-map';
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = this.canvas.height = 320;
+    this.canvas.tabIndex = 0;
+    this.canvas.setAttribute('role', 'button');
+    this.canvas.setAttribute('aria-label', 'Toggle full map');
+    this.canvas.addEventListener('click', () => this.toggle());
+    this.canvas.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.toggle(); });
+    this.info = document.createElement('div');
+    this.box.append(this.canvas, this.info);
+    this.box.hidden = true;
+    const style = document.createElement('style');
+    style.textContent = `.ew-map{position:absolute;top:calc(48px + env(safe-area-inset-top,0px));right:12px;width:148px;z-index:6;pointer-events:auto;color:#f1ead8;font-size:12px;text-shadow:0 1px 2px #000}
+.ew-map canvas{width:100%;aspect-ratio:1;border:2px solid #c9b990;border-radius:50%;background:#172b2c;cursor:pointer;display:block}
+.ew-map div{margin-top:6px;white-space:pre-line;text-align:right}
+.ew-map.full{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width:min(90vw,72vh);z-index:40}
+.ew-map.full canvas{border-radius:8px}.ew-map.full div{text-align:center}
+@media(max-width:760px),(max-height:500px){.ew-map:not(.full){width:96px}.ew-map:not(.full) div{font-size:10px}}`;
+    ctx.services.get(Tokens.Ui).root.append(style, this.box);
+  }
+
+  private toggle(): void {
+    this.full = !this.full;
+    this.box.classList.toggle('full', this.full);
+    this.wait = 0;
+  }
+
+  update(frame: FrameInfo): void {
+    const { services } = this.ctx;
+    const phase = services.get(Tokens.Game).phase;
+    // Hidden while paused or while another panel holds the controls, so it never covers a menu.
+    const player = services.get(Tokens.Player);
+    this.box.hidden = phase !== 'playing' || player.controlsLocked;
+    if (this.box.hidden) return;
+    if (services.get(Tokens.Input).wasPressed('worldMap')) this.toggle();
+    this.wait -= frame.realDt;
+    if (this.wait > 0) return;
+    this.wait = this.full ? 0.5 : 0.25;
+    this.draw();
+  }
+
+  private draw(): void {
+    const world = this.ctx.services.get(Tokens.World);
+    const player = this.ctx.services.get(Tokens.Player);
+    const system = this.ctx.services.get(CivilizationWorldToken);
+    const g = this.canvas.getContext('2d');
+    if (!g || !world.isReady) return;
+    const size = this.canvas.width;
+    const p = player.position;
+    // Full map shows the whole world; minimap is a window around the player.
+    const span = this.full ? world.size : 160;
+    const cx = this.full ? 0 : p.x;
+    const cz = this.full ? 0 : p.z;
+    const cells = 64;
+    const step = size / cells;
+    for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) {
+      const x = cx + ((i + 0.5) / cells - 0.5) * span;
+      const z = cz + ((j + 0.5) / cells - 0.5) * span;
+      if (Math.abs(x) > world.halfSize || Math.abs(z) > world.halfSize) g.fillStyle = '#10191c';
+      else if (world.isWater(x, z)) g.fillStyle = '#24505c';
+      else g.fillStyle = `hsl(${hue(world.getBiomeAt(x, z))} 26% ${Math.max(20, Math.min(62, 28 + world.getHeightAt(x, z)))}%)`;
+      g.fillRect(i * step, j * step, step + 1, step + 1);
+    }
+    const at = (x: number, z: number): [number, number] => [((x - cx) / span + 0.5) * size, ((z - cz) / span + 0.5) * size];
+    const dot = (x: number, z: number, color: string, label = ''): void => {
+      const [a, b] = at(x, z);
+      g.fillStyle = color;
+      g.beginPath(); g.arc(a, b, 4, 0, Math.PI * 2); g.fill();
+      if (label && this.full) { g.font = '11px sans-serif'; g.fillText(label, a + 6, b + 4); }
+    };
+    const known = new Set(world.discoveredRegions);
+    const civ = system.civ;
+    for (const id of TRIBE_IDS) {
+      const s = civ.siteOf(id);
+      if (known.has(world.getRegionAt(s.x, s.z))) dot(s.x, s.z, '#ffd27a', civ.economy.def(id).name);
+    }
+    const villagers = civ.villagers.list();
+    for (const v of villagers) dot(v.position.x, v.position.z, '#9fe3b0', v.name);
+    const [px, py] = at(p.x, p.z);
+    g.save(); g.translate(px, py); g.rotate(-player.yaw);
+    g.fillStyle = '#fff'; g.strokeStyle = '#000';
+    g.beginPath(); g.moveTo(0, -10); g.lineTo(6, 7); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+
+    const quest = system.quests.journal().find((q) => q.status === 'active');
+    const goal = quest?.objectives.find((o) => !o.done && !o.optional);
+    this.info.textContent = [
+      `Villagers: ${villagers.length}`,
+      quest ? quest.title : 'No active mission',
+      goal ? `${goal.text} (${goal.progress}/${goal.target})` : '',
+      this.full ? 'North is up. Gold: discovered settlements. Green: villagers. Tap or press Y to close.' : '',
+    ].filter(Boolean).join('\n');
+  }
+}
+
+function hue(biome: string): number {
+  let h = 0;
+  for (const c of biome) h = (h * 31 + c.charCodeAt(0)) % 90;
+  return 55 + h;
+}
