@@ -1,0 +1,97 @@
+[
+  {
+    "check": "[desktop-1280x720] Arena lobby first, START visible",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "check": "[desktop-1280x720] lobby: nothing clipped, no scrollbars",
+    "pass": true,
+    "detail": "{'outside': [], 'hscroll': False, 'vscroll': False}"
+  },
+  {
+    "check": "[desktop-1280x720] hero panel fits",
+    "pass": true,
+    "detail": "{'outside': [], 'hscroll': False, 'vscroll': False}"
+  },
+  {
+    "check": "[desktop-1280x720] Survival menu: no horizontal overflow, title/buttons not clipped horizontally",
+    "pass": true,
+    "detail": "{'outside': ['\u21e7  IMPORT WORLD DATA', '\u2699  SYSTEM SETTINGS', '\u25a4  FIELD MANUAL', '\u2726  CREDITS & INTEL'], 'hscroll': False, 'vscroll': False}"
+  },
+  {
+    "check": "[desktop-1280x720] Survival menu title fits horizontally and starts below the top edge",
+    "pass": true,
+    "detail": "{'l': 64, 'r': 591.546875, 't': 109, 'w': 1280}"
+  },
+  {
+    "check": "[desktop-1280x720] Arena match active with HUD",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "check": "[desktop-1280x720] completed without crashing",
+    "pass": false,
+    "detail": "Error: Keyboard.up: Target crashed "
+  },
+  {
+    "check": "[desktop-1366x768] Arena lobby first, START visible",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "check": "[desktop-1366x768] lobby: nothing clipped, no scrollbars",
+    "pass": true,
+    "detail": "{'outside': [], 'hscroll': False, 'vscroll': False}"
+  },
+  {
+    "check": "[desktop-1366x768] hero panel fits",
+    "pass": true,
+    "detail": "{'outside': [], 'hscroll': False, 'vscroll': False}"
+  },
+  {
+    "check": "[desktop-1366x768] Survival menu: no horizontal overflow, title/buttons not clipped horizontally",
+    "pass": true,
+    "detail": "{'outside': ['\u25a4  FIELD MANUAL', '\u2726  CREDITS & INTEL'], 'hscroll': False, 'vscroll': False}"
+  },
+  {
+    "check": "[desktop-1366x768] Survival menu title fits horizontally and starts below the top edge",
+    "pass": true,
+    "detail": "{'l': 68.296875, 'r': 595.84375, 't': 113.296875, 'w': 1366}"
+  },
+  {
+    "check": "[desktop-1366x768] no uncaught page errors",
+    "pass": true,
+    "detail": "[]"
+  },
+  {
+    "check": "[desktop-1920x1080] Arena lobby first, START visible",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "check": "[desktop-1920x1080] lobby: nothing clipped, no scrollbars",
+    "pass": true,
+    "detail": "{'outside': [], 'hscroll': False, 'vscroll': False}"
+  },
+  {
+    "check": "[desktop-1920x1080] hero panel fits",
+    "pass": true,
+    "detail": "{'outside': [], 'hscroll': False, 'vscroll': False}"
+  },
+  {
+    "check": "[desktop-1920x1080] Survival menu: no horizontal overflow, title/buttons not clipped horizontally",
+    "pass": true,
+    "detail": "{'outside': [], 'hscroll': False, 'vscroll': False}"
+  },
+  {
+    "check": "[desktop-1920x1080] Survival menu title fits horizontally and starts below the top edge",
+    "pass": true,
+    "detail": "{'l': 76, 'r': 603.546875, 't': 145.390625, 'w': 1920}"
+  },
+  {
+    "check": "[desktop-1920x1080] no uncaught page errors",
+    "pass": true,
+    "detail": "[]"
+  }
+]

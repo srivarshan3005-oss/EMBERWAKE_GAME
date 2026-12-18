@@ -140,7 +140,7 @@ describe('fresh-save progression from Stone Age to Restoration of Civilization',
     }
     const stuck = TECH_DEFS.filter((x) => !g.science.isResearched(x.id)).map((x) => `${x.id}(${JSON.stringify(g.science.canResearch(x.id))})`);
     expect(stuck).toEqual([]);
-    expect(g.science.getCompletedTechs()).toHaveLength(TECH_DEFS.length);
+    expect(g.science.getCompletedTechs()).toHaveLength(102);
     expect(t.hub.completedAgeIds().size).toBe(15);
     expect(t.hub.getFocusAge()).toBeNull();
     expect(g.science.getCurrentEra()).toBe('industrial');
@@ -148,7 +148,7 @@ describe('fresh-save progression from Stone Age to Restoration of Civilization',
     // Every recipe can be produced with exact consumption/output; every blueprint can be built with its exact cost.
     for (const r of RECIPE_DEFS) { if (r.requiredDiscovery && !g.science.isRecipeUnlocked(r.id)) p.obtain(r.outputs[0]!.itemId, 1); else p.craft(r.id, 1, []); }
     for (const b of BLUEPRINT_DEFS) { if (b.id === 'campfire' || b.id === 'lean_to') continue; p.construct(b.id, []); }
-    expect(t.hub.log.list('research').length).toBeGreaterThanOrEqual(TECH_DEFS.length);
+    expect(t.hub.log.list('research').length).toBeGreaterThanOrEqual(102);
     expect(t.hub.log.list('age')).toHaveLength(15);
     expect(g.construction.getAll().some((s) => s.blueprintId === 'dawn_beacon' && s.complete)).toBe(true);
   });

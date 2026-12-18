@@ -1,0 +1,67 @@
+[
+  {
+    "check": "manifest is linked and parses",
+    "pass": true,
+    "detail": "EMBERWAKE \u2014 Rise of Civilization"
+  },
+  {
+    "check": "manifest icons are served as images",
+    "pass": true,
+    "detail": "image/png"
+  },
+  {
+    "check": "service worker installed and precached every build file",
+    "pass": true,
+    "detail": "{'keys': ['emberwake-1ce06447eed6'], 'files': 8, 'missing': []}"
+  },
+  {
+    "check": "page is controlled by the service worker after reload",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "check": "OFFLINE: Arena lobby loads from cache",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "check": "OFFLINE: a Survival journey starts and runs",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "check": "Survival save succeeds",
+    "pass": true,
+    "detail": "{'ok': True, 'wood': 7}"
+  },
+  {
+    "check": "Survival: RESUME is enabled after a refresh",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "check": "Survival: saved inventory restored after refresh",
+    "pass": true,
+    "detail": "7"
+  },
+  {
+    "check": "Arena profile persists across refresh (gold, map)",
+    "pass": true,
+    "detail": "1,234"
+  },
+  {
+    "check": "Arena corrupt save: falls back to defaults, lobby still opens, no errors",
+    "pass": true,
+    "detail": "[]"
+  },
+  {
+    "check": "Survival: importing a corrupt save is rejected safely",
+    "pass": true,
+    "detail": "False"
+  },
+  {
+    "check": "Survival: game still on the menu after the corrupt import",
+    "pass": true,
+    "detail": ""
+  }
+]

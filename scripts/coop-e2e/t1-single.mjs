@@ -1,0 +1,34 @@
+import { setup, newPage, check, wait, clickText, clickContains, phase, errors, openCoop } from './lib.mjs';
+const env = await setup({ withServer: false });
+const p = await newPage(env, 'solo', { server: false });
+check('Arena lobby is the first screen', (await p.svc('flow', (s) => s.state)) === 'lobby' && await p.locator('.ar-lobby').isVisible());
+await openCoop(p);
+check('Co-op session opens directly from the Arena lobby', await p.evaluate(() => document.querySelector('.ew-coop.open') !== null));
+await clickText(p, 'Close'); await wait(200);
+await clickContains(p, 'SURVIVAL MODE'); await wait(500);
+check('Survival menu opens from the lobby', (await p.svc('flow', (s) => s.state)) === 'mainMenu');
+check('click DEPLOY · NEW JOURNEY', await clickText(p, '▶  DEPLOY'));
+await wait(1500);
+await clickText(p, 'SKIP INTRO'); await p.keyboard.press('KeyF');
+await p.waitForFunction(() => [...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'game')?.[1]?.phase === 'playing', null, { timeout: 20000 }).catch(() => {});
+check('phase=playing after new journey', (await phase(p)) === 'playing', await phase(p));
+const pos0 = await p.svc('player', (s) => [s.position.x, s.position.y, s.position.z]);
+await p.keyboard.down('KeyW'); await wait(1200); await p.keyboard.up('KeyW');
+const pos1 = await p.svc('player', (s) => [s.position.x, s.position.y, s.position.z]);
+check('player moves with W (single-player input intact)', Math.hypot(pos1[0] - pos0[0], pos1[2] - pos0[2]) > 0.5, JSON.stringify([pos0, pos1].map((a) => a.map((v) => +v.toFixed(1)))));
+const inv = await p.svc('GameplayApi', (s) => s.inventory.has('wood', 1));
+check('gameplay API reachable (single-player)', inv !== undefined);
+// panels open/close with real keys
+await p.keyboard.press('Period'); await wait(200);
+check('co-op panel opens with . (Period)', await p.evaluate(() => document.querySelector('.ew-coop.open') !== null));
+await p.keyboard.press('Period'); await wait(200);
+check('co-op panel closes with . (Period)', await p.evaluate(() => document.querySelector('.ew-coop.open') === null));
+await p.keyboard.press('Comma'); await wait(200);
+check('comms log opens with , (Comma)', await p.evaluate(() => getComputedStyle(document.querySelector('.ew-comms-panel')).display !== 'none'));
+await p.keyboard.press('Comma'); await wait(200);
+check('comms log closes with , (Comma)', await p.evaluate(() => getComputedStyle(document.querySelector('.ew-comms-panel')).display === 'none'));
+check('single-player has no session/HUD', await p.evaluate(() => !document.querySelector('.ew-hud.on')));
+// On localhost the game probes the optional dev server (none is running here). Ignore exactly that refusal, nothing else.
+const unexpected = errors.filter((e) => !/WebSocket connection to 'ws:\/\/localhost:8787\/ws' failed: .*ERR_CONNECTION_REFUSED/.test(e));
+check('no page errors in single-player run', unexpected.length === 0, unexpected.slice(0, 3).join(' || '));
+await env.close();

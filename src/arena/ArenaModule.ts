@@ -42,6 +42,7 @@ export class ArenaModule implements GameModule {
   private reviveBox!: HTMLElement;
   private reviveMsg!: HTMLElement;
   private reviveBtn!: HTMLButtonElement;
+  private giveBtn!: HTMLButtonElement;
   private lobby!: ArenaLobbyScreen;
   private perkApplied = false;
   private granted: Array<[string, number]> = [];
@@ -49,7 +50,7 @@ export class ArenaModule implements GameModule {
   private hudTimer = 0;
   private prevHealMul = 1;
   private t = 0;
-  /** Battle World rivals mirrored into the match service. */
+  /** Battle World rivals mirrored into the match service so counters, placement, victory and rewards work. */
   private rivalsBridged = false;
   private rivalKills = 0;
 
@@ -73,6 +74,7 @@ export class ArenaModule implements GameModule {
     this.lobby.flowRef = flow;
     this.offs.push(flow.registerScreen('lobby', this.lobby));
     this.buildHud(root);
+    // Arena lobby is the first screen; Survival remains one tap away.
     if (flow.state === 'mainMenu') flow.openLobby();
 
     services.get(Tokens.Input).bind('stoneRevive', ['Digit5']);
@@ -139,10 +141,10 @@ export class ArenaModule implements GameModule {
     this.reviveBtn.innerHTML = `REVIVE ME`;
     this.reviveBtn.addEventListener('click', () => this.tryRevive());
     row.appendChild(this.reviveBtn);
-    const give = document.createElement('button');
-    give.type = 'button'; give.className = 'alt'; give.textContent = 'GIVE UP';
-    give.addEventListener('click', () => this.expire());
-    row.appendChild(give);
+    this.giveBtn = document.createElement('button');
+    this.giveBtn.type = 'button'; this.giveBtn.className = 'alt'; this.giveBtn.textContent = 'GIVE UP';
+    this.giveBtn.addEventListener('click', () => { if (this.stone.phase === 'stone') this.expire(); });
+    row.appendChild(this.giveBtn);
   }
 
   // ───────────── match lifecycle ─────────────
@@ -181,7 +183,7 @@ export class ArenaModule implements GameModule {
       services.get(Tokens.Player).setSpeedModifier('arena-hero', 1);
       const gp = services.get(GameplayApiToken);
       gp.vitals.healingMultiplier = this.prevHealMul;
-      for (const [id, n] of this.granted) gp.inventory.remove(id, Math.min(n, gp.inventory.count(id)));
+      for (const [id, n] of this.granted) { const take = Math.min(n, gp.inventory.count(id)); if (take > 0) gp.inventory.remove(id, take); }
       this.granted = [];
       this.perkApplied = false;
     }
@@ -189,7 +191,11 @@ export class ArenaModule implements GameModule {
     this.hud.style.display = 'none';
   }
 
-  /** Starts the Battle World ground match and mirrors its rivals as bot participants so counts, placement and victory work. */
+  /**
+   * The lobby's START MATCH opens a match with only the local player registered. Opponents live in the Battle World
+   * contender simulation, so start it on the shared ground map and mirror its rivals as `bot` participants: the match
+   * service then reports real alive counts and placement, ends in victory/defeat, and pays rewards.
+   */
   private syncRivals(): void {
     const { services } = this.ctx;
     const match = services.get(Tokens.Match);
@@ -329,11 +335,13 @@ export class ArenaModule implements GameModule {
         const has = services.get(GameplayApiToken).inventory.has(STONE_TUNING.reviveItem);
         this.reviveMsg.textContent = `TURNED TO STONE · ${Math.ceil(this.stone.remaining)}s`;
         this.reviveBtn.disabled = !has;
+        this.giveBtn.disabled = false;
         this.reviveBtn.textContent = has ? 'REVIVE ME (THAW TONIC)' : 'NO THAW TONIC';
         if (services.get(Tokens.Input).wasPressed('stoneRevive')) this.tryRevive();
       } else if (this.stone.phase === 'thawing') {
         this.reviveMsg.textContent = 'THAWING…';
         this.reviveBtn.disabled = true;
+        this.giveBtn.disabled = true;
       }
     }
 

@@ -72,7 +72,7 @@ export type Ok<T = object> = ({ ok: true } & T) | ActionFail;
 
 const ITEM_USE = new Set(['printed_manual', 'survey_chart']);
 /** One-time knowledge for finding, saving and waking each sleeper (18 sleepers per world). */
-export const SLEEPER_KNOWLEDGE = { located: 3, recovered: 4, revived: 12 } as const;
+export const SLEEPER_KNOWLEDGE = { located: 3, recovered: 4, revived: 10 } as const;
 
 /** Repeatable knowledge sources are capped per day so they supplement, never replace, exploration and building. */
 export const ARCHIVE_ITEM_DAILY_CAP = 5;
