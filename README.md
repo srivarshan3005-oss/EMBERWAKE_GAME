@@ -1,7 +1,44 @@
+# EMBERWAKE — Ultimate One-Main Complete Release v0.8.0
+
+One Vite + TypeScript + Three.js project combining: the original Survival/Civilization game, the Mobile/PWA layer, the Arena (lobby, heroes, maps, bundles, stone/thaw revival) and the Complete track's co-op, comms, voice and optional self-hosted server.
+
+## Windows 11 PowerShell: install, run, build
+
+Requires Node.js 22.22.2+ (22.x) or Node.js 24.15.0+ and npm 10+ (`node -v`, `npm -v`). The pinned jsdom/undici test dependencies require this newer Node 22 patch level.
+
+```powershell
+Expand-Archive .\EMBERWAKE-ULTIMATE-ONE-MAIN-COMPLETE-FINAL.zip -DestinationPath .
+cd .\EMBERWAKE-ULTIMATE-ONE-MAIN-COMPLETE-FINAL
+npm ci
+npm run dev            # open the URL Vite prints (default base: /EMBERWAKE_GAME/)
+npm run verify         # integrity + typecheck + lint + tests + production build
+npm run test:gameplay  # real-browser gameplay tests (survival, Arena, mobile/PWA, layout); needs Playwright + Chromium
+npm run test:coop-e2e  # real multi-client co-op tests; needs Playwright + Chromium
+npm run build          # production build -> dist\
+npm run preview        # serve the production build
+npm run server         # optional self-hosted co-op server
+npm run test:server    # server unit/integration tests
+```
+
+Optional co-op server (no additional dependencies): `npm run server`, `npm run test:server`, `npm run dev:coop`.
+
+The real-browser E2E runners are optional and are not bundled into the production runtime. After `npm ci`, install their tooling without changing the committed package manifest/lockfile, then install Chromium:
+
+```powershell
+npm install --no-save playwright
+npx playwright install chromium
+npm run test:gameplay
+npm run test:coop-e2e
+```
+
+Historical source-archive reports describe earlier checks on the unified and Arena projects; those results are not represented as verification of this combined release. See `FINAL-VERIFICATION-REPORT.md` for the commands executed against this integration, environment limitations, and the checks still requiring a supported Node/browser environment.
+
+---
+
 # EMBERWAKE — Rise of Civilization · v0.7.0 Frontier Operations Interface
 
 
-> **v0.6.1 status:** This release adds an experimental two-player WebRTC Duo session using manual offer/answer exchange, host-validated shared E-key interactions, remote avatar snapshots and shared-state transfer. It remains **IMPLEMENTED, NOT TESTED** as an end-to-end multiplayer feature: no browser two-tab or separate-device/network session was verified. The offline-first single-player mode remains the baseline. See `docs/EMBERWAKE-v0.6.1-REPAIR-REPORT.md` and `docs/TEST_REPORT.md` for exact scope and evidence.
+> **Historical v0.6.1 note (superseded in v0.8.0):** the earlier build exposed a two-player manual WebRTC Duo prototype. Current four-player Survival Co-op behavior is documented in `docs/multiplayer/COOP.md`; the offline-first single-player mode remains the baseline. The earlier design notes are retained for history in `docs/multiplayer/DUO_COOP.md`.
 
 A free-first, offline-first 3D browser survival and civilization sandbox. This release combines all nine original phases from the three supplied development tracks, the Phase 10 Frontier Edition, and a cinematic character/world presentation upgrade:
 
@@ -12,24 +49,28 @@ A free-first, offline-first 3D browser survival and civilization sandbox. This r
 
 The original setting is **Auren**. You play as Kairo and build relationships with Mira, Doran, Sena and Taven while discovering the history of the Vael and the Quenching. The world design defines seven regions (Verdant Expanse, Ironback Highlands, Silverflow Basin, Endless Coast, Sunken Plains, Mistveil Wetlands and Forgotten Reach), six hearth-peoples and eight technology eras from Survival to Industrial. Region anchors and content definitions exist in source; their final terrain placement and balance still need in-game playtesting.
 
-## v0.7.0 Frontier Operations interface
+## v0.8.0 Arena + unified gameplay integration
 
-The title screen and touch HUD now use an original premium tactical/frontier visual direction: responsive command-lobby layout, cyan/steel console styling, map-inspired decorative panel, redesigned action buttons and improved mobile spacing. Existing survival/civilization gameplay, saves, profile/outfit selection and experimental Duo Co-op entry points are preserved. See [`docs/FRONTIER_LOBBY_REDESIGN.md`](docs/FRONTIER_LOBBY_REDESIGN.md) for exact scope.
+Arena now opens directly into the responsive Battle Lobby, with Survival one tap away. The release combines the Arena 0.8.0 lobby, hero/map/bundle selection, responsive desktop/mobile layouts, protected stone-revival GIVE UP flow and mobile smoke-test updates with the unified project's rival/NPC bridge, server-backed four-player Survival Co-op, communications, optional co-op audio and offline-first PWA. The title screen and touch HUD use an original premium tactical/frontier visual direction: responsive command-lobby layout, cyan/steel console styling, map-inspired decorative panel, redesigned action buttons and improved mobile spacing. Existing survival/civilization gameplay, saves, profile/outfit selection and Survival Co-op entry points are preserved. See [`docs/FRONTIER_LOBBY_REDESIGN.md`](docs/FRONTIER_LOBBY_REDESIGN.md) for exact scope.
 
-This is a visual/interface upgrade, not a battle-royale conversion. The current project does not include a global matchmaking backend, friends/accounts, a live battle-royale minimap/zone, firearm combat/loot systems or voice chat. Duo Co-op remains experimental two-peer WebRTC and has not been independently verified end-to-end. No paid assets, paid APIs or new hosted services were added.
+This is a visual/interface upgrade, not a fully networked battle-royale conversion. Arena matches currently run locally against simulated AI rivals; they do not provide online Arena matchmaking, connected human Arena squads, a live battle-royale minimap/zone, or firearm combat/loot systems. The Arena DUO/SQUAD selector is retained as a saved preset, but it does not currently create teammate groups. Separately, the Survival Co-op system supports sessions of up to four players through direct WebRTC links or an optional self-hosted signaling server, with shared-world actions, missions, chat, pings and WebRTC voice. It does not provide a hosted global matchmaking service or third-party email/OAuth accounts. The combined co-op feature has not been independently verified end-to-end in this environment. No paid assets, paid APIs or new hosted services were added.
+
+## Arena 0.8.0 and Survival
+
+Startup opens the Arena Battle Lobby first. Choose **SURVIVAL MODE** to reach the original Survival menu, or enter Arena through the lobby. Arena includes responsive lobby panels, mobile/desktop layouts, profile and hero selection, maps, bundles, in-match HUD and stone/thaw revival. GIVE UP is disabled during the thawing phase. The Arena source retains the unified project's rival/NPC bridge rather than replacing it with the Arena-only match implementation.
 
 ## Human revival, characters and civilization restoration
 
 A new feature layer (`src/revival/`, documented in [`docs/HUMAN_REVIVAL_AND_RESTORATION.md`](docs/HUMAN_REVIVAL_AND_RESTORATION.md)): 24 original petrified survivors across the seven regions, a science-gated revival process (research Petrification Studies and Restoration Fluid, build a Revival Basin, brew fluid from herbs, charcoal and clay, then wake a sleeper in an 8-second ceremony), persistent revived villagers with 13 skills that have real gameplay effects, NPC routines and relationships, eight new settlement buildings, ten settlement metrics with eight tiers, and an original Stilling/Cradle Protocol story with 40+ missions and lore. Press **U** for the Humanity Registry; a tracker at the top left always shows the next step.
 
-Verified with unit/integration tests and a headless-Chromium run of the real game (revival, save/reload, registry layout). Not verified on real GPUs, Android/iOS devices, or in long play sessions. See the document above for exact scope.
+The source project's historical verification records describe unit/integration tests and a headless-Chromium run for revival, save/reload and registry layout. Those records are retained as provenance, not counted as tests of this merged v0.8.0 release. Real GPUs, Android/iOS devices and long play sessions remain unverified. See `FINAL-VERIFICATION-REPORT.md` for checks actually repeated after integration.
 
 ## Run on Windows 11
 
-Requirements: Node.js 20.19+ (Node 22 LTS or later recommended), npm 10+, and a modern browser with WebGL support.
+Requirements: Node.js 22.22.2+ (22.x) or Node.js 24.15.0+, npm 10+, and a modern browser with WebGL support.
 
 1. Extract this ZIP.
-2. Open PowerShell in the extracted `EMBERWAKE` folder.
+2. Open PowerShell in the extracted `EMBERWAKE-ULTIMATE-ONE-MAIN-COMPLETE-FINAL` folder.
 3. Run:
 
 ```powershell
@@ -61,15 +102,13 @@ The Foundation composition root now registers a shared deterministic climate ser
 
 The original Claude 3 `harness/` was intentionally not copied over the Foundation project configuration. Claude 2 and Claude 3 source, tests and documentation are preserved in `src/`, `tests/` and `docs/`.
 
-**Not yet independently verified in this environment:** dependency installation has not completed, so the merged TypeScript build, lint, and combined test suite for this cinematic upgrade could not be executed here. The three source tracks were originally tested separately (with Claude 2's tests previously not independently reproduced in our earlier review, and Claude 3 tested against stand-in systems). This ZIP is an integrated candidate, not a claim of zero runtime errors. Run `npm ci` followed by `npm run verify` on Windows 11; share the complete first error if anything fails.
+**Combined-release verification status:** the dependency-backed TypeScript build, lint and full Vitest suite could not be completed in the current environment because the locked packages could not be downloaded and the available Node.js version is below the declared engine minimum. Individual-source verification records are historical and are not substituted for merged-release results. See `FINAL-VERIFICATION-REPORT.md` for exact commands, pass/fail counts and remaining checks.
 
-## Experimental Duo co-op (two peers only)
+## Survival co-op (up to four players)
 
-The title menu includes **Duo Co-op · 2 Players (Experimental)**. It uses a browser `RTCPeerConnection` data channel and manual text exchange: one player creates a host offer, the guest applies it and returns an answer, and the host applies that answer. Both clients must use the same deployed game version. It needs HTTPS (or localhost) and direct peer connectivity; no TURN relay or signaling server is included.
+The main menu and Arena lobby open the shared Survival Co-op panel. Sessions support up to four players through direct WebRTC links or an optional self-hosted signaling server. The host owns the shared world and validates guest actions; sessions include remote avatars, shared progression sections, cooperative missions, chat, pings, friend codes, reconnect handling and optional WebRTC voice. The offline single-player game remains available without a server or microphone.
 
-After connection, the host starts the shared journey. The guest receives a remote character snapshot and can request supported nearby E-key resource/structure interactions. The host validates and executes those requests, then transfers a bounded serialized shared-world snapshot. The guest's pre-existing solo save slot is preserved by assigning the session a separate local slot. A small in-game Duo status chip reopens the session panel.
-
-This is not yet a complete shared-authority RPG multiplayer implementation. Research/menu commands, consumables, dedicated revival/NPC commands, all player vitals and every progression UI action are not fully synchronized. P2P has no trusted server authority or cheat resistance; STUN-only connectivity can fail behind restrictive NAT/firewalls. Never treat this as ranked or lossless persistent online play. The feature is **IMPLEMENTED, NOT TESTED** until two separate devices and networks complete the documented acceptance flow. See [`docs/multiplayer/DUO_COOP.md`](docs/multiplayer/DUO_COOP.md).
+Co-op is not a complete anti-cheat or lossless shared-authority RPG system. The host remains authoritative, some gameplay systems and progression actions are not fully synchronized, and voice can require a TURN relay behind restrictive NATs. It is **IMPLEMENTED, NOT VERIFIED END-TO-END in this environment**; the server's automated tests passed, but separate-device, real microphone and network acceptance tests remain outstanding. See [`docs/multiplayer/COOP.md`](docs/multiplayer/COOP.md) for current behavior and [`docs/multiplayer/DUO_COOP.md`](docs/multiplayer/DUO_COOP.md) for the superseded v0.6.x design history.
 
 ## Known remaining gameplay gaps
 
@@ -122,7 +161,7 @@ See `FEATURE_REGISTRY_PHASE10.md` for every Phase 10 record, `docs/RESEARCH_AND_
 
 ### GitHub Pages
 
-The Vite base path is set for a repository named `EMBERWAKE`. The workflow in `.github/workflows/deploy.yml` runs CI checks and deploys the generated `dist/` site when pushed to `main`, once GitHub Pages is configured to use **GitHub Actions**. The static game uses no paid game server or paid API. GitHub Pages remains subject to GitHub's service and account terms; it is not an unconditional forever-hosting guarantee.
+The checked-in Pages workflow and default Vite base target a repository named `EMBERWAKE_GAME` (deployment base `/EMBERWAKE_GAME/`). The workflow runs CI checks and deploys the generated `dist/` site when pushed to `main`, once GitHub Pages is configured to use **GitHub Actions**. For a renamed repository, define the repository Actions variable `EMBERWAKE_BASE` as `/<repository-name>/`. No remote repository has been modified or deployment verified as part of this merge. The static game uses no paid game server or paid API; GitHub Pages remains subject to GitHub's service and account terms.
 
 ## Ultimate World Game Phase 1 · v0.3.2
 
@@ -208,3 +247,8 @@ The isolated Phase 7 simulation passed its strict TypeScript check and 27 depend
 ## v0.6.9 — mobile touch upgrade
 
 Adds a responsive mobile action pad for jump, interact/gather, attack, island grapple, creature tether, hold-to-crouch, hold-to-run and camera view. Touch input is released when the controls are hidden, gameplay is disabled, the page loses focus or the page becomes hidden. Main-menu and frontier-panel scrolling are tuned for portrait and short landscape viewports. See `docs/MOBILE_TOUCH_CONTROLS.md` for test evidence and unverified full-game/device checks.
+
+
+## Unified three-archive package
+
+This package combines the mobile/PWA + Arena frontend baseline with the original archive's offline communications, cooperative audio and optional self-hosted server. See `UNIFIED-MERGE-REPORT.md` for source selection, integration details and the exact verification status. The Arena archive's stylesheet is also applied.

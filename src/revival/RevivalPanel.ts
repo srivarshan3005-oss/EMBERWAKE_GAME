@@ -120,7 +120,8 @@ export class RevivalPanel {
     if (!this.cutOpen && input.wasPressed('revival') && performance.now() - this.lastClose > 250) { if (this.opened) this.close(); else this.show(this.tab); }
     const reviving = this.sys.allStatues().find((s) => s.reviving > 0 && !s.revived);
     if (reviving) { this.bar.style.display = 'block'; this.barFill.style.width = `${Math.round(reviving.reviving * 100)}%`; } else this.bar.style.display = 'none';
-    if (!this.cutOpen && !this.opened && this.sys.pendingCutscenes() > 0 && this.sys.clockSeconds() > 10) this.startCut();
+    // Story cutscenes belong to the Survival journey: never lock the player in the middle of an Arena match (they stay queued).
+    if (!this.cutOpen && !this.opened && this.sys.pendingCutscenes() > 0 && this.sys.clockSeconds() > 10 && (this.ctx.services.tryGet(Tokens.Match)?.phase ?? 'idle') === 'idle') this.startCut();
     this.timer += 1;
     if (this.timer % 30 === 1) {
       const g = this.sys.guide();

@@ -67,6 +67,11 @@ export class AudioService implements IAudioService {
     return Boolean(g.AudioContext ?? g.webkitAudioContext);
   }
 
+  /** The shared AudioContext once created (read-only; used by co-op voice activity detection). */
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
+
   get unlocked(): boolean {
     return this.unlockedFlag;
   }

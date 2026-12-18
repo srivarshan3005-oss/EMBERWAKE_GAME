@@ -37,6 +37,10 @@ const MORE: readonly TouchBinding[] = [
   { code: 'Touch:revival', label: 'HUMAN', description: 'Open Humanity Registry', mode: 'tap' },
   { code: 'Touch:missions', label: 'QUEST', description: 'Open missions', mode: 'tap' },
   { code: 'Touch:map', label: 'MAP', description: 'Open full map', mode: 'tap' },
+  { code: 'Touch:coop', label: 'CO-OP', description: 'Open the co-op panel', mode: 'tap' },
+  { code: 'Touch:comms', label: 'LOG', description: 'Open the communication log', mode: 'tap' },
+  { code: 'Touch:ping', label: 'PING', description: 'Ping what you are looking at (co-op)', mode: 'tap' },
+  { code: 'Touch:talk', label: 'TALK', description: 'Push to talk (co-op voice)', mode: 'hold' },
 ];
 
 /** Virtual joystick, right-side camera drag and full action controls for touch devices. */

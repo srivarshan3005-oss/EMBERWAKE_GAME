@@ -95,6 +95,19 @@ export class SaveManager implements ISaveService {
     if (section) this.apply(saveable, section);
   }
 
+  readSection(saveId: string): SaveSection | null {
+    const s = this.saveables.get(saveId);
+    if (!s) return null;
+    return { version: s.saveVersion, data: JSON.parse(JSON.stringify(s.serialize() ?? null)) as unknown };
+  }
+
+  applySection(saveId: string, data: unknown, version: number): boolean {
+    const s = this.saveables.get(saveId);
+    if (!s) return false;
+    s.deserialize(data, version);
+    return true;
+  }
+
   save(slot: string = this.selectedSlot, reason: 'manual' | 'auto' = 'manual'): Promise<boolean> {
     if (this.suspended) return Promise.resolve(false); // e.g. a match is running: the journey slot stays untouched
     return this.enqueue(() => this.writeSave(slot, reason));

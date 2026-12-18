@@ -1,4 +1,4 @@
-"""Touch-only browser acceptance check for EMBERWAKE.
+﻿"""Touch-only browser acceptance check for EMBERWAKE.
 
 Build and serve first:
     npm ci

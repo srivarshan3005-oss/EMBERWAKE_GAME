@@ -31,7 +31,15 @@ jobs:
         run: npm run lint
       - name: Unit tests
         run: npm test
+      - name: Cooperative server tests
+        run: npm run test:server
       - name: Production build
+        env:
+          # Optional: set the repository variable EMBERWAKE_SERVER_URL (for example wss://play.example.org/ws) to pre-fill
+          # the cooperative server address. Leave it unset for an offline/direct-link-only deployment.
+          VITE_EMBERWAKE_SERVER: ${{ vars.EMBERWAKE_SERVER_URL }}
+          # Optional: set EMBERWAKE_BASE to /<repository-name>/ if the repository is renamed.
+          EMBERWAKE_BASE: ${{ vars.EMBERWAKE_BASE }}
         run: npm run build
       - name: Configure GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

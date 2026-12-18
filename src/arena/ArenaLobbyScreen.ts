@@ -136,7 +136,7 @@ export class ArenaLobbyScreen implements FlowScreen {
       this.btn('ar-start', 'START <small style="font-size:.45em;letter-spacing:.1em">MATCH</small>', () => this.d.startMatch()),
     );
     const bl = this.h('div', 'ar-bl');
-    bl.append(this.btn('ar-chipbtn', '◀ MAIN MENU', () => void this.leave()), this.btn('ar-chipbtn', 'CHARACTER', () => this.flowRef?.openCharacterSelect()));
+    bl.append(this.btn('ar-chipbtn', '◀ SURVIVAL MODE', () => void this.leave()), this.btn('ar-chipbtn', 'CHARACTER', () => this.flowRef?.openCharacterSelect()));
     this.toastEl.className = 'ar-toast';
     this.el.append(top, left, this.stage, name, tog, right, bottom, bl, this.toastEl);
     if (this.view !== 'home') this.el.appendChild(this.panel());

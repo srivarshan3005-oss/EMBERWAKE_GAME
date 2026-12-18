@@ -1,38 +1,61 @@
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+﻿import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin } from 'vitest/config';
 
-/** Stamps dist/sw.js with a build id and the full list of built files so the installed app works offline. */
+/** Stamps the production service worker and publishes its exact precache manifest. */
 function offlineServiceWorker(): Plugin {
   let outDir = 'dist';
-  let root = process.cwd();
+
   const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     return statSync(path).isDirectory() ? walk(path) : [path];
   });
+
   return {
     name: 'emberwake-offline-sw',
     apply: 'build',
-    configResolved(config) { outDir = resolve(config.root, config.build.outDir); root = config.root; },
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
+    },
     closeBundle() {
       const swPath = join(outDir, 'sw.js');
-      try {
-        const files = walk(outDir)
-          .map((file) => relative(outDir, file).split('\\').join('/'))
-          .filter((file) => file !== 'sw.js' && !file.endsWith('.map') && !file.endsWith('.nojekyll'));
-        const precache = ['./', ...files];
-        const id = String(Date.now().toString(36));
-        const source = readFileSync(swPath, 'utf8').replace('__BUILD_ID__', id).replace('__PRECACHE__', JSON.stringify(precache));
-        writeFileSync(swPath, source);
-      } catch (err) {
-        console.warn(`[emberwake-offline-sw] could not stamp service worker in ${root}:`, err);
+      const files = walk(outDir)
+        .map((file) => relative(outDir, file).split('\\').join('/'))
+        .filter((file) =>
+          file !== 'sw.js' &&
+          file !== 'precache.json' &&
+          !file.endsWith('.map') &&
+          !file.endsWith('.nojekyll')
+        );
+
+      const id = String(Date.now().toString(36));
+      const precache = ['./', ...files, 'precache.json'];
+
+      writeFileSync(
+        join(outDir, 'precache.json'),
+        JSON.stringify({ buildId: id, files: precache }, null, 2)
+      );
+
+      const template = readFileSync(swPath, 'utf8');
+
+      if (!template.includes('__BUILD_ID__') || !template.includes('__PRECACHE__')) {
+        throw new Error('[emberwake-offline-sw] Service worker template is missing a required placeholder.');
       }
+
+      const source = template
+        .replace('__BUILD_ID__', id)
+        .replace('__PRECACHE__', JSON.stringify(precache));
+
+      if (source.includes('__BUILD_ID__') || source.includes('__PRECACHE__')) {
+        throw new Error('[emberwake-offline-sw] Build placeholders were not replaced.');
+      }
+
+      writeFileSync(swPath, source);
     },
   };
 }
 
-// GitHub Pages serves this project under the repository-name path.
 export default defineConfig({
   base: process.env.EMBERWAKE_BASE ?? '/EMBERWAKE_GAME/',
   plugins: [offlineServiceWorker()],
@@ -42,6 +65,13 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }],
+        },
+      },
+    },
   },
   test: {
     environment: 'node',

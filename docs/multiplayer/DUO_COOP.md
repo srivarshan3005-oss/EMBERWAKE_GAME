@@ -1,3 +1,5 @@
+> **Superseded in v0.8.0:** sessions now support up to four players, an optional self-hosted server, voice, chat, friends and cooperative missions. See [`COOP.md`](COOP.md). The text below documents the original v0.6.x two-peer design and remains accurate for the *Direct Link* method.
+
 # EMBERWAKE Duo Co-op (experimental)
 
 ## Current scope

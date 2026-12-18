@@ -32,13 +32,20 @@ export const DEFAULT_BINDINGS: Readonly<Record<string, readonly string[]>> = {
   lab: ['BracketRight'],
   industry: ['Semicolon'],
   frontierPanel: ['Touch:frontier'],
+  // Co-op and communication (Claude 7). Every letter key is taken, so these use punctuation keys that do not clash with
+  // U (revival), Y (map), X (gather) or Z (survivor panel).
+  coopPanel: ['Period', 'Touch:coop'],
+  comms: ['Comma', 'Touch:comms'],
+  coopPing: ['Slash', 'Touch:ping'],
+  coopTalk: ['Quote', 'Touch:talk'],
+  coopChat: ['Enter'],
   crouch: ['ControlLeft', 'ControlRight', 'Touch:crouch'],
   attack: ['KeyR', 'Touch:attack'],
   grapple: ['KeyF', 'Touch:grapple'],
   tether: ['KeyQ', 'Touch:tether'],
 };
 
-const ALWAYS_ON: ReadonlySet<string> = new Set(['pause', 'debug']);
+const ALWAYS_ON: ReadonlySet<string> = new Set(['pause', 'debug', 'coopPanel', 'comms']);
 
 /** Pure input model (no DOM). The DOM layer feeds it key codes, look deltas and touch axes. */
 /** Player preference applied to mouse and touch look. */

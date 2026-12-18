@@ -80,8 +80,11 @@ describe('engine wiring (all modules, real services, DOM)', () => {
     for (const token of tokens) expect(services.tryGet(token as never), `service ${String(token)}`).toBeDefined();
   });
 
-  it('boots to the main menu with the menu screen visible and input routed to menu', () => {
+  it('boots to the Arena lobby, with Survival one tap away', () => {
     const flow = services.get(Tokens.Flow);
+    expect(flow.state).toBe('lobby');
+    expect(visibleText()).toContain('BATTLE LOBBY');
+    buttons('SURVIVAL MODE')[0]!.click();
     expect(flow.state).toBe('mainMenu');
     expect(services.get(Tokens.Game).phase).toBe('menu');
     expect(visibleText()).toContain('EMBERWAKE');
@@ -141,9 +144,12 @@ describe('engine wiring (all modules, real services, DOM)', () => {
     match.skipPreparation();
     expect(flow.state).toBe('matchActive');
     tick(20);
-    expect(document.querySelector('.ew-flow-status')?.textContent).toMatch(/ALIVE 2\/2/);
+    // The Arena bridges the Battle World rivals into the match, so the roster is the player, the test bot and the rivals.
+    const bots = match.listParticipants().filter((p) => p.kind === 'bot');
+    expect(bots.length).toBeGreaterThanOrEqual(2);
+    expect(document.querySelector('.ew-flow-status')?.textContent).toContain(`ALIVE ${bots.length + 1}/${bots.length + 1}`);
 
-    match.eliminate('bot-1', 'local', 'test');
+    for (const bot of bots) match.eliminate(bot.id, 'local', 'test');
     expect(flow.state).toBe('victory');
     expect(visibleText()).toContain('VICTORY');
     buttons('Continue')[0]!.click();

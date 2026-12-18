@@ -38,6 +38,7 @@ const requiredFiles = [
   'scripts/push-to-github.ps1', 'scripts/smoke.py', 'scripts/mobile-smoke.py', '.github/workflows/ci.yml',
   '.github/workflows/deploy.yml', 'docs/GAMEPLAY_INTEGRATION.md', 'docs/TEST_REPORT.md',
   'docs/FEATURE_REGISTRY.md', 'docs/MOBILE_TOUCH_CONTROLS.md', 'docs/multiplayer/DUO_COOP.md',
+  'docs/multiplayer/COOP.md', 'server/index.mjs', 'server/lib/server.mjs', 'server/README.md',
 ];
 for (const relative of requiredFiles) {
   if (!fs.existsSync(path.join(projectRoot, relative))) failures.push(`Required file missing: ${relative}`);

@@ -41,7 +41,7 @@ describe('early-game progression', () => {
     expect(r.blueprints.has('revival_basin')).toBe(true);
     expect(r.stations.has('revival_basin')).toBe(true);
     expect(r.items.has('revival_fluid')).toBe(true);
-    expect(r.items.has('stone_sample') || true).toBe(true); // samples come from sleepers, not nodes
+    // Samples are player-collected from discovered sleepers, not world nodes; this fixed-point check covers raw-node reachability only.
   });
   it('the first revival needs only early-game techs (no pottery, charter or metallurgy)', () => {
     const need = new Set<string>(); const walk = (id: string): void => { if (need.has(id)) return; need.add(id); TECH_DEFS.find((t) => t.id === id)!.prereqs.forEach(walk); };

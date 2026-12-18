@@ -308,7 +308,7 @@ export class FlowUi {
       this.button('▶  DEPLOY · NEW JOURNEY', () => void this.startNew(), 'ui.confirm'),
       this.continueBtn,
       this.button('⚔  BATTLE LOBBY', () => flow.openLobby()),
-      this.button('◇  DUO LINK · 2 PEERS', () => events.emit('multiplayer:open', {})),
+      this.button('◇  CO-OP · UP TO 4 PLAYERS', () => events.emit('multiplayer:open', {})),
       this.button('⇧  IMPORT WORLD DATA', () => this.importInput.click()),
       this.button('⚙  SYSTEM SETTINGS', () => this.openSettings()),
       this.button('▤  FIELD MANUAL', () => this.openInfo('HOW TO PLAY', 'Explore the starter region and gather nearby resources. On phones, use the left joystick to move and drag the right side to look. Tap USE to gather/interact; hold RUN or CROUCH; tap JUMP, HIT, HOOK or TETHER for actions. MENU opens Inventory, Crafting, Research, Structures, Block Build, Expeditions and other panels. Save regularly and export backups from the pause menu. The Battle Lobby starts offline matches: last team standing wins.')),
@@ -327,7 +327,7 @@ export class FlowUi {
       this.seedInput,
       this.importInput,
       help,
-      this.el('div', 'ew-menu-footer', 'EXPLORE  /  SURVIVE  /  DISCOVER  /  REBUILD     •     VOICE CHAT: NOT AVAILABLE IN THIS RELEASE'),
+      this.el('div', 'ew-menu-footer', 'EXPLORE  /  SURVIVE  /  DISCOVER  /  REBUILD     •     VOICE CHAT: OPTIONAL · CO-OP SESSIONS ONLY'),
     );
     return s;
   }
