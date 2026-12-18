@@ -102,7 +102,7 @@ The Foundation composition root now registers a shared deterministic climate ser
 
 The original Claude 3 `harness/` was intentionally not copied over the Foundation project configuration. Claude 2 and Claude 3 source, tests and documentation are preserved in `src/`, `tests/` and `docs/`.
 
-**Combined-release verification status:** the dependency-backed TypeScript build, lint and full Vitest suite could not be completed in the current environment because the locked packages could not be downloaded and the available Node.js version is below the declared engine minimum. Individual-source verification records are historical and are not substituted for merged-release results. See `FINAL-VERIFICATION-REPORT.md` for exact commands, pass/fail counts and remaining checks.
+**Combined-release verification status (18 December 2026):** GitHub Actions verified the merged `main` commit `5f2eedb` successfully: integrity, typecheck, lint, unit tests, cooperative server tests and production build all passed; the GitHub Pages build and deploy jobs also completed successfully. The live Pages entry point, PWA manifest, service worker, precache manifest and JavaScript bundles were subsequently fetched successfully. This confirms deployment and asset delivery, not full hands-on gameplay, real-device GPU rendering, offline-after-disconnect behavior or separate-network multiplayer acceptance. The older blocked-install notes below are historical records from the earlier integration environment, not the current release status. See `FINAL-VERIFICATION-REPORT.md` for scope and limitations.
 
 ## Survival co-op (up to four players)
 
