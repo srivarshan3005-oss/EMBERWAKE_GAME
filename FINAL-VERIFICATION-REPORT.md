@@ -13,8 +13,12 @@
 - scripts/gameplay-e2e/g3-mobile-pwa.mjs: offline check now boots the game and taps through (old check looked for text the lobby no longer shows)
 - scripts/coop-e2e/t1-single.mjs: ignores only the refused localhost:8787 probe
 
-## Not verified
-Windows 11, real phones, two separate networks, GitHub push, GitHub Actions, the deployed Pages site, offline reload with the web server stopped.
+## Remaining verification (after GitHub publication, 18 December 2026)
+- Windows 11 and real Android/iOS devices: not independently tested in this report.
+- Two separate networks, real microphones/speakers and TURN-required NATs: not verified.
+- Offline reload after stopping the web server: not verified.
+- GitHub push and Actions: verified for commit `5f2eedb43db77a4d542deb86877dfdf70718bc22`; CI and Pages build/deploy runs completed successfully.
+- Deployed Pages: entry page and lobby UI, manifest, service worker, precache manifest and both production JavaScript bundles were fetched successfully. This is a delivery check, not a hands-on WebGL gameplay or device acceptance test.
 
 ---
 
