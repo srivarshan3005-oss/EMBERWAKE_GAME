@@ -1,0 +1,22 @@
+{
+ "connected": true,
+ "host": {
+  "done": [
+   "fire_control"
+  ],
+  "knowledge": 97.8,
+  "studied": [
+   "stone"
+  ]
+ },
+ "guest_after_host_research": {
+  "done": [
+   "fire_control"
+  ],
+  "knowledge": 97.8,
+  "studied": []
+ },
+ "research_tree_reaches_guest": true,
+ "lab_progress_reaches_guest": false,
+ "guest_change_reaches_host": false
+}

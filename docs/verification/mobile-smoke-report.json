@@ -1,0 +1,503 @@
+[
+  {
+    "flow": "arena 412x915",
+    "checks": [
+      {
+        "check": "Arena lobby is the first screen",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "lobby: no horizontal overflow",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "lobby: controls inside the viewport",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "lobby: no overlapping controls",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "lobby: touch targets >= 30x28",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "HEROES panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "MAPS panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "BUNDLES panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "HUD panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "HUD editor: fire button preview resizes (30% vs 80%)",
+        "pass": true,
+        "detail": "45px -> 120px"
+      },
+      {
+        "check": "HUD editor: fire button opacity changes",
+        "pass": true,
+        "detail": "0.4"
+      },
+      {
+        "check": "HUD layout persisted to localStorage",
+        "pass": true,
+        "detail": "{'fireSize': 60, 'fireOpacity': 40, 'iconSize': 45, 'iconOpacity': 90}"
+      },
+      {
+        "check": "START launches a real match",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "match is active",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "arena HUD visible",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "touch fire button visibly follows the saved size preset",
+        "pass": true,
+        "detail": "{'w': 131.796875, 'expected': 131.83999999999997, 'op': '0.4'}"
+      },
+      {
+        "check": "touch fire button follows the saved opacity preset",
+        "pass": true,
+        "detail": "0.4"
+      },
+      {
+        "check": "touch cluster: inside the viewport",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "touch cluster: no overlapping controls",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "lethal hit turns the player to stone (not eliminated)",
+        "pass": true,
+        "detail": "['flex', 'TURNED TO STONE \u00b7 43s']"
+      },
+      {
+        "check": "revive buttons reachable and not covered",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "Thaw Tonic restores a human with ~40 HP",
+        "pass": true,
+        "detail": "41"
+      }
+    ],
+    "browser_errors": []
+  },
+  {
+    "flow": "survival 412x915",
+    "checks": [
+      {
+        "check": "SURVIVAL MODE opens the original menu",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "survival menu: buttons reachable (no horizontal overflow)",
+        "pass": true,
+        "detail": "{'count': 8, 'outside': [], 'overlaps': [], 'small': [], 'hscroll': False}"
+      },
+      {
+        "check": "survival menu: title not clipped (top and sides)",
+        "pass": true,
+        "detail": "{'l': 74.109375, 'r': 337.890625, 't': 123.234375, 'w': 412}"
+      },
+      {
+        "check": "a Survival journey starts",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "touch controls present in Survival",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "Arena HUD hidden in Survival",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "survival touch cluster: inside viewport",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "survival touch cluster: no overlaps",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "touch crouch / attack / joystick reach InputState",
+        "pass": true,
+        "detail": "{'crouch': True, 'released': True, 'attack': True, 'moveY': 1}"
+      }
+    ],
+    "browser_errors": []
+  },
+  {
+    "flow": "arena 844x390",
+    "checks": [
+      {
+        "check": "Arena lobby is the first screen",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "lobby: no horizontal overflow",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "lobby: controls inside the viewport",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "lobby: no overlapping controls",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "lobby: touch targets >= 30x28",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "HEROES panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "MAPS panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "BUNDLES panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "HUD panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "HUD editor: fire button preview resizes (30% vs 80%)",
+        "pass": true,
+        "detail": "76px -> 203px"
+      },
+      {
+        "check": "HUD editor: fire button opacity changes",
+        "pass": true,
+        "detail": "0.4"
+      },
+      {
+        "check": "HUD layout persisted to localStorage",
+        "pass": true,
+        "detail": "{'fireSize': 60, 'fireOpacity': 40, 'iconSize': 45, 'iconOpacity': 90}"
+      },
+      {
+        "check": "START launches a real match",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "match is active",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "arena HUD visible",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "touch fire button visibly follows the saved size preset",
+        "pass": true,
+        "detail": "{'w': 127.953125, 'expected': 128, 'op': '0.4'}"
+      },
+      {
+        "check": "touch fire button follows the saved opacity preset",
+        "pass": true,
+        "detail": "0.4"
+      },
+      {
+        "check": "touch cluster: inside the viewport",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "touch cluster: no overlapping controls",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "lethal hit turns the player to stone (not eliminated)",
+        "pass": true,
+        "detail": "['flex', 'TURNED TO STONE \u00b7 43s']"
+      },
+      {
+        "check": "revive buttons reachable and not covered",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "Thaw Tonic restores a human with ~40 HP",
+        "pass": true,
+        "detail": "41"
+      }
+    ],
+    "browser_errors": []
+  },
+  {
+    "flow": "survival 844x390",
+    "checks": [
+      {
+        "check": "SURVIVAL MODE opens the original menu",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "survival menu: buttons reachable (no horizontal overflow)",
+        "pass": true,
+        "detail": "{'count': 8, 'outside': ['\u25b6  DEPLOY \u00b7 NEW JOURNEY', '\u21bb  RESUME OPERATION', '\u2694  BATTLE LOBBY', '\u25c7  DUO LINK \u00b7 2 PEERS', '\u21e7  IMPORT WORLD DATA', '\u2699  SYSTEM SETTINGS', '\u25a4  FIELD MANUAL', '\u2726  CREDITS & INTEL'], 'overlaps': [], 'small': [], 'hscroll': False}"
+      },
+      {
+        "check": "survival menu: title not clipped (top and sides)",
+        "pass": true,
+        "detail": "{'l': 42.1875, 'r': 344.75, 't': 96, 'w': 844}"
+      },
+      {
+        "check": "a Survival journey starts",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "touch controls present in Survival",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "Arena HUD hidden in Survival",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "survival touch cluster: inside viewport",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "survival touch cluster: no overlaps",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "touch crouch / attack / joystick reach InputState",
+        "pass": true,
+        "detail": "{'crouch': True, 'released': True, 'attack': True, 'moveY': 1}"
+      }
+    ],
+    "browser_errors": []
+  },
+  {
+    "flow": "arena 667x375",
+    "checks": [
+      {
+        "check": "Arena lobby is the first screen",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "lobby: no horizontal overflow",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "lobby: controls inside the viewport",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "lobby: no overlapping controls",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "lobby: touch targets >= 30x28",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "HEROES panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "MAPS panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "BUNDLES panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "HUD panel opens and fits",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "HUD editor: fire button preview resizes (30% vs 80%)",
+        "pass": true,
+        "detail": "76px -> 203px"
+      },
+      {
+        "check": "HUD editor: fire button opacity changes",
+        "pass": true,
+        "detail": "0.4"
+      },
+      {
+        "check": "HUD layout persisted to localStorage",
+        "pass": true,
+        "detail": "{'fireSize': 60, 'fireOpacity': 40, 'iconSize': 45, 'iconOpacity': 90}"
+      },
+      {
+        "check": "START launches a real match",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "match is active",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "arena HUD visible",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "touch fire button visibly follows the saved size preset",
+        "pass": true,
+        "detail": "{'w': 127.953125, 'expected': 128, 'op': '0.4'}"
+      },
+      {
+        "check": "touch fire button follows the saved opacity preset",
+        "pass": true,
+        "detail": "0.4"
+      },
+      {
+        "check": "touch cluster: inside the viewport",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "touch cluster: no overlapping controls",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "lethal hit turns the player to stone (not eliminated)",
+        "pass": true,
+        "detail": "['flex', 'TURNED TO STONE \u00b7 43s']"
+      },
+      {
+        "check": "revive buttons reachable and not covered",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "Thaw Tonic restores a human with ~40 HP",
+        "pass": true,
+        "detail": "41"
+      }
+    ],
+    "browser_errors": []
+  },
+  {
+    "flow": "survival 667x375",
+    "checks": [
+      {
+        "check": "SURVIVAL MODE opens the original menu",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "survival menu: buttons reachable (no horizontal overflow)",
+        "pass": true,
+        "detail": "{'count': 8, 'outside': ['\u25b6  DEPLOY \u00b7 NEW JOURNEY', '\u21bb  RESUME OPERATION', '\u2694  BATTLE LOBBY', '\u25c7  DUO LINK \u00b7 2 PEERS', '\u21e7  IMPORT WORLD DATA', '\u2699  SYSTEM SETTINGS', '\u25a4  FIELD MANUAL', '\u2726  CREDITS & INTEL'], 'overlaps': [], 'small': [], 'hscroll': False}"
+      },
+      {
+        "check": "survival menu: title not clipped (top and sides)",
+        "pass": true,
+        "detail": "{'l': 188.03125, 'r': 478.953125, 't': 80, 'w': 667}"
+      },
+      {
+        "check": "a Survival journey starts",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "touch controls present in Survival",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "Arena HUD hidden in Survival",
+        "pass": true,
+        "detail": ""
+      },
+      {
+        "check": "survival touch cluster: inside viewport",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "survival touch cluster: no overlaps",
+        "pass": true,
+        "detail": "[]"
+      },
+      {
+        "check": "touch crouch / attack / joystick reach InputState",
+        "pass": true,
+        "detail": "{'crouch': True, 'released': True, 'attack': True, 'moveY': 1}"
+      }
+    ],
+    "browser_errors": []
+  }
+]

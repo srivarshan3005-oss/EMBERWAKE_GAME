@@ -6,7 +6,7 @@ A PWA must be served over **HTTPS** (or `localhost`). Opening the ZIP or `index.
 
 ## 1. Host it (free)
 
-- **GitHub Pages (recommended):** push the project to GitHub, enable Pages with source "GitHub Actions". The included workflow builds and deploys `dist/`. The game URL is `https://<user>.github.io/<repo>/`. The Vite base path defaults to `/EMBERWAKE_GAME/`; if your repository has another name, set `EMBERWAKE_BASE` (for example `/MyRepo/`) in the workflow environment.
+- **GitHub Pages (recommended):** push the project to GitHub, enable Pages with source "GitHub Actions". The included workflow builds and deploys `dist/`. The game URL is `https://<user>.github.io/<repo>/`. The Vite base path defaults to `/EMBERWAKE_GAME/`; if your repository has another name, define the repository Actions variable `EMBERWAKE_BASE` (for example `/MyRepo/`), which the checked-in deploy workflow passes to Vite.
 - **Any static HTTPS host:** run `npm ci` then `npm run build` and upload `dist/`. If you serve it from a site root, build with `EMBERWAKE_BASE=/`.
 
 ## 2. Install

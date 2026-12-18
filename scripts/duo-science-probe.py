@@ -24,7 +24,7 @@ def open_page(browser):
     page.set_default_timeout(40_000)
     page.goto(f"{smoke.URL}?debug=1&quality=low", wait_until="domcontentloaded")
     smoke.enter(page)
-    page.get_by_role("button", name=re.compile("DUO LINK")).click()
+    page.get_by_role("button", name=re.compile("CO-OP")).click()
     return page
 
 

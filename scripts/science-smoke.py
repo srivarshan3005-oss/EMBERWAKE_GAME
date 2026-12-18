@@ -94,6 +94,9 @@ def select_tech(page, name: str) -> None:
 def enter(page) -> None:
     page.wait_for_function("window.__emberwake !== undefined", timeout=60_000)
     page.evaluate(HELPERS)
+    # The Arena lobby is the first screen; these scripts exercise the original Survival menu.
+    page.evaluate("(() => { const f = T.s('flow'); if (f.state === 'lobby') f.openMainMenu(); })()")
+    page.wait_for_timeout(500)
 
 
 def wait_playing(page) -> None:
@@ -233,7 +236,7 @@ def run(page) -> None:
 
 def main() -> int:
     with sync_playwright() as p:
-        browser = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        browser = p.chromium.launch(args=["--use-gl=angle", "--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader", "--in-process-gpu", "--no-sandbox"])
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         page.set_default_timeout(20_000)
         page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))

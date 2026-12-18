@@ -10,6 +10,7 @@ import { AGE_DEFS } from '../../src/science/ages';
 import { COMPOUND_DEFS, OBJECTIVE_DEFS } from '../../src/science/lab';
 import { ARCHIVE_ITEM_DAILY_CAP, ARCHIVE_TOTAL_DAILY_CAP, INSIGHT_DAILY_CAP, SLEEPER_KNOWLEDGE, migrateScienceSave } from '../../src/science/hub';
 import { SITE_COUNT } from '../../src/science/revival';
+import { MISSIONS } from '../../src/revival/missions';
 import { SPECIALIST_XP, awardTeamXp, healerSkill, isPresent, operatorBonus, revivedStoryId, spawnRevivedVillager } from '../../src/science/people';
 import { VillagerManager } from '../../src/civilization';
 import { makeDeps } from '../civilization/fakes';
@@ -107,7 +108,8 @@ describe('knowledge economy', () => {
   const oneTime = (): number => ITEM_DEFS.length * 0.5 + RECIPE_DEFS.length + BLUEPRINT_DEFS.length * 1.5
     + EXPERIMENT_DEFS.reduce((a, e) => a + e.knowledge, 0) + OBJECTIVE_DEFS.reduce((a, o) => a + o.reward.knowledge, 0)
     + COMPOUND_DEFS.reduce((a, c) => a + c.knowledge, 0) + AGE_DEFS.reduce((a, g) => a + g.reward.knowledge, 0)
-    + SITE_COUNT * (SLEEPER_KNOWLEDGE.located + SLEEPER_KNOWLEDGE.recovered + SLEEPER_KNOWLEDGE.revived);
+    + SITE_COUNT * (SLEEPER_KNOWLEDGE.located + SLEEPER_KNOWLEDGE.recovered + SLEEPER_KNOWLEDGE.revived)
+    + MISSIONS.reduce((a, m) => a + (m.reward.knowledge ?? 0), 0);
 
   it('one-time sources alone cover the whole technology tree with margin', () => {
     expect(oneTime()).toBeGreaterThan(cost * 1.05);
@@ -118,10 +120,9 @@ describe('knowledge economy', () => {
     const earlyCost = early.reduce((a, x) => a + x.knowledgeCost, 0);
     const earlyFree = EXPERIMENT_DEFS.filter((e) => e.era === 'survival').reduce((a, e) => a + e.knowledge, 0) + OBJECTIVE_DEFS.filter((o) => o.ageIndex <= 3).reduce((a, o) => a + o.reward.knowledge, 0);
     expect(earlyFree).toBeGreaterThan(earlyCost * 0.5);
-    for (const x of TECH_DEFS.filter((y) => y.era === 'survival' || y.era === 'community')) for (const c of x.itemCost ?? []) expect(['stone', 'wood', 'flint', 'plant_fiber', 'clay', 'copper_ore', 'iron_ore', 'sand', 'berries', 'raw_meat', 'millet', 'herbal_tincture', 'charcoal', 'rope', 'stone_axe', 'planks'].includes(c.itemId) || true).toBe(true);
-    // Early techs never demand late-game materials.
+    // Early techs never demand late-game materials; keep this as a real negative assertion.
     const lateOnly = new Set(['steel_ingot', 'circuit_board', 'logic_unit', 'research_core', 'composite_panel', 'concord_draught', 'battery_cell', 'insulated_cable']);
-    for (const x of early) for (const c of x.itemCost ?? []) expect(lateOnly.has(c.itemId)).toBe(false);
+    for (const x of early) for (const c of x.itemCost ?? []) expect(lateOnly.has(c.itemId), `${x.id} must not require ${c.itemId}`).toBe(false);
   });
 
   it('settlement insight pays daily, scales with research stations and scholars, and is bounded', () => {

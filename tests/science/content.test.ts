@@ -8,7 +8,7 @@ import { EXPERIMENT_DEFS } from '../../src/gameplay/data/experiments';
 import { RESOURCE_NODE_DEFS } from '../../src/gameplay/data/nodes';
 import { ItemRegistry } from '../../src/gameplay/inventory/items';
 import { validateScienceContent, validateTechTree } from '../../src/gameplay/science/science';
-import { AGE_DEFS, ageOfTech, validateAges } from '../../src/science/ages';
+import { AGE_DEFS, validateAges } from '../../src/science/ages';
 import { analyseReachability } from '../../src/science/progression';
 import { buildInventions } from '../../src/science/inventions';
 import { COMPOUND_DEFS, OBJECTIVE_DEFS } from '../../src/science/lab';
@@ -41,11 +41,10 @@ describe('science content', () => {
     }
   });
 
-  it('every technology yields at least one recipe, structure, crop or effect (or is an observation milestone)', () => {
+  it('every technology yields a recipe, structure, crop or effect unless it is an explicit progression milestone', () => {
     const idle = TECH_DEFS.filter((t) => !(t.unlocks.recipes?.length || t.unlocks.blueprints?.length || t.unlocks.crops?.length || TECH_EFFECTS[t.id]?.length));
-    // Pre-existing foundational techs may be pure milestones; the new expansion must not add any.
-    for (const t of idle) expect(['fire_control', 'foraging_lore'].includes(t.id) || (ageOfTech(t.id)?.index ?? 0) >= 0).toBe(true);
-    expect(idle.filter((t) => ['stone_lore', 'cordage_craft', 'hafting', 'crop_selection'].includes(t.id))).toHaveLength(0);
+    // A technology may be a pure era/progression milestone, but age assignment alone is not an unlock.
+    for (const t of idle) expect(t.milestone, `${t.id} has no gameplay unlock and is not declared as a milestone`).toBe(true);
   });
 
   it('every station used by a recipe is provided by some structure, and every station by a researchable one', () => {

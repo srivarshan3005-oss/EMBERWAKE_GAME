@@ -89,8 +89,14 @@ export class ArenaLobbyScreen implements FlowScreen {
     const top = this.h('div', 'ar-top');
     const ava = this.h('div', 'ar-ava', heroPortrait(hero)); ava.classList.add('ar-hero');
     const badge = this.h('div', 'ar-badge');
-    badge.append(ava, this.h('div', '', `<b>${this.d.profile.name}</b><small>${hero.name} · ${st.mapId.replace(/_/g, ' ')}</small>`));
-    top.append(badge, this.h('div', 'ar-pill', 'BATTLE LOBBY'), this.h('div', 'ar-spacer'),
+    const identity = this.h('div');
+    const profileName = this.h('b');
+    profileName.textContent = this.d.profile.name;
+    const heroLine = this.h('small');
+    heroLine.textContent = `${hero.name} · ${st.mapId.replace(/_/g, ' ')}`;
+    identity.append(profileName, heroLine);
+    badge.append(ava, identity);
+    top.append(badge, this.h('div', 'ar-pill ar-title', 'BATTLE LOBBY'), this.h('div', 'ar-spacer'),
       this.h('div', 'ar-pill ar-gold', `<i></i>${st.gold.toLocaleString()}`), this.h('div', 'ar-pill ar-gem', `<i></i>${st.gems}`));
     // side menu
     const left = this.h('div', 'ar-left');
@@ -116,10 +122,17 @@ export class ArenaLobbyScreen implements FlowScreen {
     }));
     // squad + mode
     const right = this.h('div', 'ar-right');
-    const squad = this.h('div', 'ar-card', '<h4>SQUAD</h4>');
+    const squad = this.h('div', 'ar-card', '<h4>TEAM PRESET</h4>');
     for (let i = 1; i <= 4; i++) {
       const on = i <= st.teamSize;
-      const slot = this.h('div', `ar-slot${on ? '' : ' off'}`, i === 1 ? `${this.d.profile.name}<small>(you)</small>` : on ? `Open slot<small>Duo Link peer</small>` : `—`);
+      const slot = this.h('div', `ar-slot${on ? '' : ' off'}`);
+      if (i === 1) {
+        slot.append(document.createTextNode(this.d.profile.name), this.h('small', '', '(you)'));
+      } else if (on) {
+        slot.append(document.createTextNode('Unavailable'), this.h('small', '', 'Arena squads are not connected'));
+      } else {
+        slot.textContent = '—';
+      }
       slot.setAttribute('data-n', String(i));
       squad.appendChild(slot);
     }
@@ -128,15 +141,20 @@ export class ArenaLobbyScreen implements FlowScreen {
     const mode = TEAM_MODES.find((m) => m.size === st.teamSize) ?? (TEAM_MODES[0] as (typeof TEAM_MODES)[number]);
     const bottom = this.h('div', 'ar-bottom');
     bottom.append(
-      this.btn('ar-mode', `${mode.label}<small>${store.map.name} · tap to change</small>`, () => {
+      this.btn('ar-mode', `${mode.label}<small>${store.map.name} · ${mode.size === 1 ? 'solo AI match' : 'preset only · no Arena squad matchmaking'}</small>`, () => {
         const next = TEAM_MODES[(TEAM_MODES.indexOf(mode) + 1) % TEAM_MODES.length] as (typeof TEAM_MODES)[number];
         store.setTeamSize(next.size);
+        if (next.size > 1) this.toast('Duo/Squad is a saved preset only. Arena matches currently run solo against AI.');
         this.render();
       }),
       this.btn('ar-start', 'START <small style="font-size:.45em;letter-spacing:.1em">MATCH</small>', () => this.d.startMatch()),
     );
     const bl = this.h('div', 'ar-bl');
-    bl.append(this.btn('ar-chipbtn', '◀ SURVIVAL MODE', () => void this.leave()), this.btn('ar-chipbtn', 'CHARACTER', () => this.flowRef?.openCharacterSelect()));
+    bl.append(
+      this.btn('ar-chipbtn', '◀ SURVIVAL MODE', () => void this.leave()),
+      this.btn('ar-chipbtn', 'CO-OP SESSION', () => this.d.events.emit('multiplayer:open', {})),
+      this.btn('ar-chipbtn', 'CHARACTER', () => this.flowRef?.openCharacterSelect()),
+    );
     this.toastEl.className = 'ar-toast';
     this.el.append(top, left, this.stage, name, tog, right, bottom, bl, this.toastEl);
     if (this.view !== 'home') this.el.appendChild(this.panel());
@@ -180,6 +198,8 @@ export class ArenaLobbyScreen implements FlowScreen {
           const t = tiles.get(hero.id)?.querySelector('.ar-hero');
           t?.classList.add('thaw');
           (t as HTMLElement | null)?.style.setProperty('--stone', '0');
+          const goldPill = this.el.querySelector('.ar-gold');
+          if (goldPill) goldPill.innerHTML = `<i></i>${store.state.gold.toLocaleString()}`;
           this.toast(`${hero.name} is human again!`);
           setTimeout(() => this.render(), 1700);
         });
@@ -194,7 +214,7 @@ export class ArenaLobbyScreen implements FlowScreen {
       tiles.set(hero.id, t);
       grid.appendChild(t);
     }
-    body.append(grid, detail);
+    body.append(detail, grid);
     paint();
   }
 
@@ -208,7 +228,7 @@ export class ArenaLobbyScreen implements FlowScreen {
     const wrap = this.h('div', 'ar-maps');
     for (const m of MAP_THEMES) {
       const b = this.btn(`ar-map${this.d.store.state.mapId === m.id ? ' sel' : ''}`, '', () => { this.d.store.selectMap(m.id); this.render(); }, m.name);
-      b.append(mapThumb(m), this.h('div', '', `${m.name}<small>${m.tagline}</small><small>${m.landmarks.join(' · ')}</small>`));
+      b.append(mapThumb(m), this.h('div', '', `${m.name}<small>${m.tagline}</small>`));
       wrap.appendChild(b);
     }
     body.append(wrap, this.h('div', 'ar-note', 'Each map is a curated world seed with its own colour grade. Same engine and rules.'));

@@ -91,7 +91,7 @@ export function createModules(): GameModule[] {
     new CinematicIntroModule(),
     // Arena presentation: Free-Fire-style lobby, match HUD, touch HUD layout, hero perks, stone-to-human revival.
     new ArenaModule(),
-    // Offline NPC communication and optional cooperative audio.
+    // Offline NPC/player communication and optional cooperative audio from the original complete track.
     new CommsModule(),
     new CoopAudioModule(),
     // Peer-to-peer Duo is layered on the existing offline-first world; it never owns the local player.
