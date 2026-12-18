@@ -81,8 +81,8 @@ export const UI_CSS = `
 .ew-root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#f5f7fb}
 .ew-panel{background:rgba(8,13,22,.82);border:1px solid rgba(125,190,221,.22);border-radius:16px;backdrop-filter:blur(18px);box-shadow:0 18px 55px rgba(0,0,0,.42)}
 .ew-main-menu{
-  align-items:flex-start;justify-content:center;text-align:left;
-  padding:clamp(22px,5vw,76px);gap:9px;overflow:hidden;
+  align-items:flex-start;justify-content:safe center;text-align:left;
+  padding:clamp(22px,5vw,76px);gap:9px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
   background:
     radial-gradient(ellipse at 76% 42%,rgba(38,117,151,.25),transparent 36%),
     linear-gradient(90deg,rgba(3,8,15,.96) 0%,rgba(4,12,21,.86) 38%,rgba(5,13,22,.38) 72%,rgba(3,8,14,.28) 100%),
