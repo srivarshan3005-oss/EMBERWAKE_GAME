@@ -1,0 +1,13 @@
+{
+  "name": "emberwake-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Optional self-hostable cooperative backend for EMBERWAKE: rooms, WebRTC signaling, data relay fallback, profiles, friends and invitations. No runtime dependencies.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20.19.0" },
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test"
+  }
+}

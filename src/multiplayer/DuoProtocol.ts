@@ -1,3 +1,6 @@
+import { parseCommsMessage, type CommsMessage } from '@/comms/types';
+import { parseMissionList, type MissionWire } from './coop/CoopMissions';
+
 export const DUO_PROTOCOL_VERSION = 1;
 export const MAX_SIGNAL_TEXT = 64_000;
 export const MAX_DATA_MESSAGE = 16_000;
@@ -14,7 +17,64 @@ export type SharedAction =
   | { type: 'fertilize' }
   | { type: 'harvest' }
   | { type: 'clear' }
-  | { type: 'demolish' };
+  | { type: 'demolish' }
+  // Co-op extensions: the host executes these against the shared world on behalf of the requesting player.
+  | { type: 'craft'; recipeId: string }
+  | { type: 'research'; techId: string }
+  | { type: 'experiment'; experimentId: string }
+  | { type: 'place'; blueprintId: string; px: number; pz: number; rot: number }
+  | { type: 'block-place'; kind: string; stack: boolean; yaw: number }
+  | { type: 'block-remove' }
+  | { type: 'talk'; npcId: string }
+  // Host-owned progression from the science (Claude 4) and revival (Claude 5) systems. Only whitelisted methods are accepted.
+  | { type: 'progress'; system: ProgressSystem; method: string; args: ProgressArg[] };
+
+export type ProgressSystem = 'science' | 'revival';
+export type ProgressArg = string | number | string[];
+/** The only methods a guest may invoke on the host's science hub / revival system, with the shape of their arguments. */
+export const PROGRESS_METHODS: Readonly<Record<ProgressSystem, Readonly<Record<string, readonly ('s' | 'n' | 'a' | 'o')[]>>>> = {
+  science: {
+    useItem: ['s'], studyMaterial: ['s'], submitSample: ['s', 'n'], combine: ['a'], refine: ['s'], testInvention: ['s'],
+    recoverSleeper: ['s'], startRevival: ['s', 's', 'a'],
+  },
+  revival: {
+    mend: ['s'], takeSample: ['s'], beginRevival: ['s'], holdFestival: [], foundOutpost: ['o'],
+    resolveConflict: ['s', 's'],
+  },
+};
+
+export function isProgressAction(value: Record<string, unknown>): boolean {
+  if (Object.keys(value).length !== 4) return false;
+  const system = value.system;
+  if (system !== 'science' && system !== 'revival') return false;
+  if (typeof value.method !== 'string' || !Object.prototype.hasOwnProperty.call(PROGRESS_METHODS[system], value.method)) return false;
+  const shape = PROGRESS_METHODS[system][value.method] ?? [];
+  const args = value.args;
+  if (!Array.isArray(args) || args.length > shape.length) return false;
+  return shape.every((kind, i) => {
+    const a = args[i];
+    if (a === undefined) return kind === 'o' || kind === 'n';
+    if (kind === 's' || kind === 'o') return isShortText(a, 64);
+    if (kind === 'n') return isFiniteRange(a, 0, 1000);
+    return Array.isArray(a) && a.length <= 8 && a.every((x) => isShortText(x, 64));
+  });
+}
+
+export type VoiceMic = 'off' | 'muted' | 'live';
+export type VoiceChannel = 'party' | 'near';
+export type MarkerKind = 'resource' | 'danger' | 'camp' | 'help' | 'point';
+export const MARKER_KINDS: readonly MarkerKind[] = ['resource', 'danger', 'camp', 'help', 'point'];
+export const MAX_CHAT_TEXT = 240;
+export const MAX_MARKERS = 24;
+
+export interface RosterEntry {
+  id: string; name: string; color: number; role: DuoRole; rtt: number | null; mic: VoiceMic; speaking: boolean;
+  /** Which transport carries this player's game data on the host. */
+  link: 'webrtc' | 'relay' | 'local' | 'none';
+}
+export interface MarkerWire {
+  id: string; kind: MarkerKind; x: number; y: number; z: number; label: string; owner: string; ownerName: string;
+}
 
 export interface ManualSignal {
   protocol: 'emberwake-duo';
@@ -24,7 +84,7 @@ export interface ManualSignal {
 }
 
 export type DuoPacket =
-  | { v: 1; t: 'hello'; peerId: string; name: string; outfitColor: number; seed: number }
+  | { v: 1; t: 'hello'; peerId: string; name: string; outfitColor: number; seed: number; coop?: number; voice?: boolean }
   | { v: 1; t: 'world-start'; seed: number }
   | { v: 1; t: 'snapshot'; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean }
   | { v: 1; t: 'ping'; stamp: number }
@@ -32,7 +92,21 @@ export type DuoPacket =
   | { v: 1; t: 'bye' }
   | { v: 1; t: 'action-request'; requestId: string; targetId: string; action: SharedAction; x: number; y: number; z: number }
   | { v: 1; t: 'action-result'; requestId: string; ok: boolean; detail: string }
-  | { v: 1; t: 'shared-state-chunk'; transferId: string; revision: number; index: number; total: number; data: string };
+  | { v: 1; t: 'shared-state-chunk'; transferId: string; revision: number; index: number; total: number; data: string }
+  // ---- Co-op layer (all additive; unknown packet types are ignored by older peers) ----
+  | { v: 1; t: 'roster'; hostId: string; players: RosterEntry[] }
+  | { v: 1; t: 'psnap'; pid: string; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean }
+  | { v: 1; t: 'chat'; text: string; from?: string; name?: string; ts?: number }
+  | { v: 1; t: 'comm'; msg: CommsMessage }
+  | { v: 1; t: 'marker'; op: 'add'; marker: MarkerWire }
+  | { v: 1; t: 'marker'; op: 'remove'; id: string }
+  | { v: 1; t: 'markers-sync'; markers: MarkerWire[] }
+  | { v: 1; t: 'missions'; rev: number; missions: MissionWire[] }
+  | { v: 1; t: 'discover'; region: string }
+  | { v: 1; t: 'vsig'; to?: string; from?: string; link: string; kind: 'offer' | 'answer' | 'ice' | 'bye'; data: unknown }
+  | { v: 1; t: 'vstate'; from?: string; mic: VoiceMic; speaking: boolean; channel: VoiceChannel }
+  | { v: 1; t: 'sync-request' }
+  | { v: 1; t: 'kick'; reason: string };
 
 export interface RemoteSnapshot {
   readonly x: number;
@@ -79,9 +153,56 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
     case 'hello':
       return typeof value.peerId === 'string' && value.peerId.length >= 6 && value.peerId.length <= 80
         && isName(value.name) && isInt(value.outfitColor, 0, 0xffffff) && isInt(value.seed, 0, 0xffffffff)
+        && (value.voice === undefined || typeof value.voice === 'boolean') && (value.coop === undefined || isInt(value.coop, 0, 100))
         ? value as unknown as DuoPacket : null;
     case 'world-start':
       return isInt(value.seed, 0, 0xffffffff) ? value as unknown as DuoPacket : null;
+    case 'roster':
+      return isShortText(value.hostId, 80) && Array.isArray(value.players) && value.players.length <= 8
+        && value.players.every(isRosterEntry) ? value as unknown as DuoPacket : null;
+    case 'psnap':
+      return isShortText(value.pid, 80) && isInt(value.seq, 0, Number.MAX_SAFE_INTEGER)
+        && isFiniteRange(value.x, -100_000, 100_000) && isFiniteRange(value.y, -10_000, 10_000)
+        && isFiniteRange(value.z, -100_000, 100_000) && isFiniteRange(value.yaw, -1000, 1000)
+        && isFiniteRange(value.speed, 0, 30) && typeof value.grounded === 'boolean'
+        && typeof value.sprinting === 'boolean' && typeof value.crouched === 'boolean'
+        ? value as unknown as DuoPacket : null;
+    case 'chat':
+      return typeof value.text === 'string' && value.text.length > 0 && value.text.length <= MAX_CHAT_TEXT
+        && (value.from === undefined || isShortText(value.from, 80))
+        && (value.name === undefined || isName(value.name))
+        && (value.ts === undefined || isFiniteRange(value.ts, 0, 8.64e15))
+        ? value as unknown as DuoPacket : null;
+    case 'comm': {
+      const msg = parseCommsMessage(value.msg);
+      return msg ? ({ v: 1, t: 'comm', msg } as DuoPacket) : null;
+    }
+    case 'marker':
+      if (value.op === 'add') return isMarkerWire(value.marker) ? value as unknown as DuoPacket : null;
+      if (value.op === 'remove') return isShortText(value.id, 48) ? value as unknown as DuoPacket : null;
+      return null;
+    case 'markers-sync':
+      return Array.isArray(value.markers) && value.markers.length <= MAX_MARKERS && value.markers.every(isMarkerWire)
+        ? value as unknown as DuoPacket : null;
+    case 'missions': {
+      const list = parseMissionList(value.missions);
+      return list && isInt(value.rev, 0, Number.MAX_SAFE_INTEGER) ? ({ v: 1, t: 'missions', rev: value.rev, missions: list } as DuoPacket) : null;
+    }
+    case 'discover':
+      return isShortText(value.region, 64) ? value as unknown as DuoPacket : null;
+    case 'vsig':
+      return isShortText(value.link, 64) && (value.kind === 'offer' || value.kind === 'answer' || value.kind === 'ice' || value.kind === 'bye')
+        && (value.to === undefined || isShortText(value.to, 80)) && (value.from === undefined || isShortText(value.from, 80))
+        && JSON.stringify(value.data ?? null).length <= 12_000
+        ? value as unknown as DuoPacket : null;
+    case 'vstate':
+      return (value.mic === 'off' || value.mic === 'muted' || value.mic === 'live') && typeof value.speaking === 'boolean'
+        && (value.channel === 'party' || value.channel === 'near') && (value.from === undefined || isShortText(value.from, 80))
+        ? value as unknown as DuoPacket : null;
+    case 'sync-request':
+      return value as unknown as DuoPacket;
+    case 'kick':
+      return isShortText(value.reason, 120) ? value as unknown as DuoPacket : null;
     case 'snapshot':
       return isInt(value.seq, 0, Number.MAX_SAFE_INTEGER)
         && isFiniteRange(value.x, -100_000, 100_000) && isFiniteRange(value.y, -10_000, 10_000)
@@ -124,6 +245,23 @@ export function isSharedAction(value: unknown): value is SharedAction {
       return Object.keys(value).length === 1;
     case 'plant':
       return Object.keys(value).length === 2 && isShortText(value.cropId, 64);
+    case 'craft':
+      return Object.keys(value).length === 2 && isShortText(value.recipeId, 64);
+    case 'research':
+      return Object.keys(value).length === 2 && isShortText(value.techId, 64);
+    case 'experiment':
+      return Object.keys(value).length === 2 && isShortText(value.experimentId, 64);
+    case 'place':
+      return Object.keys(value).length === 5 && isShortText(value.blueprintId, 64)
+        && isFiniteRange(value.px, -100_000, 100_000) && isFiniteRange(value.pz, -100_000, 100_000) && isFiniteRange(value.rot, -1000, 1000);
+    case 'block-place':
+      return Object.keys(value).length === 4 && isShortText(value.kind, 24) && typeof value.stack === 'boolean' && isFiniteRange(value.yaw, -1000, 1000);
+    case 'block-remove':
+      return Object.keys(value).length === 1;
+    case 'talk':
+      return Object.keys(value).length === 2 && isShortText(value.npcId, 64);
+    case 'progress':
+      return isProgressAction(value);
     default:
       return false;
   }
@@ -145,6 +283,21 @@ export function isRemoteSnapshot(value: unknown): value is RemoteSnapshot {
 export function isActionPositionNearSnapshot(x: number, z: number, snapshot: RemoteSnapshot, maxDrift = 4): boolean {
   if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(maxDrift) || maxDrift < 0) return false;
   return Math.hypot(x - snapshot.x, z - snapshot.z) <= maxDrift;
+}
+
+function isRosterEntry(value: unknown): value is RosterEntry {
+  if (!isRecord(value)) return false;
+  return isShortText(value.id, 80) && isName(value.name) && isInt(value.color, 0, 0xffffff)
+    && (value.role === 'host' || value.role === 'guest')
+    && (value.rtt === null || isFiniteRange(value.rtt, 0, 600_000))
+    && (value.mic === 'off' || value.mic === 'muted' || value.mic === 'live') && typeof value.speaking === 'boolean'
+    && (value.link === 'webrtc' || value.link === 'relay' || value.link === 'local' || value.link === 'none');
+}
+export function isMarkerWire(value: unknown): value is MarkerWire {
+  if (!isRecord(value)) return false;
+  return isShortText(value.id, 48) && MARKER_KINDS.includes(value.kind as MarkerKind)
+    && isFiniteRange(value.x, -100_000, 100_000) && isFiniteRange(value.y, -10_000, 10_000) && isFiniteRange(value.z, -100_000, 100_000)
+    && typeof value.label === 'string' && value.label.length <= 40 && isShortText(value.owner, 80) && isName(value.ownerName);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

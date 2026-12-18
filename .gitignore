@@ -23,3 +23,7 @@ saves/
 *.sqlite3
 *.db
 emberwake-smoke-failure.png
+
+# Cooperative server runtime data (profiles / friend graph)
+server/data/
+.e2e-shim-site/

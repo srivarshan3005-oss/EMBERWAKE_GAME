@@ -30,6 +30,8 @@ import { Phase7SiegeModule } from '@/expansion/Phase7SiegeModule';
 import { WorldModule } from '@/world/WorldModule';
 import { ClimateModule } from '@/world/ClimateModule';
 import { ArenaModule } from '@/arena/ArenaModule';
+import { CommsModule } from '@/comms/CommsModule';
+import { CoopAudioModule } from '@/multiplayer/coop/CoopAudio';
 import { MultiplayerModule } from '@/multiplayer/MultiplayerModule';
 import { explorationModules } from '@/exploration';
 import { Phase5AdventureModule } from '@/exploration/Phase5AdventureModule';
@@ -89,6 +91,9 @@ export function createModules(): GameModule[] {
     new CinematicIntroModule(),
     // Arena presentation: Free-Fire-style lobby, match HUD, touch HUD layout, hero perks, stone-to-human revival.
     new ArenaModule(),
+    // Offline NPC communication and optional cooperative audio.
+    new CommsModule(),
+    new CoopAudioModule(),
     // Peer-to-peer Duo is layered on the existing offline-first world; it never owns the local player.
     new MultiplayerModule(),
   ];

@@ -163,6 +163,11 @@ export const UI_CSS = `
  .ew-menu-actions .ew-btn{min-height:40px;padding:8px 12px}
 }
 
+/* Never clip the top of a screen whose content is taller than the viewport: centre with auto margins so the start stays reachable by scrolling. */
+.ew-screen{justify-content:flex-start}
+.ew-screen>:first-child{margin-top:auto}
+.ew-screen>:last-child{margin-bottom:auto}
+@media(max-height:820px) and (min-width:761px){.ew-main-menu{padding-top:60px;padding-bottom:28px;gap:8px}.ew-main-menu .ew-menu-copy{margin:0}}
 `;
 
 export class UiModule implements GameModule {

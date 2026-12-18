@@ -236,7 +236,10 @@ export class BattleWorldModule implements GameModule, BattleWorldService {
     ctx.services.get(Tokens.Input).bind('matchPanel', ['KeyY']);
     // Co-op partner appears as a team marker on both maps.
     this.registerTeamSource(() => {
-      const peer = this.ctx.services.tryGet(MultiplayerToken)?.remotePeer?.();
+      const mp = this.ctx.services.tryGet(MultiplayerToken);
+      const peers = mp?.remotePeers?.();
+      if (peers) return peers.map((p) => ({ id: `coop-${p.id}`, name: p.name, x: p.x, z: p.z }));
+      const peer = mp?.remotePeer?.();
       return peer ? [{ id: 'duo-peer', name: peer.name, x: peer.x, z: peer.z }] : [];
     });
   }

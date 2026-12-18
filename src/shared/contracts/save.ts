@@ -61,6 +61,10 @@ export interface ISaveService {
   importSave(raw: string, slot?: string): Promise<boolean>;
   /** Reset every registered saveable to its new-game state. */
   resetAll(): void;
+  /** Co-op: read one registered section's current state (null when no such saveable is registered). */
+  readSection?(saveId: string): SaveSection | null;
+  /** Co-op: apply state to one registered saveable. Returns false when none is registered under that id. */
+  applySection?(saveId: string, data: unknown, version: number): boolean;
   readonly defaultSlot: string;
   /**
    * Block every write (manual and automatic) while any owner holds a suspension. Used so a battle royale

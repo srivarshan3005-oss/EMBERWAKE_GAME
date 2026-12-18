@@ -1,9 +1,9 @@
-# EMBERWAKE v0.6.1 — Windows 11 Setup
+# EMBERWAKE v0.8.0 — Windows 11 Setup
 
 ## Requirements
 
 - Windows 11 64-bit.
-- Node.js 22 LTS (22.12 or newer) or Node.js 20.19 or newer.
+- Node.js 22.22.2+ or Node.js 24.15.0+ (required by the locked Vite/test toolchain).
 - npm 10 or newer.
 - A modern desktop browser with WebGL enabled.
 - Internet access for the first `npm ci`; the runtime does not require a paid service or API.
@@ -11,7 +11,7 @@
 ## Install and launch
 
 1. Extract the release ZIP to a normal writable folder.
-2. Open PowerShell in the extracted `EMBERWAKE` directory.
+2. Open PowerShell in the extracted `EMBERWAKE-ULTIMATE-ONE-MAIN-COMPLETE-FINAL` directory.
 3. Check versions:
 
 ```powershell
@@ -77,15 +77,15 @@ Profiles and saves are local to the browser origin. They are not online accounts
 
 ## Troubleshooting
 
-- **Node version error:** install Node.js 22 LTS or a supported 20.19+ build, reopen PowerShell and retry.
+- **Node version error:** install Node.js 22.22.2+ or Node.js 24.15.0+, reopen PowerShell and retry.
 - **`npm ci` fails:** keep `package-lock.json`; check network/proxy access and retry. Do not delete the lockfile to work around an install error.
 - **Vite opens but game shows a WebGL error:** update the graphics driver, enable hardware acceleration and use a current Chrome/Edge/Firefox browser.
 - **Blank page or missing assets:** open browser developer tools, inspect the Console/Network panels and verify the project is being served from the Vite URL.
-- **GitHub Pages direct-refresh problem:** confirm the Vite `base` remains `/EMBERWAKE/` and deploy through the included Actions workflow.
+- **GitHub Pages direct-refresh problem:** confirm the Vite `base` remains `/EMBERWAKE_GAME/` and deploy through the included Actions workflow.
 
 This setup file documents how to run the code; it does not claim the current release has been tested on your personal Windows 11 machine.
 
 
-## Zero-cost public GitHub Pages release
+## Zero-cost public GitHub Pages deployment
 
-The project is configured for a public repository named `EMBERWAKE` owned by `srivarshan3005-oss`. GitHub Pages is static hosting; it does not host a multiplayer server. To publish at no hosting cost, create the public repository first, then run `scripts/push-to-github.ps1`. The script now checks that the destination repository exists and is public before pushing. In GitHub, set **Settings → Pages → Source → GitHub Actions**. Share the Pages URL only after the `Deploy to GitHub Pages` workflow succeeds. The intended URL is `https://srivarshan3005-oss.github.io/EMBERWAKE/`; it is not live merely because the project is configured for it. See `GITHUB_PAGES_RELEASE.md`.
+The checked-in Pages workflow and default Vite base are configured for the repository `EMBERWAKE_GAME` owned by `srivarshan3005-oss`. GitHub Pages is static hosting; it does not host the optional co-op signaling server. When deployment is explicitly authorized, set **Settings → Pages → Source → GitHub Actions** and confirm the `Deploy to GitHub Pages` workflow succeeds. The configured URL is `https://srivarshan3005-oss.github.io/EMBERWAKE_GAME/`; it is not live merely because the project is configured for it. The helper `scripts/push-to-github.ps1` changes a remote repository and must only be run after you explicitly authorize publication. See `GITHUB_PAGES_RELEASE.md`.

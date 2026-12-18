@@ -1,20 +1,25 @@
 {
   "name": "emberwake",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "description": "EMBERWAKE — premium frontier lobby and tactical interface upgrade for the offline-first 3D survival and civilization game.",
   "type": "module",
   "scripts": {
-    "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "check:integrity": "node scripts/check-project-integrity.mjs",
+    "dev": "vite",
+    "dev:coop": "node scripts/dev-coop.mjs",
     "lint": "eslint .",
+    "preview": "vite preview",
+    "server": "node server/index.mjs",
     "test": "vitest run",
+    "test:coop-e2e": "node scripts/coop-e2e/run.mjs",
+    "test:server": "npm --prefix server test",
     "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
     "verify": "npm run check:integrity && npm run typecheck && npm run lint && npm run test && npm run build",
     "verify:all": "npm run check:integrity && npm run typecheck && npm run lint && npm run test && npm run build",
-    "check:integrity": "node scripts/check-project-integrity.mjs"
+    "test:gameplay": "node scripts/gameplay-e2e/run.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
@@ -27,13 +32,14 @@
     "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "playwright": "^1.66.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=20.19.0",
+    "node": "^22.22.2 || >=24.15.0",
     "npm": ">=10.0.0"
   }
 }

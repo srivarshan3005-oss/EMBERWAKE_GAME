@@ -431,7 +431,7 @@ export class FrontierGamePanelsModule implements GameModule {
 
   private button(label: string, run: () => void): HTMLButtonElement {
     const button = document.createElement('button'); button.type = 'button'; button.textContent = label;
-    button.className = 'ew-btn'; button.style.cssText += ';pointer-events:auto;min-width:120px;min-height:34px;font-size:12px;padding:7px 10px';
+    button.className = 'ew-btn'; button.style.cssText += ';pointer-events:auto;min-width:120px;min-height:' + (matchMedia('(pointer: coarse)').matches ? '44' : '34') + 'px;font-size:12px;padding:7px 10px';
     button.addEventListener('click', run); return button;
   }
 

@@ -163,6 +163,8 @@ export interface IAudioService {
   readonly available: boolean;
   /** True once a user gesture resumed the context. */
   readonly unlocked: boolean;
+  /** Resumes the context from a user gesture. Optional so test doubles need not implement it. */
+  unlock?(): Promise<boolean>;
   registerSynth(id: string, spec: SynthSpec | readonly SynthSpec[]): void;
   /** Registers an encoded audio file (loaded through the asset service) or a decoded buffer. */
   registerBuffer(id: string, source: string | AudioBuffer, bus?: Exclude<AudioBus, 'master'>): Promise<boolean>;

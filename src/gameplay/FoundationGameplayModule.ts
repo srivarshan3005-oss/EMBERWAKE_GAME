@@ -9,6 +9,15 @@ import { createToken } from '@/core/ServiceRegistry';
 import type { GameplayApi } from './GameplayModule';
 import { ClimateServiceToken } from '@/world/ClimateModule';
 
+/**
+ * Co-op hook: lets the session host run a gameplay operation "as" another player. Position-dependent rules
+ * (crafting stations, build reach) then evaluate against that player's replicated position instead of the host's.
+ */
+export interface GameplayActorService {
+  run<T>(position: Vec3, fn: () => T): T;
+}
+export const GameplayActorToken = createToken<GameplayActorService>('GameplayActor');
+
 export const GameplayApiToken = createToken<GameplayApi>('GameplayApi');
 
 declare module '@/shared/events' {
@@ -62,11 +71,19 @@ export class FoundationGameplayModule implements GameModule {
       getHourOfDay: () => world.clock.hour,
       getDayIndex: () => world.clock.day,
     };
+    let actorOverride: Vec3 | null = null;
+    ctx.services.register(GameplayActorToken, {
+      run: <T>(position: Vec3, fn: () => T): T => {
+        const previous = actorOverride;
+        actorOverride = { x: position.x, y: position.y, z: position.z };
+        try { return fn(); } finally { actorOverride = previous; }
+      },
+    });
     const ports: GameplayPorts = {
       events: eventPort,
       world: worldPort,
       environment,
-      player: { getPosition: () => ({ ...player.position }) },
+      player: { getPosition: () => (actorOverride ? { ...actorOverride } : { ...player.position }) },
       saves: savePort,
     };
     const api = createGameplay(ports, { seed: world.seed });

@@ -17,7 +17,7 @@ import time
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
-BASE_URL = os.environ.get("EMBERWAKE_SMOKE_URL", "http://127.0.0.1:4173/EMBERWAKE/")
+BASE_URL = os.environ.get("EMBERWAKE_SMOKE_URL", "http://127.0.0.1:4173/EMBERWAKE_GAME/")
 
 
 def game_state(page):
@@ -67,10 +67,12 @@ def main() -> int:
         try:
             page.goto(f"{BASE_URL}?debug=1&quality=low", wait_until="domcontentloaded", timeout=45_000)
             page.wait_for_function("window.__emberwake !== undefined", timeout=45_000)
-            page.get_by_role("button", name="Begin New Journey").wait_for(timeout=15_000)
-            observations["initial"] = game_state(page)
+            page.locator(".ar-lobby").wait_for(state="visible", timeout=15_000)
+            observations["initial"] = {"flow": "lobby", **(game_state(page) or {})}
+            page.get_by_role("button", name=re.compile("SURVIVAL MODE", re.I)).click()
+            page.wait_for_function("[...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'flow')?.[1]?.state === 'mainMenu'", timeout=10_000)
 
-            page.get_by_role("button", name="Settings").click()
+            page.get_by_role("button", name=re.compile("SYSTEM SETTINGS", re.I)).click()
             page.get_by_label("GRAPHICS QUALITY").select_option("low")
             page.get_by_label("REDUCE MOTION").check()
             page.get_by_role("button", name="Save & Return").click()
@@ -78,7 +80,7 @@ def main() -> int:
             if not observations["settings_saved"]:
                 raise RuntimeError("Settings were not persisted to local browser storage.")
 
-            page.get_by_role("button", name="Begin New Journey").click()
+            page.get_by_role("button", name=re.compile("DEPLOY.*NEW JOURNEY", re.I)).click()
             wait_for_phase(page, "playing")
             try:
                 page.get_by_role("button", name=re.compile("SKIP INTRO", re.I)).click(timeout=3_000)
@@ -109,23 +111,26 @@ def main() -> int:
             time.sleep(0.4)
             page.get_by_role("button", name=re.compile("Logout.*Return to Hub", re.I)).click()
             wait_for_phase(page, "menu")
-            continue_button = page.get_by_role("button", name="Continue Journey")
+            continue_button = page.get_by_role("button", name=re.compile("RESUME OPERATION", re.I))
             page.wait_for_function(
                 "[...document.querySelectorAll('button')].some(b => "
-                "b.textContent.trim() === 'Continue Journey' && !b.disabled)",
+                "b.textContent.includes('RESUME OPERATION') && !b.disabled)",
                 timeout=15_000,
             )
             observations["continue_enabled_after_save"] = not continue_button.is_disabled()
 
             page.reload(wait_until="domcontentloaded", timeout=45_000)
             page.wait_for_function("window.__emberwake !== undefined", timeout=45_000)
-            page.get_by_role("button", name="Continue Journey").wait_for(timeout=15_000)
+            page.locator(".ar-lobby").wait_for(state="visible", timeout=15_000)
+            page.get_by_role("button", name=re.compile("SURVIVAL MODE", re.I)).click()
+            page.wait_for_function("[...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'flow')?.[1]?.state === 'mainMenu'", timeout=10_000)
+            page.get_by_role("button", name=re.compile("RESUME OPERATION", re.I)).wait_for(timeout=15_000)
             page.wait_for_function(
                 "[...document.querySelectorAll('button')].some(b => "
-                "b.textContent.trim() === 'Continue Journey' && !b.disabled)",
+                "b.textContent.includes('RESUME OPERATION') && !b.disabled)",
                 timeout=15_000,
             )
-            page.get_by_role("button", name="Continue Journey").click()
+            page.get_by_role("button", name=re.compile("RESUME OPERATION", re.I)).click()
             wait_for_phase(page, "playing")
             time.sleep(0.4)
             observations["after_continue"] = game_state(page)

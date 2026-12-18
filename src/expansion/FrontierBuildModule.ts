@@ -14,6 +14,13 @@ export interface FrontierBuildService {
   select(kind: VoxelKind): void;
   place(stack: boolean): { ok: boolean; reason?: string };
   removeNearest(): { ok: boolean; reason?: string };
+  /** Co-op: place a block on behalf of another player standing at `actor` and facing `actor.yaw`. */
+  placeAs(actor: { x: number; y: number; z: number; yaw: number }, kind: VoxelKind, stack: boolean): { ok: boolean; reason?: string };
+  /** Co-op: remove the block nearest to `actor`. */
+  removeNearestTo(actor: { x: number; y: number; z: number }): { ok: boolean; reason?: string };
+  /** Co-op: host-owned block state for replication. */
+  serializeBlocks(): unknown;
+  restoreBlocks(data: unknown): void;
 }
 export const FrontierBuildToken = createToken<FrontierBuildService>('frontier-build');
 
@@ -62,17 +69,26 @@ export class FrontierBuildModule implements GameModule, Saveable {
       select,
       place,
       removeNearest,
+      placeAs: (actor, kind, stack) => {
+        if (!(kind in BLOCKS)) return { ok: false, reason: 'Unknown block kind.' };
+        return this.placeBlock(stack, { x: actor.x, z: actor.z, yaw: actor.yaw }, kind);
+      },
+      removeNearestTo: (actor) => this.removeNearest(actor),
+      serializeBlocks: () => this.serialize(),
+      restoreBlocks: (data) => this.deserialize(data),
     };
     ctx.services.register(FrontierBuildToken, service);
     ctx.services.get(Tokens.Save).register(this);
   }
 
-  private placeBlock(stack: boolean): { ok: boolean; reason?: string } {
+  private placeBlock(stack: boolean, actor?: { x: number; z: number; yaw: number }, kindOverride?: VoxelKind): { ok: boolean; reason?: string } {
     const api = this.ctx.services.get(GameplayApiToken);
-    const player = this.ctx.services.get(Tokens.Player);
+    const localPlayer = this.ctx.services.get(Tokens.Player);
+    const player = { position: actor ? { x: actor.x, z: actor.z } : localPlayer.position, lookYaw: actor ? actor.yaw : localPlayer.lookYaw };
+    const selected = kindOverride ?? this.selected;
     const world = this.ctx.services.get(Tokens.World) as WorldService;
     if (this.blocks.length >= MAX_BLOCKS) return { ok: false, reason: `Build limit reached (${MAX_BLOCKS} blocks).` };
-    const def = BLOCKS[this.selected];
+    const def = BLOCKS[selected];
     if (!api.inventory.has(def.item, 1)) return { ok: false, reason: `You need 1 ${def.label.toLowerCase()} material (${def.item}).` };
     const yaw = player.lookYaw;
     const targetX = player.position.x - Math.sin(yaw) * 4.5;
@@ -85,15 +101,15 @@ export class FrontierBuildModule implements GameModule, Saveable {
     if (y > ground + 40) return { ok: false, reason: 'The stack is too high. Build upward in smaller steps.' };
     if (this.blocks.some((b) => b.x === x && b.y === y && b.z === z)) return { ok: false, reason: 'That grid cell is already occupied.' };
     api.inventory.remove(def.item, 1);
-    const block: VoxelBlock = { id: this.nextId++, kind: this.selected, x, y, z };
+    const block: VoxelBlock = { id: this.nextId++, kind: selected, x, y, z };
     this.blocks.push(block);
     this.addVoxel(block);
     this.ctx.events.emit('ui:toast', { message: `${def.label} block placed.`, kind: 'success' });
     return { ok: true };
   }
 
-  private removeNearest(): { ok: boolean; reason?: string } {
-    const player = this.ctx.services.get(Tokens.Player);
+  private removeNearest(actor?: { x: number; y: number; z: number }): { ok: boolean; reason?: string } {
+    const player = { position: actor ?? this.ctx.services.get(Tokens.Player).position };
     let bestIndex = -1;
     let bestDistance = 16;
     for (let i = 0; i < this.blocks.length; i++) {

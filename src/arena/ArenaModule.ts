@@ -49,6 +49,9 @@ export class ArenaModule implements GameModule {
   private hudTimer = 0;
   private prevHealMul = 1;
   private t = 0;
+  /** Battle World rivals mirrored into the match service. */
+  private rivalsBridged = false;
+  private rivalKills = 0;
 
   init(ctx: GameContext): void {
     this.ctx = ctx;
@@ -70,6 +73,7 @@ export class ArenaModule implements GameModule {
     this.lobby.flowRef = flow;
     this.offs.push(flow.registerScreen('lobby', this.lobby));
     this.buildHud(root);
+    if (flow.state === 'mainMenu') flow.openLobby();
 
     services.get(Tokens.Input).bind('stoneRevive', ['Digit5']);
     services.get(GameplayApiToken).vitals.setDeathGuard((cause) => this.guardDeath(cause));
@@ -172,6 +176,7 @@ export class ArenaModule implements GameModule {
 
   private onMatchClose(): void {
     const { services } = this.ctx;
+    if (this.rivalsBridged) { services.tryGet(BattleWorldToken)?.leaveMatch(); this.rivalsBridged = false; this.rivalKills = 0; }
     if (this.perkApplied) {
       services.get(Tokens.Player).setSpeedModifier('arena-hero', 1);
       const gp = services.get(GameplayApiToken);
@@ -182,6 +187,30 @@ export class ArenaModule implements GameModule {
     }
     this.clearStone();
     this.hud.style.display = 'none';
+  }
+
+  /** Starts the Battle World ground match and mirrors its rivals as bot participants so counts, placement and victory work. */
+  private syncRivals(): void {
+    const { services } = this.ctx;
+    const match = services.get(Tokens.Match);
+    const bw = services.tryGet(BattleWorldToken);
+    if (!bw) return;
+    if (!this.rivalsBridged) {
+      if (match.phase !== 'preparation' || services.get(Tokens.Game).phase !== 'playing' || bw.matchActive) return;
+      if (!bw.startMatch('ground')) return;
+      for (const c of bw.contenders) match.registerParticipant({ id: `rival-${c.id}`, name: c.name, kind: 'bot' });
+      this.rivalsBridged = true;
+      this.rivalKills = (bw as unknown as { kills: number }).kills ?? 0;
+      return;
+    }
+    const kills = (bw as unknown as { kills: number }).kills ?? 0;
+    let credit = kills > this.rivalKills ? match.localId : null;
+    this.rivalKills = kills;
+    for (const c of bw.contenders) {
+      if (c.state !== 'dead') continue;
+      const id = `rival-${c.id}`;
+      if (match.getParticipant(id)?.alive && match.eliminate(id, credit, 'eliminated')) credit = null;
+    }
   }
 
   private onEliminated(id: string, by: string | null): void {
@@ -285,6 +314,7 @@ export class ArenaModule implements GameModule {
     const show = this.inMatch() && ['matchPreparation', 'matchActive', 'playerDead'].includes(services.get(Tokens.Flow).state);
     this.hud.style.display = show ? 'block' : 'none';
     if (!show) return;
+    this.syncRivals();
 
     if (this.stone.active) {
       const r = this.stone.tick(frame.dt);
