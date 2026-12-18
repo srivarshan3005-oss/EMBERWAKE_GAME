@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+
+/**
+ * Original anime-inspired "cel" look: flat colour bands, ink outlines and a saturation lift.
+ * It is a generic screen-space style applied to the existing procedural world. It uses no
+ * third-party art, characters or models.
+ */
+export function resolveToonEnabled(search: string, quality: 'low' | 'medium' | 'high'): boolean {
+  const requested = new URLSearchParams(search).get('style');
+  if (requested === 'classic') return false;
+  if (requested === 'anime') return true;
+  return quality !== 'low';
+}
+
+const ToonShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    texel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
+    bands: { value: 5.0 },
+    bandMix: { value: 0.7 },
+    edgeStrength: { value: 0.85 },
+    saturation: { value: 1.28 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform vec2 texel;
+    uniform float bands;
+    uniform float bandMix;
+    uniform float edgeStrength;
+    uniform float saturation;
+    varying vec2 vUv;
+    float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+    void main() {
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float l = luma(c);
+      // Soft cel banding: pull luminance toward the nearest band, keep hue.
+      float banded = floor(l * bands + 0.5) / bands;
+      c *= mix(1.0, banded / max(l, 0.001), bandMix);
+      // Colour lift
+      c = mix(vec3(luma(c)), c, saturation);
+      // Sobel ink outline on the original luminance
+      float tl = luma(texture2D(tDiffuse, vUv + texel * vec2(-1.0,  1.0)).rgb);
+      float t  = luma(texture2D(tDiffuse, vUv + texel * vec2( 0.0,  1.0)).rgb);
+      float tr = luma(texture2D(tDiffuse, vUv + texel * vec2( 1.0,  1.0)).rgb);
+      float lf = luma(texture2D(tDiffuse, vUv + texel * vec2(-1.0,  0.0)).rgb);
+      float rt = luma(texture2D(tDiffuse, vUv + texel * vec2( 1.0,  0.0)).rgb);
+      float bl = luma(texture2D(tDiffuse, vUv + texel * vec2(-1.0, -1.0)).rgb);
+      float b  = luma(texture2D(tDiffuse, vUv + texel * vec2( 0.0, -1.0)).rgb);
+      float br = luma(texture2D(tDiffuse, vUv + texel * vec2( 1.0, -1.0)).rgb);
+      float gx = -tl - 2.0 * lf - bl + tr + 2.0 * rt + br;
+      float gy = -tl - 2.0 * t - tr + bl + 2.0 * b + br;
+      float edge = smoothstep(0.16, 0.42, length(vec2(gx, gy)));
+      c = mix(c, vec3(0.05, 0.04, 0.09), edge * edgeStrength);
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    }
+  `,
+};
+
+export class ToonPost {
+  private readonly composer: EffectComposer;
+  private readonly pass: ShaderPass;
+
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, samples: number) {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const target = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), {
+      type: THREE.HalfFloatType,
+      samples,
+    });
+    this.composer = new EffectComposer(renderer, target);
+    this.composer.addPass(new RenderPass(scene, camera));
+    // Tone mapping + sRGB happen here, so banding and outlines work on display-ready colour.
+    this.composer.addPass(new OutputPass());
+    this.pass = new ShaderPass(ToonShader);
+    this.composer.addPass(this.pass);
+    this.setSize(size.x, size.y, renderer.getPixelRatio());
+  }
+
+  /** `width`/`height` are CSS pixels, as given to `renderer.setSize`. */
+  setSize(width: number, height: number, pixelRatio: number): void {
+    this.composer.setPixelRatio(pixelRatio);
+    this.composer.setSize(width, height);
+    this.pass.uniforms.texel.value.set(1 / Math.max(1, width * pixelRatio), 1 / Math.max(1, height * pixelRatio));
+  }
+
+  render(): void {
+    this.composer.render();
+  }
+
+  dispose(): void {
+    this.composer.dispose();
+    this.pass.dispose();
+  }
+}

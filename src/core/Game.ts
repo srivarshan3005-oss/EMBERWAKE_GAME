@@ -1,3 +1,4 @@
+import { ToonPost, resolveToonEnabled } from '../engine/ToonPost';
 import * as THREE from 'three';
 import { EventBus } from './EventBus';
 import { disposeObject3D } from './Disposal';
@@ -28,6 +29,7 @@ export class Game {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
+  private toon: ToonPost | null = null;
   readonly ctx: GameContext;
   private readonly loop: GameLoop;
   private readonly onResize = (): void => this.resize();
@@ -77,6 +79,13 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, farPlaneFor(config.viewDistanceChunks));
+    if (resolveToonEnabled(window.location.search, config.quality)) {
+      try {
+        this.toon = new ToonPost(this.renderer, this.scene, this.camera, profile.antialias ? 4 : 0);
+      } catch (error) {
+        log.warn('anime style unavailable, using classic rendering', error);
+      }
+    }
     this.ctx = {
       services: this.services,
       events: this.events,
@@ -138,6 +147,7 @@ export class Game {
     // Anything a module forgot to free: walk what is left in the scene and release its GPU resources.
     for (const child of [...this.scene.children]) disposeObject3D(child);
     this.events.clear();
+    this.toon?.dispose();
     this.renderer.dispose();
   }
 
@@ -146,7 +156,18 @@ export class Game {
     this.modules.lateUpdate(info);
     if (this.contextLost) return;
     try {
-      this.renderer.render(this.scene, this.camera);
+      if (this.toon) {
+        try {
+          this.toon.render();
+        } catch (error) {
+          this.opts.log.warn('anime style failed, switching to classic rendering', error);
+          this.toon.dispose();
+          this.toon = null;
+          this.renderer.render(this.scene, this.camera);
+        }
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
       this.renderFailures = 0;
     } catch (error) {
       this.renderFailures++;
@@ -180,6 +201,7 @@ export class Game {
     this.lastW = w;
     this.lastH = h;
     this.renderer.setSize(w, h, false);
+    this.toon?.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
