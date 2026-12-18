@@ -1,26 +1,52 @@
-# Publish EMBERWAKE free on GitHub Pages
+# EMBERWAKE — GitHub Pages release
 
-This project is configured for a GitHub repository named **`EMBERWAKE_GAME`** under **`srivarshan3005-oss`**. The merge process did not inspect, create, or modify the remote repository, so its existence, visibility and Pages status are not verified here. GitHub Pages may be available without an additional hosting charge for eligible public repositories, subject to GitHub's current plan limits and policies. The Vite default build path is `/EMBERWAKE_GAME/`, matching the configured repository name.
+## Live public game
 
-## One-time repository setup
+**Published URL:** https://srivarshan3005-oss.github.io/EMBERWAKE_GAME/
 
-1. Sign in to GitHub as `srivarshan3005-oss`.
-2. Verify that the target repository exists and is public, or create it: https://github.com/srivarshan3005-oss/EMBERWAKE_GAME
-3. In **Settings → Pages**, under **Build and deployment**, set **Source** to **GitHub Actions**.
-4. Open **Actions** and confirm **Deploy to GitHub Pages** completes successfully.
+**Repository:** https://github.com/srivarshan3005-oss/EMBERWAKE_GAME
 
-The included deploy workflow runs project-integrity checks, type checking, lint, tests and the Vite production build before publishing `dist/`.
+The repository is public and the default branch is `main`. On 18 December 2026, commit `5f2eedb43db77a4d542deb86877dfdf70718bc22` completed the GitHub Actions CI workflow and the GitHub Pages build/deploy workflow successfully.
 
-The intended game URL, if that repository and Pages deployment are available and the workflow succeeds, is:
+The deployed entry page was fetched and returned the EMBERWAKE Battle Lobby UI. The deployed PWA manifest, service worker, generated precache manifest and referenced production JavaScript bundles were also fetched successfully.
 
-`https://srivarshan3005-oss.github.io/EMBERWAKE_GAME/`
+## Deployment workflow
 
-Do not share the game URL as live until the deployment workflow finishes successfully. Every later push to `main` triggers another deployment.
+Every push to `main` triggers `.github/workflows/deploy.yml`. The workflow:
+
+1. Installs locked dependencies with `npm ci`.
+2. Runs project integrity, TypeScript typecheck and ESLint.
+3. Runs Vitest and cooperative server tests.
+4. Builds the production Vite bundle.
+5. Configures GitHub Pages, uploads `dist/` and deploys it.
+
+A failed quality check prevents deployment. A successful workflow confirms the build and publication pipeline; it does not prove real-device graphics performance, complete gameplay balance, offline reload after a network shutdown, or multiplayer across separate networks.
+
+## Local Windows 11 build
+
+Use Node.js 22.22.2+ (22.x) or 24.15.0+, with npm 10+:
+
+```powershell
+npm ci
+npm run check:integrity
+npm run typecheck
+npm run lint
+npx vitest run --maxWorkers=4 --isolate=false --testTimeout=120000 --hookTimeout=120000
+npm run test:server
+npm run build
+```
+
+The explicit Vitest worker settings above avoid the test-runner contention observed with the default parallel configuration in the local Windows environment. Do not describe `npm run verify` as passing unless that exact script has been run successfully with the current configuration.
 
 ## Cost and limitations
 
-The project, workflow and public Pages site do not require a paid game server or paid API. No third-party game backend is included. GitHub Pages hosting is subject to GitHub's service availability, account/repository status, plan limits and terms; a public URL is not a guarantee of permanent hosting forever.
+The single-player game is designed to run locally/offline after its assets are loaded. GitHub Pages serves the static game; it is not a hosted multiplayer signaling service. Survival co-op can use direct WebRTC links or an optional self-hosted signaling server. No paid game API or paid hosting service is required by the static Pages deployment.
 
-## If deployment fails
+GitHub Pages remains subject to GitHub service availability, account/repository eligibility, plan limits and terms.
 
-Open **Actions**, select the failed workflow run and inspect the first failing step. A failed quality check prevents deployment intentionally. If the failure is at **Configure GitHub Pages**, verify that **Settings → Pages → Source** is set to **GitHub Actions**. Fix the reported issue, commit and push again.
+## Troubleshooting
+
+- If the page appears stale, hard-refresh the browser and check the latest run under the repository's **Actions** tab.
+- If a deployment fails, inspect the first failing step in **Deploy to GitHub Pages**. Quality checks intentionally block publication.
+- If the page loads but the 3D scene does not render, check browser WebGL support and the browser console; lower the in-game graphics quality if available.
+- For co-op across restrictive networks, a TURN relay may be required. The repository does not provide a globally hosted matchmaking service.
