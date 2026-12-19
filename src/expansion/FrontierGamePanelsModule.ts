@@ -53,6 +53,12 @@ export class FrontierGamePanelsModule implements GameModule {
   private content!: HTMLDivElement;
   private active: Tab = 'inventory';
   private opened = false;
+  private invFilter: 'all' | 'tool' | 'clothing' | 'food' | 'medicine' | 'material' = 'all';
+  private craftQuery = '';
+  private craftCategory = 'all';
+  /** Two-step discard: the item id armed for confirmation (auto-disarms). */
+  private discardArmed: string | null = null;
+  private discardTimer: number | undefined;
 
   init(ctx: GameContext): void {
     this.ctx = ctx;
@@ -159,6 +165,11 @@ export class FrontierGamePanelsModule implements GameModule {
       parent.appendChild(el);
     };
     const notify = (message: string, ok = false): void => this.ctx.events.emit('ui:toast', { message, kind: ok ? 'success' : 'warning' });
+    const multiCard = (parent: HTMLElement, title: string, body: string, actions: { label: string; run: () => void; disabled?: boolean }[]): void => {
+      card(parent, title, body);
+      const el = parent.lastElementChild as HTMLElement | null;
+      for (const a of actions) { const b = this.button(a.label, a.run); b.disabled = a.disabled ?? false; b.style.minWidth = 'auto'; b.style.padding = '8px 12px'; b.style.fontSize = '12px'; el?.appendChild(b); }
+    };
 
     if (SCIENCE_TABS.has(this.active)) {
       const env: PanelEnv = {
@@ -204,25 +215,106 @@ export class FrontierGamePanelsModule implements GameModule {
       }
       case 'inventory': {
         const root = section('Field inventory', `${api.inventory.getSlots().filter(Boolean).length}/${api.inventory.slotCount} occupied slots · ${api.inventory.slotCount} total slots`);
+        for (const effect of api.getSurvivalStatus()) card(root, effect.severity === 'danger' ? 'Danger' : effect.severity === 'warning' ? 'Warning' : 'Status', effect.text);
+        const worn = api.equipment.getEquipped();
+        for (const slot of ['head', 'body', 'feet'] as const) {
+          const wornId = worn[slot];
+          if (!wornId) continue;
+          const wear = api.items.get(wornId).wear;
+          card(root, `Worn (${slot}): ${api.items.get(wornId).name}`, `+${wear?.warmthC ?? 0} °C insulation in the cold${wear?.rainproof ? ' · keeps rain off' : ''}`, {
+            label: 'Take off', run: () => { const r = api.equipment.unequip(slot); notify(r.ok ? 'Clothing removed.' : `Cannot remove: ${r.reason.replace(/_/g, ' ')}.`, r.ok); this.render(); },
+          });
+        }
+        const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:8px 0';
+        const filters: [typeof this.invFilter, string][] = [['all', 'All'], ['tool', 'Tools'], ['clothing', 'Clothing'], ['food', 'Food'], ['medicine', 'Medicine'], ['material', 'Materials']];
+        for (const [key, label] of filters) {
+          const b = this.button(label, () => { this.invFilter = key; this.render(); });
+          b.style.minWidth = 'auto'; b.style.padding = '6px 10px'; b.setAttribute('aria-pressed', String(this.invFilter === key));
+          if (this.invFilter === key) b.style.background = 'rgba(255,163,90,.4)';
+          bar.appendChild(b);
+        }
+        const sortBtn = this.button('Sort backpack', () => { api.inventory.sort(); notify('Backpack sorted.', true); this.render(); });
+        sortBtn.style.minWidth = 'auto'; sortBtn.style.padding = '6px 10px'; bar.appendChild(sortBtn);
+        root.appendChild(bar);
+        const nearbyStorage = api.getNearbyStorage();
+        for (const st of nearbyStorage) {
+          const storage = api.construction.getStorage(st.id);
+          card(root, `${st.name} (nearby) · ${st.used}/${st.slots} slots used`, 'Deposit from your backpack or withdraw below. Transfers are validated on the session host in co-op.');
+          const carried = new Map<string, number>();
+          for (const stack of api.inventory.getSlots()) if (stack && !api.items.get(stack.itemId).wear) carried.set(stack.itemId, (carried.get(stack.itemId) ?? 0) + stack.count);
+          for (const [itemId, count] of carried) {
+            card(root, `Store ${api.items.get(itemId).name} × ${count}`, 'Moves the whole carried amount into this storage.', { label: 'Deposit all', run: () => { const r = api.transferToStorage(st.id, itemId, count); notify(r.ok ? `${api.items.get(itemId).name} stored.` : `Cannot store: ${r.reason.replace(/_/g, ' ')}.`, r.ok); this.render(); } });
+          }
+          const stored = new Map<string, number>();
+          for (const stack of storage?.getSlots() ?? []) if (stack) stored.set(stack.itemId, (stored.get(stack.itemId) ?? 0) + stack.count);
+          for (const [itemId, count] of stored) {
+            card(root, `In storage: ${api.items.get(itemId).name} × ${count}`, 'Take items back into your backpack.', { label: 'Withdraw all', run: () => { const r = api.takeFromStorage(st.id, itemId, count); notify(r.ok ? `${api.items.get(itemId).name} withdrawn.` : `Cannot withdraw: ${r.reason.replace(/_/g, ' ')}.`, r.ok); this.render(); } });
+          }
+        }
         api.inventory.getSlots().forEach((stack, index) => {
           if (!stack) return;
           const def = api.items.get(stack.itemId);
-          card(root, `${def.name} × ${stack.count}`, `Slot ${index + 1}${stack.durability !== undefined ? ` · durability ${Math.max(0, stack.durability)}` : ''}`);
+          if (this.invFilter !== 'all' && def.category !== this.invFilter && !(this.invFilter === 'material' && (def.category === 'resource' || def.category === 'material'))) return;
+          const wearInfo = def.wear ? ` · ${def.wear.slot} +${def.wear.warmthC} °C${def.wear.rainproof ? ' · rain-proof' : ''}` : '';
+          const maxDur = def.tool?.durability;
+          const durInfo = stack.durability !== undefined ? ` · durability ${Math.max(0, stack.durability)}${maxDur ? `/${maxDur} (${Math.round((Math.max(0, stack.durability) / maxDur) * 100)}%)` : ''}` : '';
+          const eff = def.consumable;
+          const useInfo = eff ? ` · restores${eff.hunger ? ` hunger +${eff.hunger}` : ''}${eff.thirst ? ` thirst +${eff.thirst}` : ''}${eff.health ? ` health +${eff.health}` : ''}${eff.cureSickness ? ' · cures sickness' : ''}${eff.sicknessSeconds ? ' · RISK: causes sickness (cook it first)' : ''}` : '';
+          const actions: { label: string; run: () => void }[] = [];
+          if (def.wear) actions.push({ label: 'Wear', run: () => { const r = api.equipment.equip(def.id); notify(r.ok ? `${def.name} equipped.` : `Cannot wear: ${r.reason.replace(/_/g, ' ')}.`, r.ok); this.render(); } });
+          if (eff) actions.push({ label: 'Use', run: () => { const r = api.consume(def.id); notify(r.ok ? `${def.name} used.` : `Cannot use: ${r.reason.replace(/_/g, ' ')}.`, r.ok); this.render(); } });
+          if (stack.count > 1) actions.push({ label: 'Split half', run: () => { const ok = api.inventory.splitStack(index, Math.floor(stack.count / 2)); notify(ok ? 'Stack split.' : 'No free slot to split into.', ok); this.render(); } });
+          const key = `${index}:${def.id}`;
+          const armed = this.discardArmed === key;
+          actions.push({ label: armed ? `Confirm discard ×${stack.count}` : 'Discard', run: () => {
+            if (!armed) {
+              this.discardArmed = key;
+              window.clearTimeout(this.discardTimer);
+              this.discardTimer = window.setTimeout(() => { this.discardArmed = null; if (this.opened) this.render(); }, 4000);
+              notify(`Press Confirm to permanently destroy ${stack.count} × ${def.name}.`);
+            } else {
+              window.clearTimeout(this.discardTimer);
+              this.discardArmed = null;
+              const r = api.discardItem(def.id, stack.count);
+              notify(r.ok ? `${def.name} discarded.` : `Cannot discard: ${r.reason.replace(/_/g, ' ')}.`, r.ok);
+            }
+            this.render();
+          } });
+          multiCard(root, `${def.name} × ${stack.count}`, `Slot ${index + 1}${durInfo}${wearInfo}${useInfo}`, actions);
         });
         if (root.childElementCount === 0) card(root, 'Pack is empty', 'Gather branches, stone and fibre to begin your first tools.');
         break;
       }
       case 'craft': {
-        const root = section('Workshop queue', 'Recipes are unlocked by research. Crafting checks nearby stations and consumes ingredients when queued.');
-        for (const recipe of api.crafting.listUnlockedRecipes()) {
+        const root = section('Workshop queue', 'Recipes are unlocked by research. Crafting checks nearby stations and consumes ingredients when queued; cancelling a queued craft refunds its ingredients.');
+        const recipes = api.crafting.listUnlockedRecipes();
+        const cat = (r: (typeof recipes)[number]): string => api.items.get(r.outputs[0]?.itemId ?? '').category;
+        const cats = ['all', ...Array.from(new Set(recipes.map(cat))).sort()];
+        const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;align-items:center';
+        const search = document.createElement('input'); search.type = 'search'; search.placeholder = 'Search recipes…'; search.value = this.craftQuery;
+        search.setAttribute('aria-label', 'Search recipes'); search.style.cssText = 'min-height:34px;padding:6px 10px;border-radius:8px;border:1px solid #ffffff44;background:#0006;color:inherit;font-size:13px';
+        search.addEventListener('change', () => { this.craftQuery = search.value.trim().toLowerCase(); this.render(); });
+        bar.appendChild(search);
+        for (const c of cats) {
+          const b = this.button(c === 'all' ? 'All' : c[0]!.toUpperCase() + c.slice(1), () => { this.craftCategory = c; this.render(); });
+          b.style.minWidth = 'auto'; b.style.padding = '6px 10px'; b.setAttribute('aria-pressed', String(this.craftCategory === c));
+          if (this.craftCategory === c) b.style.background = 'rgba(255,163,90,.4)';
+          bar.appendChild(b);
+        }
+        root.appendChild(bar);
+        const shown = recipes.filter((r) => (this.craftCategory === 'all' || cat(r) === this.craftCategory)
+          && (!this.craftQuery || r.name.toLowerCase().includes(this.craftQuery) || r.inputs.some((i) => api.items.get(i.itemId).name.toLowerCase().includes(this.craftQuery)) || r.outputs.some((o) => api.items.get(o.itemId).name.toLowerCase().includes(this.craftQuery))));
+        if (shown.length === 0) card(root, 'No matching recipes', 'Clear the search, pick another category, or research more technologies to unlock recipes.');
+        for (const recipe of shown) {
           const check = api.crafting.canCraft(recipe.id);
           const inputs = recipe.inputs.map((s) => `${api.items.get(s.itemId).name} ×${s.count}`).join(', ');
           const outputs = recipe.outputs.map((s) => `${api.items.get(s.itemId).name} ×${s.count}`).join(', ');
-          const process = recipe.process ? ` Process: ${recipe.process.method} Stages: ${recipe.process.stages.join(' → ')}${recipe.process.temperatureC ? ` · ${recipe.process.temperatureC.min}–${recipe.process.temperatureC.max} °C (approx.)` : ''}${recipe.process.note ? ` Note: ${recipe.process.note}` : ''}` : '';
+          const process = recipe.process ? ` Process: ${recipe.process.method} Stages: ${recipe.process.stages.join(' → ')}${recipe.process.temperatureC ? ` · ${recipe.process.temperatureC.min}–${recipe.process.temperatureC.max} °C` : ''}` : '';
           card(root, recipe.name, `${inputs} → ${outputs} · ${recipe.station} · ${recipe.craftSeconds}s.${process}`, { label: check.ok ? 'Queue craft' : check.reason.replace(/_/g, ' '), disabled: !check.ok, run: () => { const result = api.crafting.enqueue(recipe.id); notify(result.ok ? `${recipe.name} added to the queue.` : `Cannot craft: ${result.reason.replace(/_/g, ' ')}.`, result.ok); this.render(); } });
         }
-        const queue = api.crafting.getQueue();
-        if (queue.length) card(root, 'Active queue', queue.map((q) => `${api.crafting.getRecipe(q.recipeId)?.name ?? q.recipeId}: ${q.remaining.toFixed(1)}s`).join(' · '));
+        for (const q of api.crafting.getQueue()) {
+          card(root, `Queued: ${api.crafting.getRecipe(q.recipeId)?.name ?? q.recipeId}`, `${q.remaining.toFixed(1)}s remaining`, { label: 'Cancel & refund', run: () => { const ok = api.crafting.cancel(q.id); notify(ok ? 'Craft cancelled; ingredients refunded.' : 'Only the session host can cancel queued crafts.', ok); this.render(); } });
+        }
         break;
       }
       case 'research': {

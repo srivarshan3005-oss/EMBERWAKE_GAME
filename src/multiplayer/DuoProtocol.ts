@@ -9,6 +9,10 @@ export const MAX_SHARED_STATE_CHUNKS = 64;
 
 export type DuoRole = 'host' | 'guest';
 export type DuoConnectionState = 'offline' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected' | 'failed';
+export type WearSlotWire = 'head' | 'body' | 'feet';
+export const WEAR_SLOTS_WIRE: readonly WearSlotWire[] = ['head', 'body', 'feet'];
+export const MAX_ITEM_OPERATION_COUNT = 9999;
+
 export type SharedAction =
   | { type: 'gather' }
   | { type: 'build' }
@@ -18,7 +22,16 @@ export type SharedAction =
   | { type: 'fertilize' }
   | { type: 'harvest' }
   | { type: 'clear' }
+  | { type: 'repair' }
+  | { type: 'upgrade' }
   | { type: 'demolish' }
+  // Inventory/clothing requests. The host owns the shared pack and each guest's worn clothing.
+  | { type: 'equip'; itemId: string }
+  | { type: 'unequip'; slot: WearSlotWire }
+  | { type: 'deposit'; itemId: string; count: number }
+  | { type: 'withdraw'; itemId: string; count: number }
+  | { type: 'discard'; itemId: string; count: number }
+  | { type: 'consume'; itemId: string }
   // Co-op extensions: the host executes these against the shared world on behalf of the requesting player.
   | { type: 'craft'; recipeId: string }
   | { type: 'research'; techId: string }
@@ -97,6 +110,10 @@ export type DuoPacket =
   | { v: 1; t: 'bye' }
   | { v: 1; t: 'action-request'; requestId: string; targetId: string; action: SharedAction; x: number; y: number; z: number }
   | { v: 1; t: 'action-result'; requestId: string; ok: boolean; detail: string }
+  /** Host -> one guest only: that guest's own worn clothing. Never broadcast. */
+  | { v: 1; t: 'equipment'; worn: Partial<Record<WearSlotWire, string>> }
+  /** Host -> the one guest who ate/used it: apply the item's effect to your own vitals (the host already removed the item). */
+  | { v: 1; t: 'consumed'; itemId: string }
   | { v: 1; t: 'shared-state-chunk'; transferId: string; revision: number; index: number; total: number; data: string }
   // ---- Co-op layer (all additive; unknown packet types are ignored by older peers) ----
   | { v: 1; t: 'roster'; hostId: string; players: RosterEntry[] }
@@ -232,6 +249,17 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
         && isFiniteRange(value.y, -10_000, 10_000)
         && isFiniteRange(value.z, -100_000, 100_000)
         ? value as unknown as DuoPacket : null;
+    case 'consumed':
+      return isShortText(value.itemId, 64) ? value as unknown as DuoPacket : null;
+    case 'equipment': {
+      if (!isRecord(value.worn)) return null;
+      const keys = Object.keys(value.worn);
+      if (keys.length > WEAR_SLOTS_WIRE.length) return null;
+      for (const k of keys) {
+        if (!(WEAR_SLOTS_WIRE as readonly string[]).includes(k) || !isShortText((value.worn as Record<string, unknown>)[k], 64)) return null;
+      }
+      return value as unknown as DuoPacket;
+    }
     case 'action-result':
       return isShortText(value.requestId, 80) && typeof value.ok === 'boolean' && isShortText(value.detail, 160)
         ? value as unknown as DuoPacket : null;
@@ -251,8 +279,14 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
 export function isSharedAction(value: unknown): value is SharedAction {
   if (!isRecord(value) || typeof value.type !== 'string') return false;
   switch (value.type) {
-    case 'gather': case 'build': case 'refuel': case 'water': case 'fertilize': case 'harvest': case 'clear': case 'demolish':
+    case 'gather': case 'build': case 'refuel': case 'water': case 'fertilize': case 'harvest': case 'clear': case 'repair': case 'upgrade': case 'demolish':
       return Object.keys(value).length === 1;
+    case 'equip': case 'consume':
+      return Object.keys(value).length === 2 && isShortText(value.itemId, 64);
+    case 'unequip':
+      return Object.keys(value).length === 2 && typeof value.slot === 'string' && (WEAR_SLOTS_WIRE as readonly string[]).includes(value.slot);
+    case 'deposit': case 'withdraw': case 'discard':
+      return Object.keys(value).length === 3 && isShortText(value.itemId, 64) && isInt(value.count, 1, MAX_ITEM_OPERATION_COUNT);
     case 'plant':
       return Object.keys(value).length === 2 && isShortText(value.cropId, 64);
     case 'craft':

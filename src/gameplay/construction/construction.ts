@@ -20,14 +20,31 @@ export interface Structure {
 
 export type PlaceFailure =
   | 'unknown_blueprint' | 'locked' | 'insufficient_materials' | 'not_buildable'
-  | 'too_steep' | 'overlaps_structure' | 'blocked_by_resource';
+  | 'too_steep' | 'overlaps_structure' | 'blocked_by_resource' | 'structure_limit';
 
 export type PlaceResult = { ok: true; structure: Structure } | { ok: false; reason: PlaceFailure };
 export type WorkResult = { ok: true; completed: boolean } | { ok: false; reason: 'unknown_structure' | 'already_complete' };
 export type FuelResult = { ok: true; addedSeconds: number } | { ok: false; reason: 'unknown_structure' | 'not_fuelled' | 'not_complete' | 'no_fuel_item' | 'tank_full' };
 export type DemolishResult = { ok: true } | { ok: false; reason: 'unknown_structure' | 'storage_not_empty' | 'inventory_full' };
 
+export type RepairFailure = 'unknown_structure' | 'not_complete' | 'undamaged' | 'insufficient_materials';
+export type RepairResult = { ok: true; restoredHp: number; cost: StackSpec[] } | { ok: false; reason: RepairFailure };
+export type UpgradeFailure =
+  | 'unknown_structure' | 'not_complete' | 'no_upgrade' | 'damaged' | 'locked' | 'insufficient_materials'
+  | 'not_buildable' | 'too_steep' | 'overlaps_structure' | 'blocked_by_resource' | 'storage_too_small';
+export type UpgradeResult = { ok: true; blueprintId: string; cost: StackSpec[] } | { ok: false; reason: UpgradeFailure };
+
 export const MAX_SLOPE = 1.2;
+/** Hard cap on live structures (sites + finished) so per-frame scans and saves stay bounded on phones. */
+export const MAX_STRUCTURES = 400;
+/**
+ * A save may hold more than MAX_STRUCTURES (older versions had no cap, and a load must never destroy a player's base);
+ * those load in full with a warning and new placement stays blocked until the count drops under the cap.
+ * A save beyond this ceiling is treated as corrupt and rejected without touching the player's data.
+ */
+export const MAX_RESTORED_STRUCTURES = 2000;
+/** Fraction of the build cost a full 0 -> max HP repair would cost (scaled by the share of HP actually missing). */
+export const REPAIR_COST_RATIO = 0.5;
 export const DEMOLISH_REFUND_COMPLETE = 0.6;
 export const DEMOLISH_REFUND_INCOMPLETE = 0.9;
 
@@ -103,10 +120,11 @@ export class ConstructionSystem {
   }
 
   /** Dry-run of placement validation; place() uses exactly this. */
-  validatePlacement(blueprintId: string, x: number, z: number, rotationY = 0): PlaceFailure | null {
+  validatePlacement(blueprintId: string, x: number, z: number, rotationY = 0, ignoreStructureId?: string): PlaceFailure | null {
     const bp = this.blueprints.get(blueprintId);
     if (!bp) return 'unknown_blueprint';
     if (!this.isUnlocked(blueprintId)) return 'locked';
+    if (ignoreStructureId === undefined && this.structures.size >= MAX_STRUCTURES) return 'structure_limit';
     const y = this.world.getHeightAt(x, z);
     const box = footprintAabb({ x, y, z }, rotationY, bp.footprint.w, bp.footprint.d);
     const samples: [number, number][] = [
@@ -122,6 +140,7 @@ export class ConstructionSystem {
     }
     if (hi - lo > MAX_SLOPE) return 'too_steep';
     for (const other of this.structures.values()) {
+      if (other.id === ignoreStructureId) continue;
       const ob = this.blueprints.get(other.blueprintId);
       if (ob && overlaps(box, footprintAabb(other.position, other.rotationY, ob.footprint.w, ob.footprint.d))) return 'overlaps_structure';
     }
@@ -209,6 +228,81 @@ export class ConstructionSystem {
     } else this.events.emit('structure:damaged', { structureId, hp: s.hp });
   }
 
+  /** Materials a repair would consume right now: build cost x share of HP missing x REPAIR_COST_RATIO (min 1 each). Null if not repairable. */
+  repairCost(structureId: string): StackSpec[] | null {
+    const s = this.structures.get(structureId);
+    const bp = s && this.blueprints.get(s.blueprintId);
+    if (!s || !bp || !s.complete || s.hp >= bp.maxHp) return null;
+    const missing = (bp.maxHp - Math.max(0, s.hp)) / bp.maxHp;
+    return bp.cost.map((c) => ({ itemId: c.itemId, count: Math.max(1, Math.ceil(c.count * missing * REPAIR_COST_RATIO)) }));
+  }
+
+  /** Atomically consumes the repair cost and restores the structure to full HP. */
+  repair(structureId: string, inv: Inventory): RepairResult {
+    const s = this.structures.get(structureId);
+    if (!s) return { ok: false, reason: 'unknown_structure' };
+    if (!s.complete) return { ok: false, reason: 'not_complete' };
+    const cost = this.repairCost(structureId);
+    if (!cost) return { ok: false, reason: 'undamaged' };
+    if (!inv.hasAll(cost)) return { ok: false, reason: 'insufficient_materials' };
+    inv.removeAll(cost);
+    const bp = this.blueprints.get(s.blueprintId) as BlueprintDef;
+    const restoredHp = bp.maxHp - Math.max(0, s.hp);
+    s.hp = bp.maxHp;
+    this.events.emit('structure:repaired', { structureId, hp: s.hp, restoredHp });
+    return { ok: true, restoredHp, cost };
+  }
+
+  /** The blueprint a structure can be upgraded to, if any. */
+  getUpgradeTarget(structureId: string): BlueprintDef | null {
+    const s = this.structures.get(structureId);
+    const next = s && this.blueprints.get(s.blueprintId)?.upgradesTo;
+    return (next && this.blueprints.get(next)) || null;
+  }
+
+  /** Target cost minus the salvage value (60%) of the structure being replaced; always at least what is missing. */
+  upgradeCost(structureId: string): StackSpec[] | null {
+    const s = this.structures.get(structureId);
+    const from = s && this.blueprints.get(s.blueprintId);
+    const to = this.getUpgradeTarget(structureId);
+    if (!s || !from || !to) return null;
+    const credit = new Map(from.cost.map((c) => [c.itemId, Math.floor(c.count * DEMOLISH_REFUND_COMPLETE)] as const));
+    return to.cost
+      .map((c) => ({ itemId: c.itemId, count: c.count - (credit.get(c.itemId) ?? 0) }))
+      .filter((c) => c.count > 0);
+  }
+
+  /** Upgrades a finished, undamaged structure in place (same id, position and contents). */
+  upgrade(structureId: string, inv: Inventory): UpgradeResult {
+    const s = this.structures.get(structureId);
+    if (!s) return { ok: false, reason: 'unknown_structure' };
+    if (!s.complete) return { ok: false, reason: 'not_complete' };
+    const from = this.blueprints.get(s.blueprintId) as BlueprintDef;
+    const to = this.getUpgradeTarget(structureId);
+    if (!to) return { ok: false, reason: 'no_upgrade' };
+    if (s.hp < from.maxHp) return { ok: false, reason: 'damaged' };
+    if (!this.isUnlocked(to.id)) return { ok: false, reason: 'locked' };
+    const failure = this.validatePlacement(to.id, s.position.x, s.position.z, s.rotationY, s.id);
+    if (failure && failure !== 'locked' && failure !== 'unknown_blueprint' && failure !== 'structure_limit') return { ok: false, reason: failure };
+    const newSlots = to.provides.storageSlots ?? 0;
+    if (s.storage && newSlots < s.storage.slotCount && !s.storage.isEmpty()) return { ok: false, reason: 'storage_too_small' };
+    const cost = this.upgradeCost(structureId) as StackSpec[];
+    if (!inv.hasAll(cost)) return { ok: false, reason: 'insufficient_materials' };
+    inv.removeAll(cost);
+    const oldStorage = s.storage;
+    s.blueprintId = to.id;
+    s.hp = to.maxHp;
+    s.fuelSeconds = Math.min(s.fuelSeconds, to.provides.fuelCapacity ?? 0);
+    delete s.storage;
+    if (newSlots > 0) {
+      s.storage = this.makeStorage(s.id, newSlots);
+      if (oldStorage) s.storage.restore(oldStorage.serialize());
+    }
+    this.events.emit('structure:upgraded', { structureId, fromBlueprintId: from.id, blueprintId: to.id });
+    this.events.emit('structure:completed', { structureId, blueprintId: to.id, position: { ...s.position } });
+    return { ok: true, blueprintId: to.id, cost };
+  }
+
   demolish(structureId: string, inv: Inventory): DemolishResult {
     const s = this.structures.get(structureId);
     if (!s) return { ok: false, reason: 'unknown_structure' };
@@ -246,7 +340,9 @@ export class ConstructionSystem {
     const r = asRecord(data, 'construction');
     const nextId = asNumber(r.nextId, 'nextId', 1);
     const next = new Map<string, Structure>();
-    for (const [i, e] of asArray(r.structures, 'structures').entries()) {
+    const entries = asArray(r.structures, 'structures');
+    if (entries.length > MAX_RESTORED_STRUCTURES) throw new SaveDataError(`too many structures (${entries.length} > ${MAX_RESTORED_STRUCTURES})`);
+    for (const [i, e] of entries.entries()) {
       const o = asRecord(e, `structures[${i}]`);
       const blueprintId = asString(o.blueprintId, 'blueprintId');
       const bp = this.blueprints.get(blueprintId);
@@ -259,8 +355,13 @@ export class ConstructionSystem {
         id: asString(o.id, 'id'), blueprintId,
         position: { x: asNumber(pos.x, 'x'), y: asNumber(pos.y, 'y'), z: asNumber(pos.z, 'z') },
         rotationY: asNumber(o.rotationY, 'rotationY'), complete: asBool(o.complete, 'complete'),
-        workDone: asNumber(o.workDone, 'workDone', 0), hp: asNumber(o.hp, 'hp', 0), fuelSeconds: asNumber(o.fuelSeconds, 'fuelSeconds', 0),
+        workDone: 0, hp: 0, fuelSeconds: 0,
       };
+      // Clamp tampered/corrupt values to the blueprint's legal range so saves cannot grant bonus HP, work or fuel.
+      s.workDone = Math.min(bp.buildWork, asNumber(o.workDone, 'workDone', 0));
+      s.hp = Math.min(bp.maxHp, asNumber(o.hp, 'hp', 0));
+      s.fuelSeconds = Math.min(bp.provides.fuelCapacity ?? 0, asNumber(o.fuelSeconds, 'fuelSeconds', 0));
+      if (s.complete) s.workDone = bp.buildWork;
       if (next.has(s.id)) throw new SaveDataError(`duplicate structure id ${s.id}`);
       if (s.complete && bp.provides.storageSlots) {
         s.storage = this.makeStorage(s.id, bp.provides.storageSlots);
@@ -268,9 +369,14 @@ export class ConstructionSystem {
       }
       next.set(s.id, s);
     }
+    if (next.size > MAX_STRUCTURES) warnings?.push(`save has ${next.size} structures (limit ${MAX_STRUCTURES}): new construction is blocked until some are demolished`);
     this.nextId = nextId;
     this.structures.clear();
     for (const [k, v] of next) this.structures.set(k, v);
+  }
+
+  getStructureCount(): number {
+    return this.structures.size;
   }
 
   private makeStorage(structureId: string, slots: number): Inventory {

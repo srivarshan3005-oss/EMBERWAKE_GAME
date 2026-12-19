@@ -1,6 +1,6 @@
 import type { GameplayApi } from '@/gameplay/GameplayModule';
 import type { FrontierBuildService } from '@/expansion/FrontierBuildModule';
-import { PROGRESS_METHODS, type ProgressArg, type ProgressSystem, type SharedAction } from '../DuoProtocol';
+import { MAX_ITEM_OPERATION_COUNT, PROGRESS_METHODS, type ProgressArg, type ProgressSystem, type SharedAction } from '../DuoProtocol';
 
 /** How a guest's UI-triggered gameplay calls reach the host. `send` returns false if the host cannot be reached. */
 export type GuestSend = (targetId: string, action: SharedAction) => boolean;
@@ -37,6 +37,44 @@ export function installGuestProxies(api: GameplayApi, build: FrontierBuildServic
     const check = crafting.canCraft(recipeId);
     if (!check.ok) return check;
     return send(recipeId, { type: 'craft', recipeId }) ? { ok: true, queueId: -1 } : unreachable;
+  });
+
+  // Inventory, storage and clothing: the host owns the shared pack, so a guest validates locally then asks the host.
+  const apiP = api as unknown as Patchable;
+  if (api.equipment) {
+    const equipment = api.equipment as unknown as Patchable;
+    patch(equipment, 'equip', (itemId: string) => {
+      if (!api.items.has(itemId)) return { ok: false, reason: 'unknown_item' };
+      if (!api.items.get(itemId).wear) return { ok: false, reason: 'not_wearable' };
+      if (!api.inventory.has(itemId)) return { ok: false, reason: 'missing_item' };
+      return send('world', { type: 'equip', itemId }) ? { ok: true } : unreachable;
+    });
+    patch(equipment, 'unequip', (slot: 'head' | 'body' | 'feet') => {
+      if (!api.equipment.getEquipped()[slot]) return { ok: false, reason: 'nothing_equipped' };
+      return send('world', { type: 'unequip', slot }) ? { ok: true, itemId: api.equipment.getEquipped()[slot] } : unreachable;
+    });
+  }
+  const countOk = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= MAX_ITEM_OPERATION_COUNT;
+  patch(apiP, 'transferToStorage', (structureId: string, itemId: string, count: number) => {
+    if (!countOk(count)) return { ok: false, reason: 'invalid_count' };
+    if (!api.inventory.has(itemId, count)) return { ok: false, reason: 'missing_item' };
+    return send(structureId, { type: 'deposit', itemId, count }) ? { ok: true } : unreachable;
+  });
+  patch(apiP, 'takeFromStorage', (structureId: string, itemId: string, count: number) => {
+    if (!countOk(count)) return { ok: false, reason: 'invalid_count' };
+    return send(structureId, { type: 'withdraw', itemId, count }) ? { ok: true } : unreachable;
+  });
+  patch(apiP, 'consume', (itemId: string) => {
+    if (!api.items.has(itemId) || !api.items.get(itemId).consumable) return { ok: false, reason: 'not_consumable' };
+    if (!api.inventory.has(itemId)) return { ok: false, reason: 'missing_item' };
+    return send('world', { type: 'consume', itemId }) ? { ok: true } : unreachable;
+  });
+  // The shared crafting queue lives on the host; a guest-side cancel would only refund a local copy.
+  patch(api.crafting as unknown as Patchable, 'cancel', () => false);
+  patch(apiP, 'discardItem', (itemId: string, count: number) => {
+    if (!countOk(count)) return { ok: false, reason: 'invalid_count' };
+    if (!api.inventory.has(itemId, count)) return { ok: false, reason: 'missing_item' };
+    return send('world', { type: 'discard', itemId, count }) ? { ok: true } : unreachable;
   });
 
   const science = api.science as unknown as Patchable & { canResearch(id: string): { ok: boolean; reason?: string } };

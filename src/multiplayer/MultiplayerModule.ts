@@ -34,6 +34,7 @@ import { VoiceChat, type VoiceSignal } from './net/VoiceChat';
 import type { ChatLine, CoopApi, PlayerRow } from './coop/CoopApi';
 import { CoopMissionBoard, type CoopMission, type MissionMetric, type MissionWire } from './coop/CoopMissions';
 import { installGuestProxies } from './coop/GuestProxies';
+import { isInventoryAction, runInventoryAction } from './coop/InventoryActions';
 import { ScienceProgressToken } from '@/science/ScienceProgressModule';
 import { RevivalToken } from '@/revival/RevivalModule';
 import { MARKER_LABEL, MarkerRenderer, MarkerStore, isMarkerKind } from './coop/Markers';
@@ -272,7 +273,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     const shareEvents = [
       'inventory:changed', 'item:consumed', 'resource:gathered', 'resource:depleted',
       'craft:completed', 'structure:placed', 'structure:workProgress', 'structure:completed', 'structure:demolished',
-      'structure:damaged', 'station:lit', 'crop:planted', 'crop:harvested', 'crop:withered',
+      'structure:damaged', 'structure:repaired', 'structure:upgraded', 'station:lit', 'crop:planted', 'crop:harvested', 'crop:withered',
       'research:started', 'research:completed', 'discovery:made', 'experiment:completed',
       'era:advanced', 'settlement:leveled', 'villager:spawned', 'villager:jobChanged',
       'villager:skillLevelUp', 'villager:delivered', 'villager:gifted', 'relationship:changed',
@@ -590,6 +591,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
       this.sharedDirty = this.phase === 'playing';
       this.missionRevSent = -1;
       this.net.sendTo(peer.id, { v: 1, t: 'markers-sync', markers: this.markerStore.list() });
+      this.sendEquipmentTo(peer.id);
       this.rosterKey = '';
       this.syncProxies();
       if (peer.voiceCapable) this.voice.connectPeer(peer.id);
@@ -613,6 +615,9 @@ export class MultiplayerModule implements GameModule, CoopApi {
     this.ctx.events.emit('coop:peerLeft', { id: peer.id, name: peer.name, reason });
     this.comms()?.post({ kind: 'system', title: 'Player left', text: `${peer.name} left the session.`, priority: 'normal' }, { broadcast: false });
     if (this.net.role === 'host') {
+      // Clothing a guest was wearing goes back to the shared pack (anything that does not fit stays held in trust).
+      this.ctx.services.get(GameplayApiToken).peerEquipment.release(peer.id);
+      this.markSharedStateDirty();
       this.remotes.delete(peer.id);
       this.net.broadcast({ v: 1, t: 'comm', msg: this.systemMessage(`${peer.name} left the session.`) }, peer.id);
       this.rosterKey = '';
@@ -663,6 +668,13 @@ export class MultiplayerModule implements GameModule, CoopApi {
         }
         break;
       case 'shared-state-chunk': if (!host) this.receiveSharedChunk(packet); break;
+      case 'consumed':
+        if (!host && peer.role === 'host') this.ctx.services.get(GameplayApiToken).applyConsumedEffect(packet.itemId);
+        break;
+      case 'equipment':
+        // Only the host may tell a guest what it is wearing.
+        if (!host && peer.role === 'host') this.ctx.services.get(GameplayApiToken).equipment.restore({ worn: packet.worn });
+        break;
       case 'roster': if (!host && peer.role === 'host') this.applyRoster(packet.players); break;
       case 'chat': this.onChatPacket(peer, packet); break;
       case 'comm': if (!host && peer.role === 'host') this.comms()?.receive(packet.msg); break;
@@ -941,6 +953,14 @@ export class MultiplayerModule implements GameModule, CoopApi {
   private runAction(targetId: string, action: SharedAction, at: Vec3, gameplay: GameplayApi, yaw: number): { ok: boolean; detail: string } {
     const actor = this.ctx.services.tryGet(GameplayActorToken);
     const as = <T,>(fn: () => T): T => (actor ? actor.run(at, fn) : fn());
+    if (isInventoryAction(action)) {
+      const peerId = this.currentActor;
+      if (!peerId) return { ok: false, detail: 'unknown requester' };
+      const out = runInventoryAction(gameplay, peerId, targetId, action, as);
+      if (out.equipmentChanged) this.sendEquipmentTo(peerId);
+      if (out.consumedItemId) this.net.sendTo(peerId, { v: 1, t: 'consumed', itemId: out.consumedItemId });
+      return { ok: out.ok, detail: out.detail };
+    }
     switch (action.type) {
       case 'craft': {
         const r = as(() => gameplay.crafting.enqueue(action.recipeId));
@@ -989,6 +1009,12 @@ export class MultiplayerModule implements GameModule, CoopApi {
         return result.ok ? { ok: true, detail: result.detail ?? 'completed' } : { ok: false, detail: result.reason };
       }
     }
+  }
+
+  /** Sends a guest only their own worn clothing (never broadcast; other players never see it). */
+  private sendEquipmentTo(peerId: string): void {
+    const gameplay = this.ctx.services.get(GameplayApiToken);
+    this.net.sendTo(peerId, { v: 1, t: 'equipment', worn: { ...gameplay.peerEquipment.worn(peerId) } });
   }
 
   private requestAction(targetId: string, action: SharedAction, actorPosition: Vec3): boolean {

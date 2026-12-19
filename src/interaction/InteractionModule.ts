@@ -47,7 +47,10 @@ export function toGameplayInteractable(
     : target.actions.includes('plant') ? 'plant'
     : target.actions.includes('refuel') ? 'refuel'
     : target.actions.includes('fertilize') ? 'fertilize'
-    : target.actions.includes('clear') ? 'clear' : null;
+    : target.actions.includes('clear') ? 'clear'
+    : target.actions.includes('repair') ? 'repair'
+    : target.actions.includes('rest') ? 'rest'
+    : target.actions.includes('upgrade') ? 'upgrade' : null;
   if (!action) return null;
 
   return {
@@ -90,7 +93,8 @@ export class InteractionModule implements GameModule {
             target,
             (targetId, action) => {
               const multiplayer = ctx.services.tryGet(MultiplayerToken);
-              if (multiplayer?.role === 'guest') {
+              // Sleeping changes only the local player's own vitals, so guests perform it locally.
+              if (multiplayer?.role === 'guest' && action.type !== 'rest') {
                 if (!multiplayer.connected) return { ok: false, reason: 'duo_connection_unavailable' };
                 const p = ctx.services.get(Tokens.Player).position;
                 return multiplayer.requestAction(targetId, action, { x: p.x, y: p.y, z: p.z })

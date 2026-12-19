@@ -16,7 +16,8 @@ import { ResourceNodeManager, GATHER_RANGE } from './resources/resourceNodes';
 import { ScienceSystem } from './science/science';
 import { SettlementSystem } from './settlement/settlement';
 import { collectWorkOrders, type WorkOrder } from './settlement/workOrders';
-import { VitalsSystem } from './survival/vitals';
+import { EquipmentSystem, PeerEquipmentLedger } from './equipment/equipment';
+import { VitalsSystem, type StatusEffect } from './survival/vitals';
 import { asRecord, asNumber } from './util/errors';
 
 export const GAMEPLAY_SAVE_ID = 'gameplay';
@@ -40,6 +41,9 @@ export type GameplayAction =
   | { type: 'fertilize' }
   | { type: 'harvest' }
   | { type: 'clear' }
+  | { type: 'repair' }
+  | { type: 'upgrade' }
+  | { type: 'rest' }
   | { type: 'demolish' };
 
 export type ActionResult = { ok: true; detail?: string } | { ok: false; reason: string };
@@ -72,6 +76,10 @@ export interface GameplayApi {
   readonly items: ItemRegistry;
   readonly inventory: Inventory;
   readonly vitals: VitalsSystem;
+  /** Worn clothing (per player; not part of co-op shared state). */
+  readonly equipment: EquipmentSystem;
+  /** Host-only: clothing worn by connected guests, held out of the shared pack (see PeerEquipmentLedger). */
+  readonly peerEquipment: PeerEquipmentLedger;
   readonly resources: ResourceNodeManager;
   readonly crafting: CraftingSystem;
   readonly construction: ConstructionSystem;
@@ -84,6 +92,18 @@ export interface GameplayApi {
   /** Reseeds random gameplay streams for a new world and refreshes the fresh-save baseline. */
   reseedWorld(seed: number): void;
   getInteractables(pos: Vec3, radius?: number): Interactable[];
+  /** Applies a consumable's effect to this player's vitals WITHOUT touching the pack (co-op: the host already removed the item). */
+  applyConsumedEffect(itemId: string): ActionResult;
+  /** Permanently destroys items from the backpack. Validates the count and ownership; atomic. */
+  discardItem(itemId: string, count: number): ActionResult;
+  /** Finished storage structures within reach of the player (for the storage UI). */
+  getNearbyStorage(): { id: string; name: string; slots: number; used: number }[];
+  /** Plain-language survival effects (hunger, cold, sickness, ...) for the HUD, most urgent first. */
+  getSurvivalStatus(): StatusEffect[];
+  /** Moves items from the backpack into a finished storage structure within reach. Atomic. */
+  transferToStorage(structureId: string, itemId: string, count: number): ActionResult;
+  /** Moves items from a finished storage structure within reach into the backpack. Atomic. */
+  takeFromStorage(structureId: string, itemId: string, count: number): ActionResult;
   perform(targetId: string, action: GameplayAction, actorPosition?: Vec3, options?: GameplayPerformOptions): ActionResult;
   /** Serializable host-owned state used by co-op replication; excludes per-player vitals. */
   serializeSharedState(): unknown;
@@ -120,9 +140,15 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
     isBlueprintUnlocked: (id: string) => science.isBlueprintUnlocked(id),
     isCropUnlocked: (id: string) => science.isCropUnlocked(id),
   };
+  const equipment = new EquipmentSystem(items, inventory);
+  const peerEquipment = new PeerEquipmentLedger(items, inventory);
   const shelter = {
-    getWarmthBonusC: (p: Vec3) => settlement.getWarmthBonusC(p),
-    isSheltered: (p: Vec3) => settlement.isSheltered(p),
+    // Clothing only helps while it is actually cold, and stacks with fires and shelters.
+    getWarmthBonusC: (p: Vec3) => {
+      const external = settlement.getWarmthBonusC(p);
+      return external + equipment.warmthBonusC(environment.getAmbientTemperatureC(p) + external);
+    },
+    isSheltered: (p: Vec3) => settlement.isSheltered(p) || equipment.hasRainProtection(),
   };
   const stationQuery = { getAvailableStations: (p: Vec3) => settlement.getAvailableStations(p) };
 
@@ -166,6 +192,10 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
       farming.onStructureRemoved(e.structureId);
       settlement.refresh();
     }),
+    events.on('structure:upgraded', (e) => {
+      settlement.refresh();
+      science.awardDiscovery(`structure:${e.blueprintId}`, 'structure', 1.5);
+    }),
     events.on('crop:harvested', (e) => {
       stats.cropsHarvested++;
       science.awardDiscovery(`crop:${e.cropId}`, 'crop', 1.5);
@@ -181,13 +211,70 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
     }),
   ];
 
+  let lastPos: Vec3 | null = null;
+  let isResting = false;
+
   // ---- Actions ----
+  const MAX_DISCARD = 9999;
+  const discardItem = (itemId: string, count: number): ActionResult => {
+    if (vitals.state.dead) return { ok: false, reason: 'dead' };
+    if (!Number.isInteger(count) || count < 1 || count > MAX_DISCARD) return { ok: false, reason: 'invalid_count' };
+    if (typeof itemId !== 'string' || !items.has(itemId)) return { ok: false, reason: 'unknown_item' };
+    if (!inventory.discard(itemId, count)) return { ok: false, reason: 'missing_item' };
+    events.emit('item:discarded', { itemId, count });
+    return { ok: true };
+  };
+  const getNearbyStorage = (): { id: string; name: string; slots: number; used: number }[] => {
+    const p = player.getPosition();
+    const out: { id: string; name: string; slots: number; used: number }[] = [];
+    for (const st of construction.getAll()) {
+      const storage = st.complete ? construction.getStorage(st.id) : undefined;
+      if (!storage || !near(st.position, INTERACT_RANGE, p)) continue;
+      out.push({ id: st.id, name: construction.getBlueprint(st.blueprintId)?.name ?? st.blueprintId, slots: storage.slotCount, used: storage.getSlots().filter(Boolean).length });
+    }
+    return out;
+  };
+  const moveBetween = (structureId: string, itemId: string, count: number, toStorage: boolean): ActionResult => {
+    if (!Number.isInteger(count) || count < 1) return { ok: false, reason: 'invalid_count' };
+    if (!items.has(itemId)) return { ok: false, reason: 'unknown_item' };
+    const s = construction.getStructure(structureId);
+    if (!s) return { ok: false, reason: 'unknown_structure' };
+    const storage = construction.getStorage(structureId);
+    if (!storage) return { ok: false, reason: 'not_storage' };
+    if (!near(s.position, INTERACT_RANGE, player.getPosition())) return { ok: false, reason: 'out_of_range' };
+    const [from, to] = toStorage ? [inventory, storage] : [storage, inventory];
+    if (!from.has(itemId, count)) return { ok: false, reason: 'missing_item' };
+    if (!to.canAdd(itemId, count)) return { ok: false, reason: toStorage ? 'storage_full' : 'inventory_full' };
+    if (items.get(itemId).stackSize === 1) {
+      // Single-item stacks (tools, clothing) carry their own wear, so move the exact stacks rather than recreating them.
+      for (let i = 0; i < count; i++) {
+        const slot = from.getSlots().findIndex((st) => st && st.itemId === itemId);
+        const stack = from.takeSlot(slot);
+        if (stack) to.add(itemId, 1, stack.durability);
+      }
+      return { ok: true };
+    }
+    from.remove(itemId, count);
+    to.add(itemId, count);
+    return { ok: true };
+  };
+
+
   const consume = (itemId: string): ActionResult => {
     if (vitals.state.dead) return { ok: false, reason: 'dead' };
     if (!items.has(itemId)) return { ok: false, reason: 'unknown_item' };
     const effect = items.get(itemId).consumable;
     if (!effect) return { ok: false, reason: 'not_consumable' };
     if (!inventory.remove(itemId, 1)) return { ok: false, reason: 'missing_item' };
+    vitals.applyConsumable(effect);
+    events.emit('item:consumed', { itemId });
+    return { ok: true };
+  };
+
+  const applyConsumedEffect = (itemId: string): ActionResult => {
+    if (vitals.state.dead) return { ok: false, reason: 'dead' };
+    const effect = items.has(itemId) ? items.get(itemId).consumable : undefined;
+    if (!effect) return { ok: false, reason: 'not_consumable' };
     vitals.applyConsumable(effect);
     events.emit('item:consumed', { itemId });
     return { ok: true };
@@ -223,6 +310,24 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
       case 'fertilize': { const r = farming.fertilize(targetId, inventory); return r.ok ? { ok: true } : { ok: false, reason: r.reason }; }
       case 'harvest': { const r = farming.harvest(targetId, inventory); return r.ok ? { ok: true } : { ok: false, reason: r.reason }; }
       case 'clear': { const r = farming.clearWithered(targetId); return r.ok ? { ok: true } : { ok: false, reason: r.reason }; }
+      case 'repair': {
+        if (!options.bypassVitals && !vitals.spendStamina(2)) return { ok: false, reason: 'exhausted' };
+        const r = construction.repair(targetId, inventory);
+        return r.ok ? { ok: true, detail: `repaired (+${Math.round(r.restoredHp)} hp)` } : { ok: false, reason: r.reason };
+      }
+      case 'upgrade': {
+        if (!options.bypassVitals && !vitals.spendStamina(4)) return { ok: false, reason: 'exhausted' };
+        const r = construction.upgrade(targetId, inventory);
+        return r.ok ? { ok: true, detail: `upgraded to ${construction.getBlueprint(r.blueprintId)?.name ?? r.blueprintId}` } : { ok: false, reason: r.reason };
+      }
+      case 'rest': {
+        const bed = construction.getBlueprint(s.blueprintId);
+        if (!s.complete || !bed?.provides.housing) return { ok: false, reason: 'not_a_bed' };
+        const r = vitals.sleep();
+        if (!r.ok) return { ok: false, reason: r.reason };
+        events.emit('player:slept', { structureId: targetId });
+        return { ok: true, detail: 'rested: stamina restored and health recovered' };
+      }
       case 'demolish': {
         if (!near(s.position, INTERACT_RANGE * 2, actor)) return { ok: false, reason: 'out_of_range' };
         const r = construction.demolish(targetId, inventory);
@@ -244,6 +349,9 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
       const actions: GameplayAction['type'][] = ['demolish'];
       if (!s.complete) actions.unshift('build');
       else {
+        if (bp.provides.housing) actions.push('rest');
+        if (s.hp < bp.maxHp) actions.unshift('repair');
+        else if (bp.upgradesTo) actions.unshift('upgrade');
         if (bp.provides.fuelCapacity) actions.unshift('refuel');
         if (bp.id === 'farm_plot') {
           const stage = farming.getStage(s.id);
@@ -268,6 +376,9 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
       inventory: inventory.serialize(), vitals: vitals.serialize(), resources: resources.serialize(),
       crafting: crafting.serialize(), construction: construction.serialize(), farming: farming.serialize(),
       science: science.serialize(), settlement: settlement.serialize(), stats: { ...stats },
+      equipment: equipment.serialize(),
+      // Clothing worn by guests is held in trust by the host; saving folds it back into the pack on load.
+      ...(peerEquipment.heldItems().length ? { peerWorn: peerEquipment.heldItems() } : {}),
     }),
     reset: () => {
       if (freshBaseline === undefined) throw new Error('Gameplay fresh-state baseline was not initialized');
@@ -290,6 +401,14 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
         const st = asRecord(r.stats, 'stats');
         for (const k of Object.keys(stats) as (keyof GameplayStats)[]) stats[k] = asNumber(st[k], `stats.${k}`, 0);
         settlement.restore(r.settlement);
+        // Optional section: saves written before clothing existed simply have no equipment.
+        equipment.restore(r.equipment, warnings);
+        if (Array.isArray(r.peerWorn)) {
+          for (const id of r.peerWorn.slice(0, 16)) {
+            if (typeof id === 'string' && items.has(id) && inventory.canAdd(id, 1)) inventory.add(id, 1);
+            else warnings.push(`could not return guest clothing "${String(id)}" to the pack`);
+          }
+        }
       } catch (err) {
         const b = backup as Record<string, unknown>;
         inventory.restore(b.inventory);
@@ -301,6 +420,7 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
         science.restore(b.science);
         settlement.restore(b.settlement);
         Object.assign(stats, b.stats);
+        equipment.restore(b.equipment);
         throw err;
       }
     },
@@ -313,7 +433,7 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
   freshBaseline = JSON.parse(JSON.stringify(contributor.serialize())) as unknown;
 
   return {
-    items, inventory, vitals, resources, crafting, construction, farming, settlement, science, stats,
+    items, inventory, vitals, equipment, peerEquipment, resources, crafting, construction, farming, settlement, science, stats,
     reseedWorld(seed: number): void {
       resources.reseed(seed);
       farming.reseed(seed);
@@ -324,26 +444,38 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
       const full = contributor.serialize() as Record<string, unknown>;
       const shared = { ...full };
       delete shared.vitals;
+      delete shared.equipment;
+      delete shared.peerWorn;
       return JSON.parse(JSON.stringify(shared)) as unknown;
     },
     restoreSharedState(data: unknown): void {
       const shared = asRecord(data, 'sharedGameplay');
       const local = contributor.serialize() as Record<string, unknown>;
       // Health, hunger, thirst, temperature and stamina are per-player, not shared party data.
-      contributor.deserialize({ ...shared, vitals: local.vitals }, GAMEPLAY_SAVE_VERSION);
+      contributor.deserialize({ ...shared, vitals: local.vitals, equipment: local.equipment }, GAMEPLAY_SAVE_VERSION);
     },
     update(dtRaw: number): void {
       const dt = Math.min(Math.max(dtRaw, 0), MAX_DT);
       if (dt === 0) return;
       const pos = player.getPosition();
-      vitals.update(dt, { position: pos, ambientC: environment.getAmbientTemperatureC(pos), raining: environment.isRainingAt(pos) });
+      // Resting = effectively standing still this frame (under 0.15 m/s), measured from real movement.
+      const resting = lastPos !== null && distance2D(lastPos, pos) / dt < 0.15;
+      lastPos = { x: pos.x, y: pos.y, z: pos.z };
+      isResting = resting;
+      vitals.update(dt, { position: pos, ambientC: environment.getAmbientTemperatureC(pos), raining: environment.isRainingAt(pos), resting });
       resources.update(dt);
       construction.update(dt);
       crafting.update(dt);
       farming.update(dt);
       science.update(dt);
     },
+    discardItem,
+    applyConsumedEffect,
+    getNearbyStorage,
+    getSurvivalStatus: () => vitals.getStatusEffects(isResting),
     getInteractables,
+    transferToStorage: (id, itemId, count) => moveBetween(id, itemId, count, true),
+    takeFromStorage: (id, itemId, count) => moveBetween(id, itemId, count, false),
     perform,
     consume,
     drink(): ActionResult {

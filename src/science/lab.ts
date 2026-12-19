@@ -4,7 +4,7 @@ import type { ItemDef } from '@/gameplay/inventory/items';
 // ---------------------------------------------------------------------------------------------
 // Material study
 // ---------------------------------------------------------------------------------------------
-const CATEGORY_KNOWLEDGE: Readonly<Record<ItemDef['category'], number>> = { resource: 0.8, fuel: 0.8, material: 1.5, food: 0.6, medicine: 1.5, seed: 0.6, tool: 1.2 };
+const CATEGORY_KNOWLEDGE: Readonly<Record<ItemDef['category'], number>> = { resource: 0.8, fuel: 0.8, material: 1.5, food: 0.6, medicine: 1.5, seed: 0.6, tool: 1.2, clothing: 1 };
 
 const MATERIAL_NOTES: Readonly<Record<string, string>> = {
   stone: 'Hard and heavy; some pieces fracture into sharp flakes.',
