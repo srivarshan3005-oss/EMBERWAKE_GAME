@@ -1,10 +1,7 @@
 import { parseCommsMessage, type CommsMessage } from '@/comms/types';
 import { parseMissionList, type MissionWire } from './coop/CoopMissions';
-<<<<<<< ours
 import { isLookWire, type LookWire } from '@/character/appearanceWire';
-=======
 import { REMOTE_OPS } from '@/narrative/types';
->>>>>>> theirs
 
 export const DUO_PROTOCOL_VERSION = 1;
 export const MAX_SIGNAL_TEXT = 64_000;
@@ -270,7 +267,6 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
         && isFiniteRange(value.y, -10_000, 10_000)
         && isFiniteRange(value.z, -100_000, 100_000)
         ? value as unknown as DuoPacket : null;
-<<<<<<< ours
     case 'consumed':
       return isShortText(value.itemId, 64) ? value as unknown as DuoPacket : null;
     case 'equipment': {
@@ -282,10 +278,8 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
       }
       return value as unknown as DuoPacket;
     }
-=======
     case 'dialogue-view':
       return isShortText(value.requestId, 80) && (value.view === null || isDialogueViewWire(value.view)) ? value as unknown as DuoPacket : null;
->>>>>>> theirs
     case 'action-result':
       return isShortText(value.requestId, 80) && typeof value.ok === 'boolean' && isShortText(value.detail, 160)
         ? value as unknown as DuoPacket : null;
