@@ -1,4 +1,6 @@
 import type * as THREE from 'three';
+import { runtimeSettings } from '@/config/runtimeSettings';
+import { renderTargetRatio } from '@/game/renderTarget';
 import { MIN_RESOLUTION_SCALE, QUALITY_ORDER, QUALITY_PROFILES, farPlaneFor } from '@/config/qualityProfiles';
 import type { EventBus } from '@/core/EventBus';
 import type { IGraphicsService, IPerformanceService, QualityPreference, QualityProfile, QualityTier } from '@/shared/contracts/engine';
@@ -12,6 +14,10 @@ export interface GraphicsDeps {
   events: EventBus<GameEvents>;
   perf?: IPerformanceService;
   devicePixelRatio?: () => number;
+  /** CSS viewport and the largest drawing-buffer edge the GPU accepts. Needed for a render-target request. */
+  viewport?: () => { cssWidth: number; cssHeight: number; maxBufferEdge: number } | undefined;
+  /** True on touch-first devices: render-target requests are ignored there to protect battery and memory. */
+  isTouch?: () => boolean;
 }
 
 const ADAPT_INTERVAL_SECONDS = 1;
@@ -41,6 +47,9 @@ export class GraphicsController implements IGraphicsService {
     this.adaptive = enabled;
     this.timer = 0;
   }
+
+  /** Re-apply the current tier, e.g. after the premium render preferences changed. */
+  refresh(): void { this.apply('settings'); }
 
   setTier(preference: QualityPreference): void {
     this.baseTier = preference === 'auto' ? this.deps.config.quality : preference;
@@ -90,9 +99,27 @@ export class GraphicsController implements IGraphicsService {
 
   private apply(reason: 'settings' | 'adaptive'): void {
     const { render, devicePixelRatio, events } = this.deps;
-    this.profile = QUALITY_PROFILES[this.tier];
+    const base = QUALITY_PROFILES[this.tier];
+    // Ultra / Cinematic extend the High tier only; lower tiers (including adaptive step-downs) never get the bonus.
+    const bonus = this.tier === 'high' ? runtimeSettings.viewDistanceBonus : 0;
+    this.profile = bonus > 0 ? { ...base, viewDistanceChunks: Math.min(8, base.viewDistanceChunks + bonus) } : base;
     const dpr = devicePixelRatio?.() ?? (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
-    render.renderer.setPixelRatio(Math.max(0.5, Math.min(dpr, this.profile.maxPixelRatio) * this.resolutionScale));
+    let ratio = Math.min(dpr, this.profile.maxPixelRatio);
+    const view = this.deps.viewport?.();
+    const wantTarget = runtimeSettings.renderTargetHeight > 0 && this.tier === 'high' && !(this.deps.isTouch?.() ?? false);
+    let reached = !wantTarget;
+    if (wantTarget && view) {
+      const t = renderTargetRatio(runtimeSettings.renderTargetHeight, view.cssWidth, view.cssHeight, view.maxBufferEdge);
+      ratio = t.pixelRatio; reached = t.reached;
+    } else if (wantTarget) reached = false;
+    const finalRatio = Math.max(0.5, ratio * this.resolutionScale);
+    render.renderer.setPixelRatio(finalRatio);
+    runtimeSettings.renderReadout = {
+      bufferWidth: view ? Math.round(view.cssWidth * finalRatio) : 0, bufferHeight: view ? Math.round(view.cssHeight * finalRatio) : 0,
+      pixelRatio: finalRatio, targetHeight: wantTarget ? runtimeSettings.renderTargetHeight : 0,
+      // A target is only "reached" at full resolution scale: adaptive scaling that lowers it is reported honestly.
+      targetReached: reached && this.resolutionScale >= 0.999, viewChunks: this.profile.viewDistanceChunks,
+    };
     const shadows = this.profile.shadows && this.shadowCapable;
     if (render.renderer.shadowMap.enabled !== shadows) {
       render.renderer.shadowMap.enabled = shadows;

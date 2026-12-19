@@ -1,4 +1,5 @@
 import { QUALITY_PROFILES } from '@/config/qualityProfiles';
+import { runtimeSettings } from '@/config/runtimeSettings';
 import type { EventBus } from '@/core/EventBus';
 import type { IAudioService, ISettingsService, SettingsPatch } from '@/shared/contracts/engine';
 import type { FlowScreen, FlowScreenInfo, FlowState } from '@/shared/contracts/flow';
@@ -8,6 +9,8 @@ import type { GameEvents } from '@/shared/events';
 import '@/shared/contracts/engineEvents';
 import { CHARACTERS } from '@/shared/lore';
 import type { CharacterId } from '@/shared/types';
+import { getRenderPrefs, setRenderPrefs, type PremiumPreset } from '../renderPrefs';
+import type { TargetHeight } from '../renderTarget';
 import { OUTFIT_CHOICES, SAVE_SLOTS, type ProfileStore } from '../ProfileStore';
 import type { FlowController } from './FlowController';
 
@@ -243,12 +246,14 @@ export class FlowUi {
     s.style.cssText = 'background:linear-gradient(90deg,rgba(5,9,11,.82) 0%,rgba(5,9,11,.48) 42%,rgba(5,9,11,.10) 100%),linear-gradient(0deg,rgba(5,9,11,.48),transparent 60%);display:none';
     this.seedInput = this.el('input', 'ew-input');
     this.seedInput.placeholder = 'World seed (optional)';
+    this.seedInput.setAttribute('aria-label', 'World seed (optional)');
     this.seedInput.maxLength = 32;
     const nameInput = this.el('input', 'ew-input');
     nameInput.type = 'text';
     nameInput.maxLength = 18;
     nameInput.setAttribute('autocomplete', 'nickname');
     nameInput.placeholder = 'Local guest name';
+    nameInput.setAttribute('aria-label', 'Local guest name');
     nameInput.value = profile.name;
     nameInput.addEventListener('change', () => {
       nameInput.value = profile.setName(nameInput.value);
@@ -509,6 +514,14 @@ export class FlowUi {
       return wrap;
     };
     const patch = (p: SettingsPatch): void => settings.update(p);
+    const readout = this.el('p', 'ew-menu-copy', '');
+    readout.setAttribute('role', 'status'); readout.setAttribute('data-testid', 'render-readout');
+    const refreshReadout = (): void => {
+      const r = runtimeSettings.renderReadout;
+      const target = r.targetHeight ? (r.targetReached ? ` · ${r.targetHeight}p target met` : ` · ${r.targetHeight}p target NOT reached (device limit, tier or adaptive scaling)`) : '';
+      readout.textContent = r.bufferWidth ? `Actual render buffer ${r.bufferWidth}×${r.bufferHeight} (pixel ratio ${r.pixelRatio.toFixed(2)}, ${r.viewChunks} chunks)${target}. Premium presets and targets apply on the High tier only.` : 'Render size is reported once the game is running.';
+    };
+    refreshReadout();
     const note = this.el('p', 'ew-menu-copy', '');
     const refreshNote = (): void => {
       const quality = settings.values.quality;
@@ -518,7 +531,10 @@ export class FlowUi {
     refreshNote();
     this.settingsScreen.replaceChildren(
       this.el('div', 'ew-title', 'SETTINGS'),
-      select('GRAPHICS QUALITY', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], v.quality, (x) => { patch({ quality: x as SettingsPatch['quality'] }); refreshNote(); }),
+      select('GRAPHICS QUALITY', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], v.quality, (x) => { patch({ quality: x as SettingsPatch['quality'] }); refreshNote(); refreshReadout(); }),
+      select('PREMIUM PRESET (High tier)', [['standard', 'Standard'], ['ultra', 'Ultra (+1 view distance)'], ['cinematic', 'Cinematic (+2 view distance)']], getRenderPrefs().premium, (x) => { setRenderPrefs({ premium: x as PremiumPreset }); refreshReadout(); }),
+      select('TARGET RESOLUTION (High tier, desktop)', [['0', 'Device native'], ['1080', '1080p'], ['1440', '1440p'], ['2160', '4K (3840×2160)']], String(getRenderPrefs().targetHeight), (x) => { setRenderPrefs({ targetHeight: Number(x) as TargetHeight }); refreshReadout(); }),
+      readout,
       toggle('ADAPTIVE RESOLUTION', v.adaptiveQuality, (x) => patch({ adaptiveQuality: x })),
       select('FRAME RATE LIMIT', [['0', 'Display rate'], ['30', '30 fps (saves battery)'], ['45', '45 fps'], ['60', '60 fps']], String(v.fpsCap), (x) => patch({ fpsCap: Number(x) as 0 | 30 | 45 | 60 })),
       select('INTERFACE SIZE', [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large']], v.uiScale, (x) => patch({ uiScale: x as SettingsPatch['uiScale'] })),

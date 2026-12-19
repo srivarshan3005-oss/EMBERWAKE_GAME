@@ -31,7 +31,7 @@ describe('audio settings persistence and validation', () => {
 
 describe('graphics settings validation and migration', () => {
   it('clamps render settings and falls back for invalid enum values', () => {
-    expect(sanitizeGraphics({ renderDistance: 99, renderScale: 0.1, preset: 'cinematic', particles: 'max' })).toMatchObject({
+    expect(sanitizeGraphics({ renderDistance: 99, renderScale: 0.1, preset: 'bogus-preset', particles: 'max' })).toMatchObject({
       preset: 'auto', renderDistance: 8, renderScale: 0.5, particles: DEFAULT_GRAPHICS.particles,
     });
   });

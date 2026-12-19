@@ -87,7 +87,16 @@ describe('master integration (Claude 1 + 2 + 3 + 5 + 6 in one game)', () => {
     expect(press('KeyU', 'character')).toBe(false);
     expect(press('KeyU', 'worldMap')).toBe(false);
     expect(press('KeyZ', 'character')).toBe(true);
-    expect(press('KeyY', 'worldMap')).toBe(true);
+    // Team 6 key audit: Y is the arena match panel only; the backquote key opens the full map of the active mode.
+    expect(press('KeyY', 'matchPanel')).toBe(true);
+    expect(press('KeyY', 'worldMap')).toBe(false);
+    expect(press('KeyY', 'map')).toBe(false);
+    expect(press('Backquote', 'worldMap')).toBe(true);
+    expect(press('Backquote', 'fullMap')).toBe(true);
+    expect(press('Backquote', 'map')).toBe(false);
+    expect(press('KeyV', 'toggleView')).toBe(true);
+    expect(press('KeyV', 'fullMap')).toBe(false);
+    expect(press('KeyM', 'map')).toBe(true);
   });
 
 });

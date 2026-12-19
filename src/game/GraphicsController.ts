@@ -3,6 +3,7 @@ import { runtimeSettings } from '@/config/runtimeSettings';
 import type { GameConfig, RenderContext } from '@/shared/contracts/module';
 import type { WorldStreaming } from '@/world/WorldModule';
 import type { GraphicsSettings, Level3 } from './settingsModel';
+import { renderTargetRatio } from './renderTarget';
 
 export interface ResolvedGraphics {
   pixelRatio: number;
@@ -13,12 +14,20 @@ export interface ResolvedGraphics {
   particleScale: number;
   environmentScale: number;
   adaptive: boolean;
+  /** Drawing buffer this configuration asks for, in device pixels (0 when the viewport is unknown). */
+  bufferWidth: number;
+  bufferHeight: number;
+  /** Requested drawing-buffer height (0 = none) and whether the device/browser limits allowed it. */
+  targetHeight: number;
+  targetReached: boolean;
 }
+
+export interface Viewport { cssWidth: number; cssHeight: number; /** Largest drawing-buffer edge the GPU accepts. */ maxBufferEdge: number }
 
 const LEVEL_SCALE: Record<Level3, number> = { low: 0.25, medium: 0.6, high: 1 };
 
 /** Pure: turn user settings + device + config into concrete renderer values. */
-export function resolveGraphics(s: GraphicsSettings, devicePixelRatio: number, isTouch: boolean): ResolvedGraphics {
+export function resolveGraphics(s: GraphicsSettings, devicePixelRatio: number, isTouch: boolean, viewport?: Viewport): ResolvedGraphics {
   const mobile = s.mobileMode || (isTouch && s.preset === 'auto');
   let chunkRadius = s.renderDistance, scale = s.renderScale, shadows = s.shadows, frameCap: number = s.frameCap;
   let particles = LEVEL_SCALE[s.particles], environment = LEVEL_SCALE[s.environment];
@@ -28,8 +37,19 @@ export function resolveGraphics(s: GraphicsSettings, devicePixelRatio: number, i
     particles = Math.min(particles, LEVEL_SCALE.low); environment = Math.min(environment, LEVEL_SCALE.medium);
   }
   const clampedDpr = Math.min(Math.max(devicePixelRatio || 1, 1), 2);
+  let pixelRatio = Math.max(0.5, clampedDpr * scale);
+  // A requested buffer height (e.g. 2160 for 3840x2160) is honoured only on desktop-class settings, and only up to
+  // what the GPU accepts. The result reports what was really granted: nothing here relabels a smaller buffer as 4K.
+  const target = mobile ? 0 : s.targetHeight;
+  let targetReached = target === 0;
+  if (target > 0 && viewport) {
+    const t = renderTargetRatio(target, viewport.cssWidth, viewport.cssHeight, viewport.maxBufferEdge);
+    pixelRatio = t.pixelRatio; targetReached = t.reached;
+  } else if (target > 0) targetReached = false;
+  const bufferWidth = viewport ? Math.round(viewport.cssWidth * pixelRatio) : 0;
+  const bufferHeight = viewport ? Math.round(viewport.cssHeight * pixelRatio) : 0;
   return {
-    pixelRatio: Math.max(0.5, clampedDpr * scale), shadows, chunkRadius, cameraFar: chunkRadius * 64 + 256, frameCap,
+    pixelRatio, bufferWidth, bufferHeight, targetHeight: target, targetReached, shadows, chunkRadius, cameraFar: chunkRadius * 64 + 256, frameCap,
     particleScale: particles, environmentScale: environment, adaptive: s.adaptiveResolution,
   };
 }
@@ -64,6 +84,9 @@ export class GraphicsController {
   private lastShadows: boolean | null = null;
   private appliedPixelRatio = 0;
 
+  /** Pixel ratio currently set on the renderer (includes adaptive scaling). */
+  get livePixelRatio(): number { return this.appliedPixelRatio; }
+
   constructor(
     private readonly render: RenderContext,
     private readonly world: Pick<WorldStreaming, 'setViewDistance' | 'setShadows'> | null,
@@ -78,7 +101,9 @@ export class GraphicsController {
   autoLevel(): Level3 { return this.config.quality; }
 
   apply(s: GraphicsSettings): ResolvedGraphics {
-    const r = resolveGraphics(s, this.dpr(), this.isTouch);
+    const size = this.render.renderer.getSize(new THREE.Vector2());
+    const caps = (this.render.renderer as { capabilities?: { maxTextureSize?: number } }).capabilities;
+    const r = resolveGraphics(s, this.dpr(), this.isTouch, { cssWidth: size.x, cssHeight: size.y, maxBufferEdge: Math.min(caps?.maxTextureSize ?? 4096, 8192) });
     this.resolved = r;
     this.adaptive.reset();
     this.setPixelRatio(r.pixelRatio);

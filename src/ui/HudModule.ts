@@ -1,4 +1,6 @@
+import { Vector2 } from 'three';
 import { REGION_BY_ID } from '@/shared/regions';
+import { buildDiagnostics } from './renderDiagnostics';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
 import { ClimateServiceToken } from '@/world/ClimateModule';
@@ -102,12 +104,22 @@ export class HudModule implements GameModule {
         const info = this.ctx.render.renderer.info;
         const w = world as unknown as { loadedChunkCount?: number };
         this.debug.style.display = 'block';
+        const r = this.ctx.render.renderer;
+        const buffer = r.getDrawingBufferSize(new Vector2());
+        const css = r.getSize(new Vector2());
+        const perf = services.tryGet(Tokens.Perf)?.snapshot;
+        const diag = buildDiagnostics({
+          screenWidth: window.screen.width, screenHeight: window.screen.height, devicePixelRatio: window.devicePixelRatio || 1,
+          cssWidth: css.x, cssHeight: css.y, bufferWidth: buffer.x, bufferHeight: buffer.y,
+          fps: this.fps, frameMs: this.fps > 0 ? 1000 / this.fps : 0, drawCalls: info.render.calls, triangles: info.render.triangles,
+          heapMb: perf?.heapMb ?? null,
+        });
         this.debug.textContent =
-          `${this.fps.toFixed(0)} fps  ${this.ctx.config.quality}\n` +
+          `${this.ctx.config.quality} tier\n${diag.lines.join('\n')}\n` +
           `pos ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}\n` +
           `${world.getRegionAt(p.x, p.z)} / ${world.getBiomeAt(p.x, p.z)}\n` +
           `seed ${world.seed}  chunks ${w.loadedChunkCount ?? '?'}\n` +
-          `calls ${info.render.calls}  tris ${info.render.triangles}` + this.perfLine();
+          this.perfLine().trimStart();
       }
     }
   }

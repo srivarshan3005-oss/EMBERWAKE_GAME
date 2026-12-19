@@ -6,7 +6,9 @@ export const UI_CSS = `
 .ew-root{position:absolute;inset:0;pointer-events:none;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#f3e9d8}
 .ew-panel{background:rgba(14,17,22,.82);border:1px solid rgba(255,138,61,.35);border-radius:14px;backdrop-filter:blur(6px);box-shadow:0 8px 30px rgba(0,0,0,.45)}
 .ew-btn{pointer-events:auto;cursor:pointer;border:1px solid rgba(255,138,61,.6);background:rgba(255,138,61,.12);color:#fff;font:600 16px system-ui;padding:12px 22px;border-radius:10px;min-width:220px;min-height:44px}
-.ew-btn:hover,.ew-btn:focus-visible{background:rgba(255,138,61,.3);outline:none}
+.ew-btn:hover,.ew-btn:focus-visible{background:rgba(255,138,61,.3)}
+/* Keyboard focus must always be visible (WCAG 2.4.7): one consistent ring for every interactive control. */
+.ew-btn:focus-visible,.ew-input:focus-visible,.ew-screen button:focus-visible,.ew-screen input:focus-visible,.ew-screen select:focus-visible,.ew-screen [tabindex]:focus-visible,.ew-map canvas:focus-visible,.ew-map-zoom button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .ew-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .ew-btn[disabled]{opacity:.4;cursor:not-allowed}
 .ew-toasts{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center}

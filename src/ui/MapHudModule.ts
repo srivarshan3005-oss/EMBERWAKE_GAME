@@ -3,8 +3,10 @@ import { CivilizationWorldToken } from '@/civilization/FoundationCivilizationMod
 import { TRIBE_IDS } from '@/civilization/tribes';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
+import { BattleWorldToken } from '@/battleworld/BattleWorldModule';
+import { clampZoom, mapWindow, toCanvas } from './mapView';
 
-/** Minimap, full map (N or tap) and tracked objective, all read from live game state. */
+/** Minimap, full map (` or tap) and tracked objective, all read from live game state. */
 export class MapHudModule implements GameModule {
   readonly id = 'map-hud';
   readonly dependsOn = ['ui', 'world', 'player', 'input', 'game', 'civilization', 'hud'] as const;
@@ -13,11 +15,15 @@ export class MapHudModule implements GameModule {
   private canvas!: HTMLCanvasElement;
   private info!: HTMLDivElement;
   private full = false;
+  private zoom = 1;
+  private controls!: HTMLDivElement;
+  private readonly cleanup: Array<() => void> = [];
   private wait = 0;
 
   init(ctx: GameContext): void {
     this.ctx = ctx;
-    ctx.services.get(Tokens.Input).bind('worldMap', ['KeyY']);
+    // Full map: backquote outside an arena match (the arena world map owns the same key during a match). M stays Expeditions, Y the match panel.
+    ctx.services.get(Tokens.Input).bind('fullMap', ['Backquote']);
     this.box = document.createElement('div');
     this.box.className = 'ew-map';
     this.canvas = document.createElement('canvas');
@@ -28,20 +34,41 @@ export class MapHudModule implements GameModule {
     this.canvas.addEventListener('click', () => this.toggle());
     this.canvas.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.toggle(); });
     this.info = document.createElement('div');
-    this.box.append(this.canvas, this.info);
+    this.controls = document.createElement('div');
+    this.controls.className = 'ew-map-zoom';
+    const mk = (text: string, label: string, fn: () => void): void => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = text; b.setAttribute('aria-label', label);
+      b.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); this.controls.append(b);
+    };
+    mk('−', 'Zoom out', () => this.setZoom(this.zoom / 1.5));
+    mk('+', 'Zoom in', () => this.setZoom(this.zoom * 1.5));
+    mk('Reset', 'Reset map zoom', () => this.setZoom(1));
+    this.controls.hidden = true;
+    const wheel = (e: WheelEvent): void => { if (!this.full) return; e.preventDefault(); this.setZoom(this.zoom * (e.deltaY < 0 ? 1.25 : 0.8)); };
+    this.canvas.addEventListener('wheel', wheel, { passive: false });
+    this.cleanup.push(() => this.canvas.removeEventListener('wheel', wheel));
+    const keys = (e: KeyboardEvent): void => { if (!this.full) return; if (e.key === '+' || e.key === '=') this.setZoom(this.zoom * 1.5); else if (e.key === '-') this.setZoom(this.zoom / 1.5); };
+    window.addEventListener('keydown', keys);
+    this.cleanup.push(() => window.removeEventListener('keydown', keys));
+    this.box.append(this.canvas, this.controls, this.info);
     this.box.hidden = true;
     const style = document.createElement('style');
     style.textContent = `.ew-map{position:absolute;top:calc(48px + env(safe-area-inset-top,0px));right:12px;width:148px;z-index:6;pointer-events:auto;color:#f1ead8;font-size:12px;text-shadow:0 1px 2px #000}
 .ew-map canvas{width:100%;aspect-ratio:1;border:2px solid #c9b990;border-radius:50%;background:#172b2c;cursor:pointer;display:block}
 .ew-map div{margin-top:6px;white-space:pre-line;text-align:right}
 .ew-map.full{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width:min(90vw,72vh);z-index:40}
-.ew-map.full canvas{border-radius:8px}.ew-map.full div{text-align:center}
+.ew-map-zoom{display:flex;gap:8px;justify-content:center;margin-top:6px}.ew-map-zoom button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid #c9b990;background:rgba(23,43,44,.9);color:#f1ead8;font:700 16px system-ui;cursor:pointer;touch-action:manipulation}.ew-map-zoom[hidden]{display:none}
+.ew-map.full canvas{border-radius:8px;touch-action:none}.ew-map.full div{text-align:center}
 @media(max-width:760px),(max-height:500px){.ew-map:not(.full){width:96px}.ew-map:not(.full) div{font-size:10px}}`;
     ctx.services.get(Tokens.Ui).root.append(style, this.box);
   }
 
+  private setZoom(z: number): void { this.zoom = clampZoom(z); this.wait = 0; }
+
   private toggle(): void {
     this.full = !this.full;
+    this.controls.hidden = !this.full;
+    if (!this.full) this.zoom = 1;
     this.box.classList.toggle('full', this.full);
     this.wait = 0;
   }
@@ -51,9 +78,11 @@ export class MapHudModule implements GameModule {
     const phase = services.get(Tokens.Game).phase;
     // Hidden while paused or while another panel holds the controls, so it never covers a menu.
     const player = services.get(Tokens.Player);
-    this.box.hidden = phase !== 'playing' || player.controlsLocked;
+    const inMatch = services.tryGet(BattleWorldToken)?.matchActive ?? false;
+    this.box.hidden = phase !== 'playing' || player.controlsLocked || inMatch;
+    if (inMatch && this.full) this.toggle();
     if (this.box.hidden) return;
-    if (services.get(Tokens.Input).wasPressed('worldMap')) this.toggle();
+    if (services.get(Tokens.Input).wasPressed('fullMap')) this.toggle();
     this.wait -= frame.realDt;
     if (this.wait > 0) return;
     this.wait = this.full ? 0.5 : 0.25;
@@ -69,9 +98,8 @@ export class MapHudModule implements GameModule {
     const size = this.canvas.width;
     const p = player.position;
     // Full map shows the whole world; minimap is a window around the player.
-    const span = this.full ? world.size : 160;
-    const cx = this.full ? 0 : p.x;
-    const cz = this.full ? 0 : p.z;
+    const win = mapWindow(this.full, this.zoom, p, world.size);
+    const { cx, cz, span } = win;
     const cells = 64;
     const step = size / cells;
     for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++) {
@@ -82,7 +110,7 @@ export class MapHudModule implements GameModule {
       else g.fillStyle = `hsl(${hue(world.getBiomeAt(x, z))} 26% ${Math.max(20, Math.min(62, 28 + world.getHeightAt(x, z)))}%)`;
       g.fillRect(i * step, j * step, step + 1, step + 1);
     }
-    const at = (x: number, z: number): [number, number] => [((x - cx) / span + 0.5) * size, ((z - cz) / span + 0.5) * size];
+    const at = (x: number, z: number): [number, number] => toCanvas(win, size, x, z);
     const dot = (x: number, z: number, color: string, label = ''): void => {
       const [a, b] = at(x, z);
       g.fillStyle = color;
@@ -117,9 +145,11 @@ export class MapHudModule implements GameModule {
       tracker?.title ?? quest?.title ?? 'No active mission',
       tracker?.goal ?? (goal ? `${goal.text} (${goal.progress}/${goal.target})` : ''),
       tracker && tracker.companions.length ? `With you: ${tracker.companions.join(', ')}` : '',
-      this.full ? 'North is up. Gold: settlements. Green: villagers. White: companions. Cyan: discovered sites. Tap or press Y to close.' : '',
+      this.full ? `North is up · zoom ${this.zoom.toFixed(1)}× (wheel, +/−, or buttons). Gold: settlements. Green: villagers. White: companions. Cyan: discovered sites. Tap the map or press the backquote key to close.` : '',
     ].filter(Boolean).join('\n');
   }
+
+  dispose(): void { this.cleanup.splice(0).forEach((f) => f()); }
 }
 
 function hue(biome: string): number {

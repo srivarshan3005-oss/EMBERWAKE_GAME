@@ -1,5 +1,7 @@
 import type { FrameInfo, GameContext, GameModule } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
+import * as THREE from 'three';
+import { initRenderPrefs, onRenderPrefsChanged } from '@/game/renderPrefs';
 import { GraphicsController } from './GraphicsController';
 import '@/shared/contracts/engineEvents';
 
@@ -15,7 +17,19 @@ export class GraphicsModule implements GameModule {
     this.ctx = ctx;
     const settings = ctx.services.get(Tokens.Settings);
     const perf = ctx.services.get(Tokens.Perf);
-    this.controller = new GraphicsController({ render: ctx.render, config: ctx.config, events: ctx.events, perf });
+    initRenderPrefs();
+    const renderer = ctx.render.renderer;
+    const size = new THREE.Vector2();
+    this.controller = new GraphicsController({
+      render: ctx.render, config: ctx.config, events: ctx.events, perf,
+      viewport: () => {
+        // A renderer that cannot report its size (test doubles, exotic backends) just means no render target is applied.
+        if (typeof renderer.getSize !== 'function') return undefined;
+        renderer.getSize(size);
+        return { cssWidth: size.x, cssHeight: size.y, maxBufferEdge: Math.min(renderer.capabilities?.maxTextureSize ?? 4096, 8192) };
+      },
+      isTouch: () => typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false),
+    });
     ctx.services.register(Tokens.Graphics, this.controller);
     const sync = (): void => {
       const { quality, adaptiveQuality, fpsCap } = settings.values;
@@ -24,9 +38,15 @@ export class GraphicsModule implements GameModule {
       this.controller.setTier(quality);
     };
     sync();
-    this.off = ctx.events.on('settings:changed', ({ keys }) => {
+    const offPrefs = onRenderPrefsChanged(() => this.controller.refresh());
+    const offSettings = ctx.events.on('settings:changed', ({ keys }) => {
       if (keys.some((key) => key === 'quality' || key === 'adaptiveQuality' || key === 'fpsCap')) sync();
     });
+    // The target ratio depends on the viewport, so recompute (debounced) when the window or orientation changes.
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+    const onResize = (): void => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => this.controller.refresh(), 250); };
+    window.addEventListener('resize', onResize);
+    this.off = (): void => { offPrefs(); offSettings(); clearTimeout(resizeTimer); window.removeEventListener('resize', onResize); };
   }
 
   update(frame: FrameInfo): void {

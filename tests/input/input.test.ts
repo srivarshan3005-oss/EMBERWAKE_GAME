@@ -102,7 +102,7 @@ describe('InputState', () => {
     expect(i.move).toEqual({ x: 0, y: 0 });
     expect(i.isDown('crouch')).toBe(false);
   });
-  it('routes mobile quick actions and preserves U / Y registry and map shortcuts', () => {
+  it('routes mobile quick actions and keeps U (registry), M (Expeditions) and backquote (full map) shortcuts; Y no longer opens maps', () => {
     const touch = new InputState(true);
     for (const [code, action] of [
       ['Touch:inventory', 'inventory'], ['Touch:crafting', 'crafting'], ['Touch:science', 'research'],
@@ -117,9 +117,18 @@ describe('InputState', () => {
     desktop.keyDown('KeyU');
     expect(desktop.wasPressed('revival')).toBe(true);
     desktop.endFrame();
-    desktop.keyDown('KeyY');
+    desktop.keyDown('KeyM');
     expect(desktop.wasPressed('map')).toBe(true);
+    desktop.endFrame();
+    // Team 6 key audit: Y used to fire both `map` (Expeditions) and `worldMap` (arena map) at once. It now fires neither;
+    // the backquote key drives the mode-gated full-map actions instead (see tests/input/key-mapping.test.ts).
+    desktop.keyDown('KeyY');
+    expect(desktop.wasPressed('map')).toBe(false);
+    expect(desktop.wasPressed('worldMap')).toBe(false);
+    desktop.endFrame();
+    desktop.keyDown('Backquote');
     expect(desktop.wasPressed('worldMap')).toBe(true);
+    expect(desktop.wasPressed('map')).toBe(false);
   });
 
   it('releases held touch actions when gameplay input is disabled', () => {

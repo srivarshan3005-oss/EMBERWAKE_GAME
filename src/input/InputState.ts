@@ -14,8 +14,12 @@ export const DEFAULT_BINDINGS: Readonly<Record<string, readonly string[]>> = {
   inventory: ['KeyI', 'Touch:inventory'],
   crafting: ['KeyC', 'Touch:crafting'],
   journal: ['KeyJ', 'Touch:missions'],
-  map: ['KeyM', 'KeyY', 'Touch:map'],
-  worldMap: ['KeyY', 'Touch:map'],
+  // M opens the Expeditions panel only. Y is the arena match panel only. The backquote key opens the full map of whichever mode
+  // is active: the survival map outside a match (`fullMap`, MapHudModule) and the arena world map during one (`worldMap`,
+  // BattleMapModule); each handler ignores the key in the other mode, so one press never opens two maps.
+  map: ['KeyM', 'Touch:map'],
+  worldMap: ['Backquote'],
+  fullMap: ['Backquote'],
   revival: ['KeyU', 'Touch:revival'],
   research: ['KeyT', 'Touch:science'],
   build: ['KeyB', 'Touch:build'],

@@ -12,6 +12,12 @@ export interface CharacterPreview {
   setHairStyle(style: HairStyle): void;
   setAccessory(accessory: Accessory): void;
   setFacePreset(preset: FacePreset): void;
+  /** Turn the figure by `radians` (keyboard and on-screen buttons use this; pointer drag does too). */
+  rotate(radians: number): void;
+  /** Move the camera: positive zooms out, negative zooms in. Clamped to the same range as the wheel. */
+  zoom(step: number): void;
+  /** True once a WebGL renderer was created; false means the caller should keep its fallback art. */
+  readonly ready: boolean;
   dispose(): void;
 }
 
@@ -133,6 +139,9 @@ export function createCharacterPreview(initial: number): CharacterPreview {
 
   return {
     element: canvas,
+    rotate: (radians) => { if (Number.isFinite(radians)) turn += radians; },
+    zoom: (step) => { if (Number.isFinite(step)) { distance = THREE.MathUtils.clamp(distance + step, 3.1, 6.2); aimCamera(); } },
+    get ready() { return renderer !== null; },
     setAppearance: (skin, hair) => { look = [skin, hair]; avatar.setAppearance(skin, hair); },
     setHairStyle: (style) => avatar.setHairStyle(style),
     setAccessory: (accessory) => avatar.setAccessory(accessory),

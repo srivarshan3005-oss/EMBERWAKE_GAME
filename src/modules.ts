@@ -1,12 +1,14 @@
 import { createBattleWorldModules } from '@/battleworld';
 import { civilizationModules } from '@/civilization';
 import { AudioModule } from '@/engine/AudioModule';
+import { GameplayAudioModule } from '@/audio/GameplayAudioModule';
 import { EngineModule } from '@/engine/EngineModule';
 import { GraphicsModule } from '@/engine/GraphicsModule';
 import { SettingsModule } from '@/engine/SettingsModule';
 import { RevivalModule } from '@/revival/RevivalModule';
 import { ScienceProgressModule } from '@/science/ScienceProgressModule';
 import { MapHudModule } from '@/ui/MapHudModule';
+import { VitalsHudModule } from '@/ui/VitalsHudModule';
 import { FlowModule } from '@/game/FlowModule';
 import { GameStateModule } from '@/game/GameStateModule';
 import { gameplayModules } from '@/gameplay';
@@ -52,6 +54,8 @@ export function createModules(): GameModule[] {
     new SettingsModule(),
     new GraphicsModule(),
     new AudioModule(),
+    // Gameplay cues, footsteps, ambience and generative score on the live mixer (Team 6).
+    new GameplayAudioModule(),
     new UiModule(),
     new WorldModule(),
     new InputModule(),
@@ -85,6 +89,8 @@ export function createModules(): GameModule[] {
     new RevivalModule(),
     // --- Map HUD (Claude 6) ---
     new MapHudModule(),
+    // Survival vitals, temperature and critical warnings from the live vitals system (Team 6).
+    new VitalsHudModule(),
     // --- Game flow: menu / pause / new game / continue ---
     new FlowModule(),
     // --- Visual presentation: original cinematic intro and living-world details ---
