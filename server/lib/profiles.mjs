@@ -50,7 +50,12 @@ export class ProfileStore {
       const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       if (!raw || raw.schema !== 1 || !Array.isArray(raw.profiles)) return;
       for (const p of raw.profiles) {
-        if (typeof p?.id !== 'string' || typeof p.secretHash !== 'string' || typeof p.friendCode !== 'string') continue;
+        // Treat the on-disk profile file as untrusted input: a truncated or manually
+        // edited hash must not make timingSafeEqual throw during a later login.
+        if (typeof p?.id !== 'string' || !/^[a-f0-9]{16}$/.test(p.id)
+          || typeof p.secretHash !== 'string' || !/^[a-f0-9]{64}$/.test(p.secretHash)
+          || typeof p.friendCode !== 'string' || !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(p.friendCode)
+          || this.profiles.has(p.id) || this.byCode.has(p.friendCode)) continue;
         const profile = {
           id: p.id, secretHash: p.secretHash, friendCode: p.friendCode, name: sanitizeName(p.name), color: sanitizeColor(p.color),
           friends: new Set(Array.isArray(p.friends) ? p.friends.filter((x) => typeof x === 'string') : []),
@@ -102,7 +107,10 @@ export class ProfileStore {
     if (typeof profileId === 'string' && profileId) {
       const profile = this.profiles.get(profileId);
       if (!profile) return { ok: false, code: 'unknown_profile' };
-      if (typeof secret !== 'string' || !crypto.timingSafeEqual(Buffer.from(hashSecret(secret)), Buffer.from(profile.secretHash))) {
+      // The load path validates persisted hashes, but keep authentication defensive
+      // if a ProfileStore is populated or modified by an embedding application.
+      if (typeof secret !== 'string' || !/^[a-f0-9]{64}$/.test(profile.secretHash)
+        || !crypto.timingSafeEqual(Buffer.from(hashSecret(secret), 'hex'), Buffer.from(profile.secretHash, 'hex'))) {
         return { ok: false, code: 'bad_credentials' };
       }
       if (name !== undefined) profile.name = sanitizeName(name, profile.name);
