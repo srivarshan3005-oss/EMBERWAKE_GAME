@@ -34,7 +34,7 @@ const TABS: Array<{ id: Tab; label: string; key: string }> = [
   { id: 'climate', label: 'Climate', key: 'H' }, { id: 'stockpile', label: 'Stockpile', key: 'K' },
   // Science and industry (Claude 4). Letter keys are all taken, so these use bracket and semicolon keys.
   { id: 'techtree', label: 'Tech Tree', key: '[' }, { id: 'lab', label: 'Lab', key: ']' },
-  { id: 'inventions', label: 'Inventions', key: '–' }, { id: 'notes', label: 'Notes', key: '–' },
+  { id: 'inventions', label: 'Inventions', key: '–' }, { id: 'notes', label: 'Research Journal', key: '–' },
   { id: 'industry', label: 'Industry', key: ';' },
 ];
 const SCIENCE_TABS: ReadonlySet<Tab> = new Set<Tab>(['techtree', 'lab', 'inventions', 'notes', 'industry']);

@@ -15,6 +15,8 @@ import { ClimateServiceToken } from '@/world/ClimateModule';
  */
 export interface GameplayActorService {
   run<T>(position: Vec3, fn: () => T): T;
+  /** Position of the remote player on whose behalf the host is currently acting, or null for the local player. Additive (Team 4). */
+  current(): Vec3 | null;
 }
 export const GameplayActorToken = createToken<GameplayActorService>('GameplayActor');
 
@@ -78,6 +80,7 @@ export class FoundationGameplayModule implements GameModule {
         actorOverride = { x: position.x, y: position.y, z: position.z };
         try { return fn(); } finally { actorOverride = previous; }
       },
+      current: () => (actorOverride ? { ...actorOverride } : null),
     });
     const ports: GameplayPorts = {
       events: eventPort,

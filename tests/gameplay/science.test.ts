@@ -183,7 +183,11 @@ describe('ScienceSystem', () => {
     u.sci.restore({ ...saved, completed: ['fire_control', 'removed_tech'] }, warnings);
     expect(u.sci.getCompletedTechs()).toEqual(['fire_control']);
     expect(warnings).toHaveLength(1);
-    expect(() => u.sci.restore({ ...saved, active: { techId: 'ghost', remaining: 1 } })).toThrow(SaveDataError);
+    // A stale in-progress entry is dropped with a warning; it must not reset the whole research history.
+    const ghostWarnings: string[] = [];
+    u.sci.restore({ ...saved, active: { techId: 'ghost', remaining: 1 } }, ghostWarnings);
+    expect(ghostWarnings.join()).toContain('unknown tech'); expect(u.sci.getActiveResearch()).toBeNull(); expect(u.sci.getCompletedTechs()).toEqual(['fire_control']);
+    u.sci.restore(saved);
     expect(() => u.sci.restore({ ...saved, knowledge: -1 })).toThrow(SaveDataError);
     expect(u.sci.getCompletedTechs()).toEqual(['fire_control']);
   });

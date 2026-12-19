@@ -3,7 +3,8 @@ import type { Saveable } from '@/shared/contracts/save';
 import type { Interactable, InteractableProvider } from '@/shared/contracts/interaction';
 import { Tokens } from '@/shared/tokens';
 import { createToken } from '@/core/ServiceRegistry';
-import { GameplayApiToken } from '@/gameplay/FoundationGameplayModule';
+import { GameplayActorToken, GameplayApiToken } from '@/gameplay/FoundationGameplayModule';
+import { PlayerPresenceToken } from './presence';
 import { TECH_DEFS } from '@/gameplay/data/tech';
 import { CivilizationWorldToken, SettlementStockpileToken } from '@/civilization/FoundationCivilizationModule';
 import type { WorldSystem } from '@/civilization/world';
@@ -58,7 +59,9 @@ export class RevivalModule implements GameModule {
       regionAt: (x, z) => world.getRegionAt(x, z),
       day: () => world.clock.day,
       hour: () => world.clock.hour,
-      playerPosition: () => ({ ...player.position }),
+      // In co-op the host runs a guest's request on the guest's behalf: proximity rules must use the guest's position, not the host's.
+      playerPosition: () => ctx.services.tryGet(GameplayActorToken)?.current() ?? { ...player.position },
+      attendees: () => [{ ...player.position }, ...(ctx.services.tryGet(PlayerPresenceToken)?.remotePositions() ?? [])],
       villagers: civ.civ.villagers,
       inventory: api.inventory,
       stockpile: stock,

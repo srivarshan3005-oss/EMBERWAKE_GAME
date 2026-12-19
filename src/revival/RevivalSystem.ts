@@ -38,6 +38,11 @@ export interface RevivalPorts {
   day(): number;
   hour(): number;
   playerPosition(): Vec3;
+  /**
+   * Every player who is genuinely in this world right now (the host plus connected guests). Optional: solo play uses playerPosition().
+   * A ceremony advances while any of them stands near the sleeper; a disconnected player simply stops counting.
+   */
+  attendees?(): ReadonlyArray<Vec3>;
   villagers: VillagerManager;
   inventory: ItemPort;
   stockpile: ItemPort;
@@ -106,6 +111,10 @@ export class RevivalSystem {
   private acc = { second: 0, mission: 0, civ: 0, social: 0, sync: 0, cook: 0, teach: 0, scout: 0, schedule: 0, know: 0, tools: 0, crop: 0 };
   private frac = { knowledge: 0, tools: 0, crop: 0 };
   private chats = new Map<string, { day: number; count: number }>();
+  /** Sleepers whose saved position was unusable; they are re-placed from the seed by repairStatues(). */
+  private needsPlacement = new Set<string>();
+  /** Where the fluid for each ceremony in progress came from, so a failed ceremony refunds exactly what was spent. */
+  private paid = new Map<string, Array<{ item: string; fromInv: number; fromStock: number }>>();
 
   constructor(private readonly p: RevivalPorts) {
     this.rng = new Rng(p.seed() ^ 0x5eed);
@@ -172,7 +181,12 @@ export class RevivalSystem {
   // ===================== statue generation =====================
   /** Deterministic, seed-based placement. Three sleepers are always near the starting camp. */
   generate(): void {
-    this.statues.clear();
+    this.statues = this.buildGenerated();
+  }
+
+  /** Pure deterministic placement for the current seed; does not touch live state. */
+  private buildGenerated(): Map<string, PetrifiedHuman> {
+    const out = new Map<string, PetrifiedHuman>();
     const seed = this.p.seed();
     this.generatedSeed = seed;
     const rng = new Rng((seed ^ 0xa5a5f00d) >>> 0);
@@ -188,12 +202,13 @@ export class RevivalSystem {
         cx = anchor.anchor.x + rng.range(-150, 150); cz = anchor.anchor.z + rng.range(-150, 150);
       }
       const pos = this.findLand(cx, cz, rng);
-      this.statues.set(`sleeper_${c.id}`, {
+      out.set(`sleeper_${c.id}`, {
         id: `sleeper_${c.id}`, characterId: c.id, position: { x: pos.x, y: this.p.heightAt(pos.x, pos.z), z: pos.z },
         region: c.region, discovery: c.discovery, condition: c.condition, sampled: false, discovered: false, mended: c.condition !== 'fragmentary',
         reviving: 0, revived: false, discoveredDay: null,
       });
     });
+    return out;
   }
 
   private findLand(x: number, z: number, rng: Rng): { x: number; z: number } {
@@ -211,13 +226,28 @@ export class RevivalSystem {
   }
 
   ensureGenerated(): void {
-    if (this.statues.size === 0 || (this.generatedSeed !== null && this.generatedSeed !== this.p.seed() && this.revived.size === 0 && this.discoveredCount() === 0)) this.generate();
+    if (this.statues.size === 0 || (this.generatedSeed !== null && this.generatedSeed !== this.p.seed() && this.revived.size === 0 && this.discoveredCount() === 0)) { this.generate(); this.needsPlacement.clear(); return; }
+    if (this.statues.size < ROSTER.length || this.needsPlacement.size > 0) this.repairStatues();
+  }
+
+  /**
+   * Heals a partly damaged sleeper list without touching progress: sleepers that are missing are placed from the seed, and sleepers whose saved
+   * position was unusable keep their discovery/sample/revival state but receive the deterministic position. Humanity always has all of its people.
+   */
+  private repairStatues(): void {
+    const fresh = this.buildGenerated();
+    for (const [id, base] of fresh) {
+      const have = this.statues.get(id);
+      if (!have) { this.statues.set(id, base); continue; }
+      if (this.needsPlacement.has(id)) { have.position = { ...base.position }; have.region = base.region; }
+    }
+    this.needsPlacement.clear();
   }
 
   reseed(): void { this.reset(); }
 
   reset(): void {
-    this.statues.clear(); this.revived.clear(); this.people.clear(); this.missions.clear(); this.flags.clear(); this.lore.clear(); this.talked.clear();
+    this.statues.clear(); this.needsPlacement.clear(); this.paid.clear(); this.revived.clear(); this.people.clear(); this.missions.clear(); this.flags.clear(); this.lore.clear(); this.talked.clear();
     this.experiments.clear(); this.events.clear(); this.visited.clear(); this.conflicts = []; this.outposts = []; this.seenCutscenes.clear(); this.cutscenes = [];
     this.reputation = 0; this.samples = 0; this.lastFestivalDay = -99; this.nextConflictId = 1; this.recruited = 0; this.lastDay = -1; this.generatedSeed = null;
     this.frac = { knowledge: 0, tools: 0, crop: 0 }; this.chats.clear(); this.dangerUntil = 0; this.clock = 0;
@@ -276,6 +306,25 @@ export class RevivalSystem {
     if (fromInv > 0 && this.p.inventory.remove(item, fromInv)) need -= fromInv;
     if (need > 0) { if (!this.p.stockpile.remove(item, need)) { if (fromInv > 0) this.p.inventory.add(item, fromInv); return false; } }
     return true;
+  }
+  /** Takes every item or none: on any shortfall everything already taken is put back where it came from. */
+  private spend(items: ReadonlyArray<[string, number]>): Array<{ item: string; fromInv: number; fromStock: number }> | null {
+    const receipt: Array<{ item: string; fromInv: number; fromStock: number }> = [];
+    const undo = (): void => { for (const r of receipt) { if (r.fromInv > 0) this.p.inventory.add(r.item, r.fromInv); if (r.fromStock > 0) this.p.stockpile.add(r.item, r.fromStock); } };
+    for (const [item, qty] of items) {
+      if (qty <= 0) continue;
+      const fromInv = Math.min(qty, this.p.inventory.count(item));
+      const fromStock = qty - fromInv;
+      if (fromStock > this.p.stockpile.count(item)) { undo(); return null; }
+      if (fromInv > 0 && !this.p.inventory.remove(item, fromInv)) { undo(); return null; }
+      if (fromStock > 0 && !this.p.stockpile.remove(item, fromStock)) { if (fromInv > 0) this.p.inventory.add(item, fromInv); undo(); return null; }
+      receipt.push({ item, fromInv, fromStock });
+    }
+    return receipt;
+  }
+  private refund(receipt: ReadonlyArray<{ item: string; fromInv: number; fromStock: number }> | undefined, fallback: ReadonlyArray<[string, number]>): void {
+    if (receipt) { for (const r of receipt) { if (r.fromInv > 0) this.p.inventory.add(r.item, r.fromInv); if (r.fromStock > 0) this.p.stockpile.add(r.item, r.fromStock); } return; }
+    for (const [item, qty] of fallback) if (qty > 0) this.p.inventory.add(item, qty); // a ceremony resumed from a save no longer knows the source
   }
   private completeStructures(...ids: string[]): number { return this.p.structures.list().filter((s) => s.complete && ids.includes(s.blueprintId)).length; }
   private bestMedicine(): number { let b = 0; for (const rt of this.people.values()) b = Math.max(b, this.expertLevel(rt, 'medicine')); return b; }
@@ -337,60 +386,102 @@ export class RevivalSystem {
     const s = this.statues.get(statueId);
     if (!s) return { ok: false, reason: 'No such sleeper.' };
     if (s.revived) return { ok: false, reason: 'Already awake.' };
+    if (this.revived.has(s.characterId)) { s.revived = true; s.reviving = 1; s.discovered = true; return { ok: false, reason: 'Already awake.' }; }
     if (s.reviving > 0) return { ok: false, reason: 'The revival is already under way.' };
     const check = this.checkRevival(statueId);
     const miss = check.requirements.find((r) => !r.met);
     if (miss) return { ok: false, reason: `Not ready: ${miss.label}.` };
-    if (!this.take('revival_fluid', check.fluidCost)) return { ok: false, reason: 'Not enough restoration fluid.' };
-    if (check.refinedCost > 0 && !this.take('refined_revival_fluid', check.refinedCost)) { this.p.stockpile.add('revival_fluid', check.fluidCost); return { ok: false, reason: 'Not enough refined fluid.' }; }
+    const receipt = this.spend([['revival_fluid', check.fluidCost], ['refined_revival_fluid', check.refinedCost]]);
+    if (!receipt) return { ok: false, reason: check.refinedCost > 0 ? 'Not enough restoration fluid or refined fluid.' : 'Not enough restoration fluid.' };
+    this.paid.set(s.id, receipt);
     s.reviving = 0.001;
     this.p.emit('revival:started', { id: s.id, characterId: s.characterId });
     this.p.toast('You pour the restoration fluid over the stone. Stay beside the sleeper.', 'info');
     return { ok: true };
   }
 
+  /** Ends a ceremony that could not finish: nothing is created, the ingredients come back and the sleeper can be treated again. */
+  private abortRevival(s: PetrifiedHuman, why: string, message = 'The restoration did not take. Your fluid is returned; the sleeper is unharmed. Try again.'): null {
+    const cost: Array<[string, number]> = [['revival_fluid', s.condition === 'sound' ? 1 : s.condition === 'weathered' ? 2 : 1], ['refined_revival_fluid', s.condition === 'cracked' || s.condition === 'fragmentary' ? 1 : 0]];
+    this.refund(this.paid.get(s.id), cost);
+    this.paid.delete(s.id);
+    s.reviving = 0;
+    this.p.emit('revival:aborted', { id: s.id, characterId: s.characterId, reason: why });
+    this.p.toast(message, 'warning');
+    return null;
+  }
+
+  /** Stops a ceremony in progress and returns every ingredient. Allowed to any present player standing near the sleeper. */
+  cancelRevival(statueId: string): { ok: boolean; reason?: string } {
+    const s = this.statues.get(statueId);
+    if (!s) return { ok: false, reason: 'No such sleeper.' };
+    if (s.revived) return { ok: false, reason: 'Already awake.' };
+    if (s.reviving <= 0) return { ok: false, reason: 'No ceremony is under way.' };
+    if (dist2d(this.p.playerPosition(), s.position) > REVIVE_RANGE + 6) return { ok: false, reason: 'You are too far from the sleeper.' };
+    this.abortRevival(s, 'cancelled', 'Ceremony stopped. Your fluid is returned and the sleeper rests as before.');
+    return { ok: true };
+  }
+
   private completeRevival(s: PetrifiedHuman): Villager | null {
     const c = ROSTER_BY_ID.get(s.characterId);
-    if (!c || s.revived) return null;
-    const player = this.p.playerPosition();
+    if (s.revived) return null;
+    if (!c) return this.abortRevival(s, 'unknown character');
+    if (this.revived.has(c.id)) { s.revived = true; s.reviving = 1; this.paid.delete(s.id); return null; } // already awake: never a second villager
+    const player = this.nearestAttendee(s.position);
     const ang = Math.atan2(player.z - s.position.z, player.x - s.position.x);
     const pos = { x: s.position.x + Math.cos(ang) * 1.8, y: 0, z: s.position.z + Math.sin(ang) * 1.8 };
     if (!this.p.isLand(pos.x, pos.z)) { pos.x = s.position.x; pos.z = s.position.z; }
     pos.y = this.p.heightAt(pos.x, pos.z);
-    const v = this.p.villagers.spawnVillager({ name: c.name, position: pos, traits: [...c.traits], storyId: c.id, community: 'woken' });
-    // A freshly woken person: weak, hungry, grateful.
-    v.needs.hunger = 38; v.needs.rest = 55; v.needs.social = 55; v.needs.health = 62;
-    const expert = newExpertSkills();
-    for (const sk of EXPERT_SKILLS) expert[sk] = c.skills[sk] ?? 0;
-    const expertXp = newExpertSkills();
-    for (const sk of EXPERT_SKILLS) expertXp[sk] = xpForLevel(Math.max(1, expert[sk]));
-    for (const sk of EXPERT_SKILLS) {
-      const sim = SIM_SKILL_MAP[sk];
-      if (sim && expert[sk] > 0) v.skills[sim] = Math.max(v.skills[sim], simXpFromExpert(expert[sk]));
+    let v: Villager;
+    try {
+      v = this.p.villagers.spawnVillager({ name: c.name, position: pos, traits: [...c.traits], storyId: c.id, community: 'woken' });
+    } catch (err) {
+      return this.abortRevival(s, err instanceof Error ? err.message : 'spawn failed');
     }
-    if (c.preferredJob !== 'unemployed') { this.p.villagers.assignJob(v.id, c.preferredJob); this.p.villagers.releaseJob(v.id); }
-    for (const g of c.equipment) this.p.stockpile.add(g.itemId, g.qty);
-    this.people.set(v.id, {
-      characterId: c.id, villagerId: v.id, expert, expertXp, activityLabel: 'Waking', mood: 60, equipment: c.equipment.map((e) => ({ ...e })),
-      knowledgeShared: false, personalState: c.personal ? 'locked' : 'done', talkedDay: -1, lastTaughtDay: -1, role: roleTitle(expert),
-    });
-    this.revived.set(c.id, { characterId: c.id, villagerId: v.id, day: this.p.day(), statueId: s.id });
+    try {
+      // A freshly woken person: weak, hungry, grateful.
+      v.needs.hunger = 38; v.needs.rest = 55; v.needs.social = 55; v.needs.health = 62;
+      const expert = newExpertSkills();
+      for (const sk of EXPERT_SKILLS) expert[sk] = c.skills[sk] ?? 0;
+      const expertXp = newExpertSkills();
+      for (const sk of EXPERT_SKILLS) expertXp[sk] = xpForLevel(Math.max(1, expert[sk]));
+      for (const sk of EXPERT_SKILLS) {
+        const sim = SIM_SKILL_MAP[sk];
+        if (sim && expert[sk] > 0) v.skills[sim] = Math.max(v.skills[sim], simXpFromExpert(expert[sk]));
+      }
+      if (c.preferredJob !== 'unemployed') { this.p.villagers.assignJob(v.id, c.preferredJob); this.p.villagers.releaseJob(v.id); }
+      this.people.set(v.id, {
+        characterId: c.id, villagerId: v.id, expert, expertXp, activityLabel: 'Waking', mood: 60, equipment: c.equipment.map((e) => ({ ...e })),
+        knowledgeShared: false, personalState: c.personal ? 'locked' : 'done', talkedDay: -1, lastTaughtDay: -1, role: roleTitle(expert),
+      });
+      this.revived.set(c.id, { characterId: c.id, villagerId: v.id, day: this.p.day(), statueId: s.id });
+    } catch (err) {
+      // All-or-nothing: undo the half-made person so there is neither a stray villager nor a lost ingredient.
+      this.people.delete(v.id); this.revived.delete(c.id);
+      try { this.p.villagers.removeVillager(v.id); } catch { /* the villager list is already consistent without it */ }
+      return this.abortRevival(s, err instanceof Error ? err.message : 'setup failed');
+    }
     s.revived = true; s.reviving = 1; s.discovered = true;
-    // Relationships: gratitude toward the player; opinions of other sleepers already woken.
-    this.p.villagers.relationships.adjust(PLAYER_ID, v.id, 8, 5);
-    for (const other of this.revived.values()) {
-      if (other.characterId === c.id) continue;
-      const oc = ROSTER_BY_ID.get(other.characterId);
-      if (!oc) continue;
-      if (c.likes.includes(oc.id) || oc.likes.includes(c.id)) this.p.villagers.relationships.adjust(v.id, other.villagerId, 14, 8);
-      if (c.dislikes.includes(oc.id) || oc.dislikes.includes(c.id)) this.p.villagers.relationships.adjust(v.id, other.villagerId, -18, -4);
-    }
-    this.reputation = clamp(this.reputation + 3);
-    this.p.research.award?.(`waking:${s.id}`, 'revival', 2);
-    this.p.emit('revival:completed', { id: s.id, characterId: c.id, villagerId: v.id, name: c.name });
-    this.p.toast(`${c.name} wakes: "${c.lines.waking}"`, 'success');
-    this.cutscenes.push({ id: `wake_${c.id}`, title: `${c.name} wakes`, lines: ['The stone crazes, then sheds like dried clay.', c.lines.waking, `${c.name}, ${c.epithet.toLowerCase()}, looks at you for a long moment.`] });
-    this.refreshReport();
+    this.paid.delete(s.id);
+    // Everything below happens after the person exists; a failing listener or toast can no longer undo a successful revival.
+    try {
+      for (const g of c.equipment) this.p.stockpile.add(g.itemId, g.qty);
+      // Relationships: gratitude toward the player; opinions of other sleepers already woken.
+      this.p.villagers.relationships.adjust(PLAYER_ID, v.id, 8, 5);
+      for (const other of this.revived.values()) {
+        if (other.characterId === c.id) continue;
+        const oc = ROSTER_BY_ID.get(other.characterId);
+        if (!oc) continue;
+        if (c.likes.includes(oc.id) || oc.likes.includes(c.id)) this.p.villagers.relationships.adjust(v.id, other.villagerId, 14, 8);
+        if (c.dislikes.includes(oc.id) || oc.dislikes.includes(c.id)) this.p.villagers.relationships.adjust(v.id, other.villagerId, -18, -4);
+      }
+      this.reputation = clamp(this.reputation + 3);
+      this.p.research.award?.(`waking:${s.id}`, 'revival', 2);
+      this.p.emit('revival:completed', { id: s.id, characterId: c.id, villagerId: v.id, name: c.name });
+      this.p.toast(`${c.name} wakes: "${c.lines.waking}"`, 'success');
+      this.cutscenes.push({ id: `wake_${c.id}`, title: `${c.name} wakes`, lines: ['The stone crazes, then sheds like dried clay.', c.lines.waking, `${c.name}, ${c.epithet.toLowerCase()}, looks at you for a long moment.`] });
+      this.refreshReport();
+    } catch { /* the revival itself is committed */ }
     return v;
   }
 
@@ -707,15 +798,31 @@ export class RevivalSystem {
     if (day !== this.lastDay) { const first = this.lastDay < 0; this.lastDay = day; if (!first) this.dailyTick(); }
   }
 
+  /** Positions of everyone present; never empty and never contains non-finite values. */
+  private attendeePositions(): Vec3[] {
+    const list = (this.p.attendees?.() ?? []).filter((v) => Number.isFinite(v.x) && Number.isFinite(v.z));
+    return list.length > 0 ? [...list] : [this.p.playerPosition()];
+  }
+  private nearestAttendee(at: Vec3): Vec3 {
+    let best = this.attendeePositions()[0]!;
+    for (const a of this.attendeePositions()) if (dist2d(a, at) < dist2d(best, at)) best = a;
+    return best;
+  }
+  /** True while at least one present player can support the ceremony. */
+  ceremonySupported(statueId: string): boolean {
+    const s = this.statues.get(statueId);
+    return !!s && this.attendeePositions().some((a) => dist2d(a, s.position) <= REVIVE_RANGE + 6);
+  }
+
   private advanceRevival(s: PetrifiedHuman, dt: number): void {
-    if (dist2d(this.p.playerPosition(), s.position) > REVIVE_RANGE + 6) return;
+    if (!this.ceremonySupported(s.id)) return; // paused, not failed: nothing is lost while everyone is away or disconnected
     s.reviving = Math.min(1, s.reviving + dt / REVIVE_SECONDS);
     if (s.reviving >= 1) this.completeRevival(s);
   }
 
   private secondTick(dt: number): void {
     const pos = this.p.playerPosition();
-    this.discoverNear(pos);
+    for (const a of this.attendeePositions()) this.discoverNear(a);
     const region = this.p.regionAt(pos.x, pos.z);
     if (region && !this.visited.has(region)) { this.visited.add(region); this.p.emit('revival:regionVisited', { region }); }
     this.researchTick(dt); this.medicineTick(dt); this.buildTick(dt); this.moraleTick(dt); this.trainTick(dt);
@@ -1037,9 +1144,27 @@ export class RevivalSystem {
     const d = data as Partial<RevivalSave>;
     const arr = <T>(x: T[] | undefined): T[] => (Array.isArray(x) ? x : []);
     this.generatedSeed = typeof d.generatedSeed === 'number' ? d.generatedSeed : null;
-    for (const s of arr(d.statues)) {
-      if (!s || typeof s.id !== 'string' || !ROSTER_BY_ID.has(s.characterId)) continue;
-      this.statues.set(s.id, { ...s, mended: s.mended ?? s.condition !== 'fragmentary', reviving: s.revived ? 1 : (s.reviving ?? 0) });
+    const CONDITIONS: readonly string[] = ['sound', 'weathered', 'cracked', 'fragmentary'];
+    const fin = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+    for (const raw of arr(d.statues)) {
+      const s = raw as Partial<PetrifiedHuman> | null;
+      if (!s || typeof s !== 'object' || typeof s.characterId !== 'string') continue;
+      const c = ROSTER_BY_ID.get(s.characterId);
+      if (!c) continue;
+      const id = `sleeper_${c.id}`; // canonical id: a damaged or forged id can never create a second statue for one person
+      if (this.statues.has(id)) continue;
+      const pos = s.position as Partial<Vec3> | undefined;
+      const posOk = !!pos && fin(pos.x) && fin(pos.y) && fin(pos.z);
+      const condition = (typeof s.condition === 'string' && CONDITIONS.includes(s.condition) ? s.condition : c.condition) as PetrifiedHuman['condition'];
+      const revived = s.revived === true;
+      const reviving = revived ? 1 : fin(s.reviving) ? Math.max(0, Math.min(1, s.reviving)) : 0;
+      this.statues.set(id, {
+        id, characterId: c.id, position: posOk ? { x: pos.x as number, y: pos.y as number, z: pos.z as number } : { x: 0, y: 0, z: 0 },
+        region: (typeof s.region === 'string' ? s.region : c.region) as PetrifiedHuman['region'], discovery: s.discovery ?? c.discovery, condition,
+        sampled: s.sampled === true, discovered: s.discovered === true || revived, mended: typeof s.mended === 'boolean' ? s.mended : condition !== 'fragmentary',
+        reviving, revived, discoveredDay: fin(s.discoveredDay) ? s.discoveredDay : null,
+      });
+      if (!posOk) this.needsPlacement.add(id);
     }
     // New roster entries (from newer versions) appear on next ensureGenerated only if nothing was saved.
     for (const r of arr(d.revived)) if (r && ROSTER_BY_ID.has(r.characterId)) this.revived.set(r.characterId, r);
@@ -1072,6 +1197,12 @@ export class RevivalSystem {
     this.adoptOrphans();
     for (const [vid, rt] of [...this.people]) {
       if (!this.p.villagers.get(vid)) { this.people.delete(vid); this.revived.delete(rt.characterId); const s = this.statues.get(`sleeper_${rt.characterId}`); if (s) { s.revived = false; s.reviving = 0; } }
+    }
+    // Flag and record must agree. A statue that claims to be revived with nobody behind it would lose that person for good: release it.
+    for (const st of this.statues.values()) {
+      const rec = this.revived.get(st.characterId);
+      if (st.revived && !rec) { st.revived = false; st.reviving = 0; }
+      else if (!st.revived && rec && this.p.villagers.get(rec.villagerId)) { st.revived = true; st.reviving = 1; st.discovered = true; }
     }
   }
 

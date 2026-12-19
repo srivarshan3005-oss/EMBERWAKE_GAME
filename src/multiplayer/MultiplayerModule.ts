@@ -15,6 +15,7 @@ import { REGIONS } from '@/shared/regions';
 import type { FrameInfo, GameContext, GameModule } from '@/shared/contracts/module';
 import type { GamePhase, Vec3 } from '@/shared/types';
 import { Tokens } from '@/shared/tokens';
+import { PlayerPresenceToken } from '@/revival/presence';
 import { CoopAudioToken, type CoopAudioService, type CueName } from './coop/CoopAudio';
 import { CommsToken, type CommsService } from '@/comms/CommsModule';
 import { cleanText, type CommsMessage } from '@/comms/types';
@@ -229,6 +230,14 @@ export class MultiplayerModule implements GameModule, CoopApi {
     const renderSync = this.markerStore.onChange;
     this.markerStore.onChange = () => { renderSync?.(); this.changed(); };
 
+    // Lets shared systems (revival ceremonies) see which connected players are present, without knowing about networking.
+    ctx.services.register(PlayerPresenceToken, {
+      remotePositions: () => {
+        const now = performance.now(); const out: Array<{ x: number; y: number; z: number }> = [];
+        for (const r of this.remotes.values()) if (r.snapshot && now - r.snapshotAt <= 5_000) out.push({ x: r.snapshot.x, y: r.snapshot.y, z: r.snapshot.z });
+        return out;
+      },
+    });
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     ctx.services.register(MultiplayerToken, {

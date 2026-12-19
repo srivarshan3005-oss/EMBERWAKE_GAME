@@ -116,6 +116,7 @@ export function installGuestProxies(api: GameplayApi, build: FrontierBuildServic
     mend: (sent) => sent,
     takeSample: (sent) => sent,
     beginRevival: (sent) => (sent ? { ok: true } : { ok: false, reason: 'host_unreachable' }),
+    cancelRevival: (sent) => (sent ? { ok: true } : { ok: false, reason: 'host_unreachable' }),
     holdFestival: (sent) => ({ ok: sent, text: sent ? 'Request sent to the host.' : 'The host is unreachable.' }),
     foundOutpost: (sent) => ({ ok: sent, text: sent ? 'Request sent to the host.' : 'The host is unreachable.' }),
     resolveConflict: (sent) => ({ ok: sent, text: sent ? 'Request sent to the host.' : 'The host is unreachable.' }),

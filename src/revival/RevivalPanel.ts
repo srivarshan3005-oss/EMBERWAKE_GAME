@@ -200,7 +200,10 @@ export class RevivalPanel {
       const body = `${REGION_NAMES[s.region] ?? s.region} · ${s.discovery.replace('_', ' ')} · ${d} units away\nCondition: ${s.condition}. ${this.sys.conditionText(s.condition)}\n${c?.discoveryHint ?? ''}\n${reqs}${adv ? `\n${adv}` : ''}`;
       const acts: HTMLElement[] = [];
       const near = d <= REVIVE_RANGE;
-      if (s.reviving > 0) acts.push(this.btn(`Waking… ${Math.round(s.reviving * 100)}%`, () => undefined, true));
+      if (s.reviving > 0) {
+        acts.push(this.btn(`Waking… ${Math.round(s.reviving * 100)}%${this.sys.ceremonySupported(s.id) ? '' : ' (paused: nobody near)'}`, () => undefined, true));
+        acts.push(this.btn('Cancel ceremony', () => { const r = this.sys.cancelRevival(s.id); this.say(r.ok ? 'Ceremony cancelled. Your fluid is returned.' : r.reason ?? 'Not possible.'); }));
+      }
       else {
         acts.push(this.btn('Take sample', () => this.say(this.sys.takeSample(s.id) ? 'Sample collected.' : near ? 'No sample possible (already taken?).' : 'Move closer to the sleeper.'), s.sampled || !near));
         if (s.condition === 'fragmentary' && !s.mended) acts.push(this.btn('Mend statue', () => this.say(this.sys.mend(s.id) ? 'The statue is mended.' : 'Needs restorative chemistry, cement ×2, clay ×3 and proximity.'), !this.sys.canMend(s.id)));

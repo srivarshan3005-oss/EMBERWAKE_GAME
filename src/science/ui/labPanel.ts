@@ -2,6 +2,7 @@ import { AGE_DEFS, ageOfTech } from '../ages';
 import { COMPOUND_DEFS, OBJECTIVE_DEFS } from '../lab';
 import { REFINEMENT_DEFS, describeEffects } from '../effects';
 import type { InventionDef } from '../inventions';
+import { renderJournal } from './journalPanel';
 import { bar, button, card, el, fmt, itemList, pretty, reason, section, type PanelEnv } from './kit';
 
 export const labState = { picks: new Set<string>(), compoundMessage: '', inventionAge: 0, noteDraft: '', noteFilter: 'all', objectiveAge: 0 };
@@ -52,7 +53,7 @@ export function renderLab(env: PanelEnv): void {
     const locked = Boolean(e.requiredTech && !api.science.isResearched(e.requiredTech));
     if (locked) continue;
     const runs = api.science.getExperimentRuns(e.id);
-    card(exp, `${e.name} · ${runs} trial${runs === 1 ? '' : 's'}`, `${e.description} Needs: ${pretty(e.station)} · ${itemList(env, e.inputs)}. Result: ${e.conclusion}`, { action: { label: 'Run', run: () => { const r = api.science.runExperiment(e.id); env.notify(r.ok ? `${e.name}: +${fmt(r.knowledge)} knowledge${r.firstTime ? ' · new discovery' : ''}` : `Blocked: ${reason(r.reason)}`, r.ok); env.rerender(); } } });
+    card(exp, `${e.name} · ${runs} trial${runs === 1 ? '' : 's'}`, `${e.description} Needs: ${pretty(e.station)} · ${itemList(env, e.inputs)}. Result: ${e.conclusion}`, { action: { label: 'Run', run: () => { const r = api.science.runExperiment(e.id); if (!r.ok) hub.noteBlockedExperiment(e.id, e.name, reason(r.reason)); env.notify(r.ok ? `${e.name}: +${fmt(r.knowledge)} knowledge${r.firstTime ? ' · new discovery' : ''}` : `Blocked: ${reason(r.reason)}`, r.ok); env.rerender(); } } });
   }
 
   // Material study
@@ -136,6 +137,7 @@ function invCard(env: PanelEnv, inv: InventionDef): { badge: string; tone: 'ok' 
 
 export function renderNotes(env: PanelEnv): void {
   const { hub } = env;
+  renderJournal(env);
   const root = section(env, 'Scientific notes & history', 'Every discovery, experiment, rite and milestone is logged here. Add your own observations too.');
   const input = el('textarea', 'width:100%;min-height:60px;box-sizing:border-box;background:#0e1519;color:#f5eee4;border:1px solid #ffffff33;border-radius:8px;padding:8px;font:inherit;font-size:13px');
   input.placeholder = 'Write a field note…'; input.maxLength = 400; input.value = labState.noteDraft;

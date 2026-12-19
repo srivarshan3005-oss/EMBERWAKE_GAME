@@ -49,10 +49,10 @@ export type ProgressArg = string | number | string[];
 export const PROGRESS_METHODS: Readonly<Record<ProgressSystem, Readonly<Record<string, readonly ('s' | 'n' | 'a' | 'o')[]>>>> = {
   science: {
     useItem: ['s'], studyMaterial: ['s'], submitSample: ['s', 'n'], combine: ['a'], refine: ['s'], testInvention: ['s'],
-    recoverSleeper: ['s'], startRevival: ['s', 's', 'a'],
+    recoverSleeper: ['s'], startRevival: ['s', 's', 'a'], examineClue: ['s'],
   },
   revival: {
-    mend: ['s'], takeSample: ['s'], beginRevival: ['s'], holdFestival: [], foundOutpost: ['o'],
+    mend: ['s'], takeSample: ['s'], beginRevival: ['s'], cancelRevival: ['s'], holdFestival: [], foundOutpost: ['o'],
     resolveConflict: ['s', 's'],
   },
 };
