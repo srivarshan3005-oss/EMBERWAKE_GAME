@@ -10,6 +10,8 @@ import type { IAssetService, IAudioService, IGraphicsService, IPerformanceServic
 import type { IGameFlow, IProfileService } from './contracts/flow';
 import type { IInputRouter } from './contracts/input';
 import type { IMatchService } from './contracts/match';
+import type { INavigationService } from './contracts/navigation';
+import type { ICaveService } from './contracts/caves';
 
 /** Service tokens. Foundation services are registered by Claude 1's modules. */
 export const Tokens = {
@@ -31,6 +33,10 @@ export const Tokens = {
   Perf: createToken<IPerformanceService>('perf'),
   Graphics: createToken<IGraphicsService>('graphics'),
   Audio: createToken<IAudioService>('audio'),
+  /** Walkability, A* pathfinding, line of sight and terrain raycasts (Team 1 foundation, additive). */
+  Navigation: createToken<INavigationService>('navigation'),
+  /** Deterministic cave sites and darkness queries (Team 1 foundation, additive). */
+  Caves: createToken<ICaveService>('caves'),
   // --- Reserved: Claude 2 ---
   Inventory: createToken<IInventoryService>('inventory'),
   Research: createToken<IResearchService>('research'),

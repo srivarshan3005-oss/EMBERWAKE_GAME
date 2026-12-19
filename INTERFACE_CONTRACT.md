@@ -68,3 +68,8 @@ Standard actions: `moveForward|moveBack|moveLeft|moveRight|jump|sprint|interact|
 
 ## 9. Files nobody else may overwrite
 `src/core/**`, `src/shared/**` (except additive edits agreed with the coordinator), `src/modules.ts`, `src/main.ts`, `src/config/**`, `vite.config.ts`, `tsconfig.json`, `eslint.config.js`, `.github/workflows/**`, `index.html`.
+
+## 10. Team 1 additions (additive) — see `docs/TEAM1_FOUNDATION_INTERFACES.md`
+`Tokens.Navigation` (walkability, A* paths, line of sight, terrain raycasts), `Tokens.Caves` (deterministic caves and
+darkness), `WorldStreamingToken.getStats()`, events `world:chunkFailed`, `world:caveEntered`, `world:caveExited`,
+`world:cavesChanged`. Existing members are unchanged.

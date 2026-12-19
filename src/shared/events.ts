@@ -32,6 +32,13 @@ export interface GameEvents {
   'world:chunkLoaded': { cx: number; cz: number; features: readonly WorldFeature[] };
   'world:chunkUnloaded': { cx: number; cz: number };
   'world:featureRemoved': { id: string };
+  /** A chunk mesh could not be built after every retry. The world stays walkable (collision is data-driven). */
+  'world:chunkFailed': { cx: number; cz: number; error: string };
+  /** The player walked into / out of a cave chamber. */
+  'world:caveEntered': { id: string; name: string; region: RegionId };
+  'world:caveExited': { id: string };
+  /** Cave sites changed (e.g. island terrain overrode one); renderers rebuild from `ICaveService.sites`. */
+  'world:cavesChanged': { count: number };
   /** Player pressed interact on a world feature. Claude 2 listens for this to implement gathering. */
   'world:featureInteracted': { feature: WorldFeature };
   'world:hourChanged': { hour: number; day: number };
