@@ -1,6 +1,7 @@
 import type { Cond } from './conditions';
 import type { Effect, Objective, QuestDef, Stage } from './quests';
 import type { TribeId } from './tribes';
+import { NARRATIVE_QUESTS } from './narrativequests';
 
 const st = (id: string, text: string, cond: Cond): Objective => ({ id, text, cond });
 const ev = (id: string, text: string, type: string, count = 1, match?: Record<string, string | number | boolean>): Objective => ({ id, text, event: { type, ...(match ? { match } : {}) }, count });
@@ -177,4 +178,4 @@ const SCIENCE_AGES: QuestDef[] = [
   single('sci_dawn', 'The Dawn Beacon', 'science', 'Complete the Restoration of Civilization research and light the Dawn Beacon.', [st('tech', 'Complete Restoration of Civilization', { t: 'flag', flag: 'tech_restoration_of_civilization' }), st('lit', 'Light the Dawn Beacon', { t: 'flag', flag: 'dawn_beacon_lit' })], [{ t: 'trust', amount: 10 }, hist('Civilization is no longer a memory. The Dawn Beacon is lit.')], { requires: [{ t: 'quest', id: 'sci_age_electricity' }] }),
 ];
 
-export const QUEST_DEFS: readonly QuestDef[] = [MAIN, ...TRIBES, ...SIDE, ...FRONTIER, ...SCIENCE_AGES];
+export const QUEST_DEFS: readonly QuestDef[] = [MAIN, ...TRIBES, ...SIDE, ...FRONTIER, ...SCIENCE_AGES, ...NARRATIVE_QUESTS];

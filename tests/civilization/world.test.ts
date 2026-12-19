@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VillagerManager, WorldSystem, detectSaveKind, type VillagerSave } from '../../src/civilization';
+import { SITES, VillagerManager, WorldSystem, detectSaveKind, type VillagerSave } from '../../src/civilization';
 import { Rng } from '../../src/civilization';
 import { makeCiv } from './civ-fakes';
 import { makeDeps } from './fakes';
@@ -167,7 +167,7 @@ describe('event tee and integration', () => {
     expect(s.questsActive).toBeGreaterThanOrEqual(2);
     expect(s.tribes).toHaveLength(6);
     expect(s.ecosystem.biodiversity).toBe(1);
-    expect(t.w.siteViews().length).toBeLessThan(10); // hidden sites stay hidden
+    expect(t.w.siteViews().length).toBe(SITES.filter((x) => !x.hidden).length); // hidden sites stay hidden
     expect(t.w.siteViews().every((v) => Number.isFinite(v.position.x))).toBe(true);
   });
   it('wildlife views for the renderer are stable, finite and culled by distance', () => {

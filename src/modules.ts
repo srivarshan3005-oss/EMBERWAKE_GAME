@@ -31,6 +31,7 @@ import { WorldModule } from '@/world/WorldModule';
 import { ClimateModule } from '@/world/ClimateModule';
 import { ArenaModule } from '@/arena/ArenaModule';
 import { CommsModule } from '@/comms/CommsModule';
+import { NarrativeModule } from '@/narrative/NarrativeModule';
 import { CoopAudioModule } from '@/multiplayer/coop/CoopAudio';
 import { MultiplayerModule } from '@/multiplayer/MultiplayerModule';
 import { explorationModules } from '@/exploration';
@@ -93,6 +94,8 @@ export function createModules(): GameModule[] {
     new ArenaModule(),
     // Offline NPC/player communication and optional cooperative audio from the original complete track.
     new CommsModule(),
+    // Narrative layer (Claude Team 5): branching dialogue, companions, routines, story encounters.
+    new NarrativeModule(),
     new CoopAudioModule(),
     // Peer-to-peer Duo is layered on the existing offline-first world; it never owns the local player.
     new MultiplayerModule(),

@@ -5,6 +5,7 @@ import { FrontierBuildToken, type VoxelKind } from './FrontierBuildModule';
 import { FrontierEventToken } from './FrontierEvents';
 import { CivilizationWorldToken } from '@/civilization/FoundationCivilizationModule';
 import type { WorldSystem } from '@/civilization/world';
+import { NarrativeToken } from '@/narrative/token';
 import type { JobId } from '@/civilization/types';
 import { ClimateServiceToken } from '@/world/ClimateModule';
 import { SettlementStockpileToken } from '@/civilization/FoundationCivilizationModule';
@@ -368,8 +369,8 @@ export class FrontierGamePanelsModule implements GameModule {
         const entries = world.journal();
         for (const q of entries) {
           const progress = q.objectives.map((o) => `${o.done ? '✓' : '○'} ${o.text} (${o.progress}/${o.target})`).join(' · ');
-          card(root, `${q.title} · ${q.status}`, `${q.stageText} ${progress}`, q.awaitingChoice && q.choices.length ? undefined : q.status === 'available' ? { label: 'Accept quest', run: () => { notify(world.acceptQuest(q.id) ? `Quest accepted: ${q.title}.` : 'Quest could not be accepted.', true); this.render(); } } : undefined);
-          if (q.awaitingChoice) for (const choice of q.choices.filter((c) => c.available)) card(root, `Choice: ${choice.text}`, `Branch decision for ${q.title}`, { label: 'Choose', run: () => { world.chooseQuest(q.id, choice.id); notify(`Choice recorded: ${choice.text}.`, true); this.render(); } });
+          card(root, `${q.title} · ${q.status}`, `${q.stageText} ${progress}`, q.awaitingChoice && q.choices.length ? undefined : q.status === 'available' ? { label: 'Accept quest', run: () => { const nar = this.ctx.services.tryGet(NarrativeToken); const ok = nar ? nar.acceptQuest(q.id) : world.acceptQuest(q.id); notify(ok ? `Quest ${nar?.router?.active() ? 'requested' : 'accepted'}: ${q.title}.` : 'Quest could not be accepted.', ok); this.render(); } } : undefined);
+          if (q.awaitingChoice) for (const choice of q.choices.filter((c) => c.available)) card(root, `Choice: ${choice.text}`, `Branch decision for ${q.title}`, { label: 'Choose', run: () => { const nar = this.ctx.services.tryGet(NarrativeToken); const ok = nar ? nar.chooseQuest(q.id, choice.id) : world.chooseQuest(q.id, choice.id).ok; notify(ok ? `Choice ${nar?.router?.active() ? 'sent to the host' : 'recorded'}: ${choice.text}.` : 'That choice is not available.', ok); this.render(); } });
         }
         if (!entries.length) card(root, 'No quest entries yet', 'Explore nearby terrain, meet people and inspect ancient sites to reveal new tasks.');
         const chronicle = world.chronicle().slice(-8).reverse();

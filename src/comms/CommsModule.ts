@@ -6,6 +6,7 @@ import type { FrameInfo, GameContext, GameModule } from '@/shared/contracts/modu
 import type { Interactable } from '@/shared/contracts/interaction';
 import { Tokens } from '@/shared/tokens';
 import { COMMS_EVENTS, Deduper, draftForEvent, toMessage, type CommsDraft, type CommsLookup } from './CommsRules';
+import { NarrativeToken } from '@/narrative/token';
 import { conversation, type DialogueVillager, type DialogueWorld } from './Dialogue';
 import type { CommsKind, CommsMessage } from './types';
 
@@ -168,6 +169,8 @@ export class CommsModule implements GameModule {
     const civ = this.ctx.services.get(CivilizationWorldToken);
     const v = civ.civ.villagers.get(villagerId);
     if (!v) return;
+    // Characters with authored branching dialogue open the dialogue panel; everyone else uses composed lines.
+    if (this.ctx.services.tryGet(NarrativeToken)?.openConversation(v.id)) return; // the host credits the talk (once per day)
     const player = this.ctx.services.get(Tokens.Player);
     const world = this.ctx.services.get(Tokens.World);
     const climate = this.ctx.services.tryGet(ClimateServiceToken);

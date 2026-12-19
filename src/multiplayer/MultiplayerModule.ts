@@ -18,6 +18,8 @@ import { Tokens } from '@/shared/tokens';
 import { PlayerPresenceToken } from '@/revival/presence';
 import { CoopAudioToken, type CoopAudioService, type CueName } from './coop/CoopAudio';
 import { CommsToken, type CommsService } from '@/comms/CommsModule';
+import { NarrativeToken } from '@/narrative/token';
+import type { DialogueViewWire } from './DuoProtocol';
 import { cleanText, type CommsMessage } from '@/comms/types';
 import { RemotePlayerAvatar } from './RemotePlayerAvatar';
 import { MultiplayerToken } from './MultiplayerContract';
@@ -79,7 +81,7 @@ interface SharedWorldSnapshot {
  * are one shared world. Per-player sections (vitals, appearance, settings) are deliberately never replicated, and a
  * guest only ever applies ids from this whitelist.
  */
-const SHARED_SECTION_IDS = ['science-progress', 'revival'] as const;
+const SHARED_SECTION_IDS = ['science-progress', 'revival', 'narrative'] as const;
 
 interface PendingTransfer {
   readonly revision: number;
@@ -687,6 +689,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
       case 'roster': if (!host && peer.role === 'host') this.applyRoster(packet.players); break;
       case 'chat': this.onChatPacket(peer, packet); break;
       case 'comm': if (!host && peer.role === 'host') this.comms()?.receive(packet.msg); break;
+      case 'dialogue-view': if (!host && peer.role === 'host') this.ctx.services.tryGet(NarrativeToken)?.showRemoteView(packet.view); break;
       case 'marker': this.onMarkerPacket(peer, packet); break;
       case 'markers-sync': if (!host && peer.role === 'host') this.markerStore.replaceAll(packet.markers); break;
       case 'missions': if (!host && peer.role === 'host') { this.remoteMissions = packet.missions; this.changed(); } break;
@@ -951,6 +954,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     try {
       const outcome = this.runAction(packet.targetId, action, at, gameplay, snap.yaw);
       reply(outcome.ok, outcome.detail);
+      if (outcome.view !== undefined) this.net.sendTo(peer.id, { v: 1, t: 'dialogue-view', requestId: packet.requestId, view: outcome.view });
       if (outcome.ok) this.markSharedStateDirty();
     } catch (error) {
       reply(false, errorMessage(error));
@@ -959,7 +963,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     }
   }
 
-  private runAction(targetId: string, action: SharedAction, at: Vec3, gameplay: GameplayApi, yaw: number): { ok: boolean; detail: string } {
+  private runAction(targetId: string, action: SharedAction, at: Vec3, gameplay: GameplayApi, yaw: number): { ok: boolean; detail: string; view?: DialogueViewWire | null } {
     const actor = this.ctx.services.tryGet(GameplayActorToken);
     const as = <T,>(fn: () => T): T => (actor ? actor.run(at, fn) : fn());
     if (isInventoryAction(action)) {
@@ -1008,6 +1012,12 @@ export class MultiplayerModule implements GameModule, CoopApi {
         const rec = typeof result === 'object' && result !== null ? (result as { ok?: unknown; reason?: unknown; text?: unknown }) : null;
         if (result === true || rec?.ok === true) return { ok: true, detail: `${action.method.replace(/([A-Z])/g, ' $1').toLowerCase()} done` };
         return { ok: false, detail: String(rec?.reason ?? rec?.text ?? 'blocked').replace(/_/g, ' ') };
+      }
+      case 'narrative': {
+        const narrative = this.ctx.services.tryGet(NarrativeToken);
+        if (!narrative) return { ok: false, detail: 'story systems are unavailable on the host' };
+        const r = narrative.system.handleRemote(this.currentActor ?? this.net.localId, { op: action.op, id: action.id, arg: action.arg }, at);
+        return r.view !== undefined ? { ok: r.ok, detail: r.detail.slice(0, 150), view: r.view } : { ok: r.ok, detail: r.detail.slice(0, 150) };
       }
       case 'talk': {
         const applied = this.comms()?.applyTalk(action.npcId) ?? false;

@@ -15,7 +15,9 @@ export type Effect =
   | { t: 'routeSafety'; tribe: TribeId; delta: number } | { t: 'fulfillAid'; request: string } | { t: 'history'; text: string }
   | { t: 'ending' } | { t: 'feedVillager'; villager: string; qty: number } | { t: 'reconcile'; a: string; b: string }
   | { t: 'skillxp'; storyId: string; skill: 'medicine' | 'building' | 'hunting' | 'trading' | 'gathering' | 'farming' | 'husbandry'; xp: number }
-  | { t: 'reintroduce'; species: string; region: string; count: number } | { t: 'treatOutbreak'; doses: number };
+  | { t: 'reintroduce'; species: string; region: string; count: number } | { t: 'treatOutbreak'; doses: number }
+  /** Adjusts the bond between the player and the named story character (no-op if they are not in the settlement). */
+  | { t: 'bond'; story: string; affinity: number; trust: number };
 
 export interface Objective {
   id: string; text: string; optional?: boolean;

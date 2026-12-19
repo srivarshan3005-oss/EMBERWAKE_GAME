@@ -1,6 +1,10 @@
 import { parseCommsMessage, type CommsMessage } from '@/comms/types';
 import { parseMissionList, type MissionWire } from './coop/CoopMissions';
+<<<<<<< ours
 import { isLookWire, type LookWire } from '@/character/appearanceWire';
+=======
+import { REMOTE_OPS } from '@/narrative/types';
+>>>>>>> theirs
 
 export const DUO_PROTOCOL_VERSION = 1;
 export const MAX_SIGNAL_TEXT = 64_000;
@@ -40,6 +44,8 @@ export type SharedAction =
   | { type: 'block-place'; kind: string; stack: boolean; yaw: number }
   | { type: 'block-remove' }
   | { type: 'talk'; npcId: string }
+  /** Story actions (dialogue steps, mission accept/choose, dismiss companion). Executed and validated by the host only. */
+  | { type: 'narrative'; op: string; id: string; arg: string }
   // Host-owned progression from the science (Claude 4) and revival (Claude 5) systems. Only whitelisted methods are accepted.
   | { type: 'progress'; system: ProgressSystem; method: string; args: ProgressArg[] };
 
@@ -83,6 +89,19 @@ export const MAX_EXPRESSION_CODE = 8;
 export const MAX_CHAT_TEXT = 240;
 export const MAX_MARKERS = 24;
 
+export interface DialogueViewWire {
+  tree: string; node: string; speaker: string; text: string; rev: number; ended: boolean;
+  choices: Array<{ id: string; text: string; hint?: string; available: boolean }>;
+}
+export function isDialogueViewWire(value: unknown): value is DialogueViewWire {
+  if (!isRecord(value)) return false;
+  return isShortText(value.tree, 40) && isShortText(value.node, 40) && isShortText(value.speaker, 40)
+    && typeof value.text === 'string' && value.text.length <= 1200 && isInt(value.rev, 0, 1_000_000) && typeof value.ended === 'boolean'
+    && Array.isArray(value.choices) && value.choices.length <= 12
+    && value.choices.every((c) => isRecord(c) && isShortText(c.id, 40) && typeof c.text === 'string' && c.text.length <= 300
+      && (c.hint === undefined || (typeof c.hint === 'string' && c.hint.length <= 200)) && typeof c.available === 'boolean');
+}
+
 export interface RosterEntry {
   id: string; name: string; color: number; role: DuoRole; rtt: number | null; mic: VoiceMic; speaking: boolean;
   /** Which transport carries this player's game data on the host. */
@@ -120,6 +139,8 @@ export type DuoPacket =
   | { v: 1; t: 'psnap'; pid: string; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean; ex?: number }
   | { v: 1; t: 'chat'; text: string; from?: string; name?: string; ts?: number }
   | { v: 1; t: 'comm'; msg: CommsMessage }
+  /** Host to one guest: the current state of that guest's conversation (or null when it ended). */
+  | { v: 1; t: 'dialogue-view'; requestId: string; view: DialogueViewWire | null }
   | { v: 1; t: 'marker'; op: 'add'; marker: MarkerWire }
   | { v: 1; t: 'marker'; op: 'remove'; id: string }
   | { v: 1; t: 'markers-sync'; markers: MarkerWire[] }
@@ -249,6 +270,7 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
         && isFiniteRange(value.y, -10_000, 10_000)
         && isFiniteRange(value.z, -100_000, 100_000)
         ? value as unknown as DuoPacket : null;
+<<<<<<< ours
     case 'consumed':
       return isShortText(value.itemId, 64) ? value as unknown as DuoPacket : null;
     case 'equipment': {
@@ -260,6 +282,10 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
       }
       return value as unknown as DuoPacket;
     }
+=======
+    case 'dialogue-view':
+      return isShortText(value.requestId, 80) && (value.view === null || isDialogueViewWire(value.view)) ? value as unknown as DuoPacket : null;
+>>>>>>> theirs
     case 'action-result':
       return isShortText(value.requestId, 80) && typeof value.ok === 'boolean' && isShortText(value.detail, 160)
         ? value as unknown as DuoPacket : null;
@@ -304,6 +330,9 @@ export function isSharedAction(value: unknown): value is SharedAction {
       return Object.keys(value).length === 1;
     case 'talk':
       return Object.keys(value).length === 2 && isShortText(value.npcId, 64);
+    case 'narrative':
+      return Object.keys(value).length === 4 && typeof value.op === 'string' && (REMOTE_OPS as readonly string[]).includes(value.op)
+        && isShortText(value.id, 64) && typeof value.arg === 'string' && value.arg.length <= 48 && /^[A-Za-z0-9_:-]*$/.test(value.arg);
     case 'progress':
       return isProgressAction(value);
     default:

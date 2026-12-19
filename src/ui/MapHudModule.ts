@@ -1,3 +1,4 @@
+import { NarrativeToken } from '@/narrative/token';
 import { CivilizationWorldToken } from '@/civilization/FoundationCivilizationModule';
 import { TRIBE_IDS } from '@/civilization/tribes';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
@@ -95,7 +96,14 @@ export class MapHudModule implements GameModule {
       if (known.has(world.getRegionAt(s.x, s.z))) dot(s.x, s.z, '#ffd27a', civ.economy.def(id).name);
     }
     const villagers = civ.villagers.list();
-    for (const v of villagers) dot(v.position.x, v.position.z, '#9fe3b0', v.name);
+    const narrative = this.ctx.services.tryGet(NarrativeToken);
+    const tracker = narrative?.tracker();
+    for (const v of villagers) {
+      const companion = !!v.storyId && !!tracker?.companions.some((n) => n.toLowerCase() === v.storyId);
+      dot(v.position.x, v.position.z, companion ? '#ffffff' : '#9fe3b0', companion ? `${v.name} (with you)` : v.name);
+    }
+    // Discovered story sites (undiscovered ones stay hidden so exploration still means something).
+    for (const site of system.siteViews().filter((x) => x.discovered)) dot(site.position.x, site.position.z, '#6fd6e8', site.name);
     const [px, py] = at(p.x, p.z);
     g.save(); g.translate(px, py); g.rotate(-player.yaw);
     g.fillStyle = '#fff'; g.strokeStyle = '#000';
@@ -106,9 +114,10 @@ export class MapHudModule implements GameModule {
     const goal = quest?.objectives.find((o) => !o.done && !o.optional);
     this.info.textContent = [
       `Villagers: ${villagers.length}`,
-      quest ? quest.title : 'No active mission',
-      goal ? `${goal.text} (${goal.progress}/${goal.target})` : '',
-      this.full ? 'North is up. Gold: discovered settlements. Green: villagers. Tap or press Y to close.' : '',
+      tracker?.title ?? quest?.title ?? 'No active mission',
+      tracker?.goal ?? (goal ? `${goal.text} (${goal.progress}/${goal.target})` : ''),
+      tracker && tracker.companions.length ? `With you: ${tracker.companions.join(', ')}` : '',
+      this.full ? 'North is up. Gold: settlements. Green: villagers. White: companions. Cyan: discovered sites. Tap or press Y to close.' : '',
     ].filter(Boolean).join('\n');
   }
 }
