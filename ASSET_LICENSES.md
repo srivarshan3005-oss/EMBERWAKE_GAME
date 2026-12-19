@@ -210,3 +210,9 @@ The following is a metadata inventory from `package-lock.json`; it is not a lega
 - The committed lockfile was retained; package versions were not blindly upgraded.
 - `node_modules/` is excluded from the release ZIP.
 - A clean install (`npm ci`) and full notice review are still required before final third-party redistribution.
+
+## Claude Team 2 character work
+
+- No external asset files were added. All character geometry is generated in code from primitive shapes.
+- The skin and fabric bump maps are generated at runtime from deterministic noise in `src/character/proceduralTextures.ts` (64 x 64, in memory, never written to disk). They are original to this project.
+- The named-character looks (Kairo, Mira, Doran, Sena, Taven) are original palette/proportion combinations in `src/character/presets.ts`.

@@ -28,6 +28,7 @@ import type { PlaceWorld } from './placement';
 import { BurstFx, SiteField, StatueField } from './CharacterVisuals';
 import { examinePath, fallenPath, orbitPath, revivalPath, sampleShot } from './cameraDirector';
 import type { CinematicPath } from './cameraDirector';
+import { bindCharacterQuality } from './qualityBridge';
 import { CharacterPanel } from './CharacterPanel';
 import type { CameraSettings, ExplorationSummary, PanelHost, SurvivorRow } from './CharacterPanel';
 
@@ -92,7 +93,7 @@ const writeJson = (key: string, value: unknown): void => { try { globalThis.loca
  */
 export class CharacterModule implements GameModule, Saveable, CharacterApi {
   readonly id = 'character';
-  readonly dependsOn = ['player', 'input', 'interaction', 'gameplay', 'civilization', 'save', 'ui', 'world'] as const;
+  readonly dependsOn = ['player', 'input', 'interaction', 'gameplay', 'civilization', 'save', 'ui', 'world', 'graphics'] as const;
   readonly saveId = 'character';
   readonly saveVersion = 1;
 
@@ -149,6 +150,7 @@ export class CharacterModule implements GameModule, Saveable, CharacterApi {
     };
     this.applyCamera();
     this.avatar.setAppearance(this.appearanceState);
+    this.offs.push(bindCharacterQuality(ctx));
 
     this.overlay = document.createElement('div');
     this.overlay.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .9s ease;z-index:25';

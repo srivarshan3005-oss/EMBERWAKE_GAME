@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PlayerAvatar } from '@/player/PlayerAvatar';
 import { appearanceFromSeed } from './appearance';
+import { presetForName } from './presets';
 import { NEUTRAL_POSE, legIK } from './animation';
 import type { Pose } from './animation';
 import type { PetrifiedDef, PetrifiedStatus } from './petrified';
@@ -34,10 +35,12 @@ export class StatueView {
   private thaw = 0;
 
   constructor(readonly def: PetrifiedDef, ground: Ground) {
+    // Named survivors (Kairo, Mira, Doran, Sena, Taven) keep their authored look; everyone else is seeded.
+    const look = presetForName(def.name) ?? appearanceFromSeed(def.appearanceSeed, def.name);
     this.live = new PlayerAvatar();
-    this.live.setAppearance(appearanceFromSeed(def.appearanceSeed, def.name));
+    this.live.setAppearance(look);
     this.stone = new PlayerAvatar();
-    this.stone.setAppearance(appearanceFromSeed(def.appearanceSeed, def.name));
+    this.stone.setAppearance(look);
     this.stone.petrify(STONE_TINTS[def.appearanceSeed % STONE_TINTS.length] ?? 0x8d8a82, def.grade);
     const pose = stonePose(def.pose);
     this.stone.applyPose(pose);
@@ -60,6 +63,12 @@ export class StatueView {
     this.beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4.2, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xbff3ff, transparent: true, opacity: 0.0, depthWrite: false }));
     this.beacon.position.y = 3.6;
     this.group.add(this.beacon);
+  }
+
+  /** Selects the level of detail of both figures from the distance to the viewer. */
+  setDistance(distance: number): void {
+    this.live.updateLod(distance);
+    this.stone.updateLod(distance);
   }
 
   /** 0 = stone, 1 = fully living. */
@@ -115,7 +124,9 @@ export class StatueField {
         this.scene.add(v.group);
         this.views.set(d.id, v);
       }
-      this.views.get(d.id)?.setStatus(st, time);
+      const shown = this.views.get(d.id);
+      shown?.setDistance(dist);
+      shown?.setStatus(st, time);
     }
   }
   get(id: string): StatueView | undefined { return this.views.get(id); }

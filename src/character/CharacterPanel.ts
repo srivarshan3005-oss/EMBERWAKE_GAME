@@ -1,4 +1,5 @@
-import { EYE_COLORS, FACIAL_HAIR, HAIR_COLORS, HAIR_STYLES, HEADWEAR, HEIGHT_RANGE, BUILD_RANGE, OUTFIT_COLORS, OUTFIT_STYLES, SKIN_TONES } from './appearance';
+import { BROW_STYLES, EYE_COLORS, FACE_SHAPES, FACIAL_HAIR, HAIR_COLORS, HAIR_STYLES, HEADWEAR, HEIGHT_RANGE, BUILD_RANGE, OUTFIT_COLORS, OUTFIT_STYLES, SKIN_TONES } from './appearance';
+import { PRESET_IDS, matchPreset, presetAppearance } from './presets';
 import type { CharacterAppearance } from './appearance';
 import type { PetrifiedStatus, StoneGrade, SurvivorRole } from './petrified';
 
@@ -142,11 +143,18 @@ export class CharacterPanel {
     const name = this.el('input'); name.type = 'text'; name.maxLength = 18; name.value = a.name;
     name.addEventListener('change', () => this.host.setAppearance({ name: name.value }));
     c.appendChild(name);
+    // Named looks change the appearance but never the player's own name.
+    this.choices(c, 'Look preset', PRESET_IDS, (matchPreset(a) ?? '') as string as (typeof PRESET_IDS)[number], (id) => {
+      const { name: _name, ...look } = presetAppearance(id);
+      this.host.setAppearance(look);
+    });
     this.swatches(c, 'Skin tone', SKIN_TONES, a.skinTone, (i) => this.host.setAppearance({ skinTone: i }));
     this.choices(c, 'Hair style', HAIR_STYLES, a.hairStyle, (v) => this.host.setAppearance({ hairStyle: v }));
     this.swatches(c, 'Hair colour', HAIR_COLORS, a.hairColor, (i) => this.host.setAppearance({ hairColor: i }));
     this.swatches(c, 'Eye colour', EYE_COLORS, a.eyeColor, (i) => this.host.setAppearance({ eyeColor: i }));
     this.choices(c, 'Facial hair', FACIAL_HAIR, a.facialHair, (v) => this.host.setAppearance({ facialHair: v }));
+    this.choices(c, 'Face shape', FACE_SHAPES, a.face, (v) => this.host.setAppearance({ face: v }));
+    this.choices(c, 'Brows', BROW_STYLES, a.brows, (v) => this.host.setAppearance({ brows: v }));
     this.slider(c, 'Height', HEIGHT_RANGE.min, HEIGHT_RANGE.max, a.height, 0.01, (v) => this.host.setAppearance({ height: v }));
     this.slider(c, 'Build', BUILD_RANGE.min, BUILD_RANGE.max, a.build, 0.01, (v) => this.host.setAppearance({ build: v }));
     this.choices(c, 'Outfit', OUTFIT_STYLES, a.outfit, (v) => this.host.setAppearance({ outfit: v }));

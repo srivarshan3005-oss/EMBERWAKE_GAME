@@ -1,5 +1,6 @@
 import { parseCommsMessage, type CommsMessage } from '@/comms/types';
 import { parseMissionList, type MissionWire } from './coop/CoopMissions';
+import { isLookWire, type LookWire } from '@/character/appearanceWire';
 
 export const DUO_PROTOCOL_VERSION = 1;
 export const MAX_SIGNAL_TEXT = 64_000;
@@ -64,6 +65,8 @@ export type VoiceMic = 'off' | 'muted' | 'live';
 export type VoiceChannel = 'party' | 'near';
 export type MarkerKind = 'resource' | 'danger' | 'camp' | 'help' | 'point';
 export const MARKER_KINDS: readonly MarkerKind[] = ['resource', 'danger', 'camp', 'help', 'point'];
+/** Highest valid facial-expression wire code (the character system defines nine expressions, 0 = neutral). */
+export const MAX_EXPRESSION_CODE = 8;
 export const MAX_CHAT_TEXT = 240;
 export const MAX_MARKERS = 24;
 
@@ -71,6 +74,8 @@ export interface RosterEntry {
   id: string; name: string; color: number; role: DuoRole; rtt: number | null; mic: VoiceMic; speaking: boolean;
   /** Which transport carries this player's game data on the host. */
   link: 'webrtc' | 'relay' | 'local' | 'none';
+  /** Customised character look (13 small integers). Optional and additive: older hosts omit it, older guests ignore it. */
+  look?: LookWire;
 }
 export interface MarkerWire {
   id: string; kind: MarkerKind; x: number; y: number; z: number; label: string; owner: string; ownerName: string;
@@ -84,9 +89,9 @@ export interface ManualSignal {
 }
 
 export type DuoPacket =
-  | { v: 1; t: 'hello'; peerId: string; name: string; outfitColor: number; seed: number; coop?: number; voice?: boolean }
+  | { v: 1; t: 'hello'; peerId: string; name: string; outfitColor: number; seed: number; coop?: number; voice?: boolean; look?: LookWire }
   | { v: 1; t: 'world-start'; seed: number }
-  | { v: 1; t: 'snapshot'; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean }
+  | { v: 1; t: 'snapshot'; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean; ex?: number }
   | { v: 1; t: 'ping'; stamp: number }
   | { v: 1; t: 'pong'; stamp: number }
   | { v: 1; t: 'bye' }
@@ -95,7 +100,7 @@ export type DuoPacket =
   | { v: 1; t: 'shared-state-chunk'; transferId: string; revision: number; index: number; total: number; data: string }
   // ---- Co-op layer (all additive; unknown packet types are ignored by older peers) ----
   | { v: 1; t: 'roster'; hostId: string; players: RosterEntry[] }
-  | { v: 1; t: 'psnap'; pid: string; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean }
+  | { v: 1; t: 'psnap'; pid: string; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean; ex?: number }
   | { v: 1; t: 'chat'; text: string; from?: string; name?: string; ts?: number }
   | { v: 1; t: 'comm'; msg: CommsMessage }
   | { v: 1; t: 'marker'; op: 'add'; marker: MarkerWire }
@@ -117,6 +122,8 @@ export interface RemoteSnapshot {
   readonly grounded: boolean;
   readonly sprinting: boolean;
   readonly crouched: boolean;
+  /** Facial expression code (index in the character expression list, 1..8). Absent means neutral. Optional and additive. */
+  readonly ex?: number;
 }
 
 export function encodeManualSignal(type: 'offer' | 'answer', sdp: string): string {
@@ -154,6 +161,7 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
       return typeof value.peerId === 'string' && value.peerId.length >= 6 && value.peerId.length <= 80
         && isName(value.name) && isInt(value.outfitColor, 0, 0xffffff) && isInt(value.seed, 0, 0xffffffff)
         && (value.voice === undefined || typeof value.voice === 'boolean') && (value.coop === undefined || isInt(value.coop, 0, 100))
+        && (value.look === undefined || isLookWire(value.look))
         ? value as unknown as DuoPacket : null;
     case 'world-start':
       return isInt(value.seed, 0, 0xffffffff) ? value as unknown as DuoPacket : null;
@@ -166,6 +174,7 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
         && isFiniteRange(value.z, -100_000, 100_000) && isFiniteRange(value.yaw, -1000, 1000)
         && isFiniteRange(value.speed, 0, 30) && typeof value.grounded === 'boolean'
         && typeof value.sprinting === 'boolean' && typeof value.crouched === 'boolean'
+        && (value.ex === undefined || isInt(value.ex, 0, MAX_EXPRESSION_CODE))
         ? value as unknown as DuoPacket : null;
     case 'chat':
       return typeof value.text === 'string' && value.text.length > 0 && value.text.length <= MAX_CHAT_TEXT
@@ -209,6 +218,7 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
         && isFiniteRange(value.z, -100_000, 100_000) && isFiniteRange(value.yaw, -1000, 1000)
         && isFiniteRange(value.speed, 0, 30) && typeof value.grounded === 'boolean'
         && typeof value.sprinting === 'boolean' && typeof value.crouched === 'boolean'
+        && (value.ex === undefined || isInt(value.ex, 0, MAX_EXPRESSION_CODE))
         ? value as unknown as DuoPacket : null;
     case 'ping':
     case 'pong':
@@ -276,7 +286,8 @@ export function isRemoteSnapshot(value: unknown): value is RemoteSnapshot {
     && isFiniteRange(value.speed, 0, 30)
     && typeof value.grounded === 'boolean'
     && typeof value.sprinting === 'boolean'
-    && typeof value.crouched === 'boolean';
+    && typeof value.crouched === 'boolean'
+    && (value.ex === undefined || isInt(value.ex, 0, MAX_EXPRESSION_CODE));
 }
 
 /** Verify a requested interaction position is close to the most recent replicated avatar position. */
@@ -291,7 +302,8 @@ function isRosterEntry(value: unknown): value is RosterEntry {
     && (value.role === 'host' || value.role === 'guest')
     && (value.rtt === null || isFiniteRange(value.rtt, 0, 600_000))
     && (value.mic === 'off' || value.mic === 'muted' || value.mic === 'live') && typeof value.speaking === 'boolean'
-    && (value.link === 'webrtc' || value.link === 'relay' || value.link === 'local' || value.link === 'none');
+    && (value.link === 'webrtc' || value.link === 'relay' || value.link === 'local' || value.link === 'none')
+    && (value.look === undefined || isLookWire(value.look));
 }
 export function isMarkerWire(value: unknown): value is MarkerWire {
   if (!isRecord(value)) return false;

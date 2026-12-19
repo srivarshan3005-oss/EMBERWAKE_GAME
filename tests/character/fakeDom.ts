@@ -8,7 +8,16 @@ export class FakeElement {
   append(...c: FakeElement[]): void { for (const x of c) this.appendChild(x); }
   replaceChildren(...c: FakeElement[]): void { this.children = []; this.append(...c); }
   remove(): void { if (this.parent) this.parent.children = this.parent.children.filter((x) => x !== this); this.parent = null; }
-  addEventListener(): void { /* no-op */ }
+  listeners: Record<string, Array<(e: unknown) => void>> = {};
+  addEventListener(type?: string, fn?: (e: unknown) => void): void { if (type && fn) (this.listeners[type] ??= []).push(fn); }
+  /** Test helper: runs the click handlers registered on this element. */
+  click(): void { for (const fn of this.listeners.click ?? []) fn({ stopPropagation: () => undefined }); }
+  /** Test helper: first descendant (depth-first, including this element) matching the predicate. */
+  find(match: (e: FakeElement) => boolean): FakeElement | undefined {
+    if (match(this)) return this;
+    for (const c of this.children) { const f = c.find(match); if (f) return f; }
+    return undefined;
+  }
   removeEventListener(): void { /* no-op */ }
   setAttribute(): void { /* no-op */ }
 }
