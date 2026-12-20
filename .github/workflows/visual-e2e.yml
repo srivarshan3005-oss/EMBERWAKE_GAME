@@ -6,6 +6,10 @@ on:
     paths:
       - '.github/workflows/visual-e2e.yml'
       - 'scripts/visual-e2e/**'
+      - 'src/**'
+      - 'server/**'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 permissions:
   contents: read
