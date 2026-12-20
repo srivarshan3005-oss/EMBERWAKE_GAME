@@ -12,6 +12,7 @@ export interface CharacterPreview {
   setHairStyle(style: HairStyle): void;
   setAccessory(accessory: Accessory): void;
   setFacePreset(preset: FacePreset): void;
+  setStone(enabled: boolean): void;
   dispose(): void;
 }
 
@@ -73,6 +74,19 @@ export function createCharacterPreview(initial: number): CharacterPreview {
   let outfit = initial;
   let look: [number, number] = [0xb98262, 0x211d1a];
   const avatar = new PlayerAvatar();
+  const originalMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+  avatar.group.traverse((object) => {
+    if (object instanceof THREE.Mesh) originalMaterials.set(object, object.material);
+  });
+  const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x8d8f8a, roughness: 0.96, metalness: 0 });
+  const setStone = (enabled: boolean): void => {
+    avatar.group.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const original = originalMaterials.get(object);
+      if (enabled) object.material = stoneMaterial;
+      else if (original) object.material = original;
+    });
+  };
   avatar.setOutfitColor(outfit);
   avatar.setAppearance(...look);
   scene.add(avatar.group);
@@ -137,6 +151,7 @@ export function createCharacterPreview(initial: number): CharacterPreview {
     setHairStyle: (style) => avatar.setHairStyle(style),
     setAccessory: (accessory) => avatar.setAccessory(accessory),
     setFacePreset: (preset) => avatar.setFacePreset(preset),
+    setStone,
     setOutfit: (color) => { outfit = color; avatar.setOutfitColor(color); },
     dispose: () => {
       if (disposed) return;
@@ -149,6 +164,8 @@ export function createCharacterPreview(initial: number): CharacterPreview {
       canvas.removeEventListener('pointercancel', onPointerEnd);
       canvas.removeEventListener('wheel', onWheel);
       renderer?.dispose();
+      avatar.dispose();
+      stoneMaterial.dispose();
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh) {
           object.geometry.dispose();
