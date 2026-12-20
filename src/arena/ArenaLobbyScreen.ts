@@ -5,6 +5,7 @@ import { CHARACTERS } from '@/shared/lore';
 import type { CharacterId } from '@/shared/types';
 import { BUNDLES, HEROES, HUD_PRESET_COUNT, MAP_THEMES, TEAM_MODES, hudCssVars, type ArenaStore, type Hero, type MapTheme } from './arenaData';
 import { companionArt, heroFigure, heroPortrait, icon } from './heroArt';
+import { createCharacterPreview, type CharacterPreview } from '@/game/CharacterPreview';
 
 type View = 'home' | 'heroes' | 'maps' | 'bundles' | 'hud';
 
@@ -43,6 +44,7 @@ export class ArenaLobbyScreen implements FlowScreen {
   private view: View = 'home';
   private heroPick = '';
   private stage!: HTMLElement;
+  private preview: CharacterPreview | null = null;
   private toastEl = document.createElement('div');
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -57,7 +59,11 @@ export class ArenaLobbyScreen implements FlowScreen {
     this.el.style.display = 'block';
     this.render();
   }
-  hide(): void { this.el.style.display = 'none'; }
+  hide(): void {
+    this.preview?.dispose();
+    this.preview = null;
+    this.el.style.display = 'none';
+  }
 
   private h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] {
     const e = document.createElement(tag);
@@ -81,6 +87,8 @@ export class ArenaLobbyScreen implements FlowScreen {
   private go(v: View): void { this.view = this.view === v ? 'home' : v; this.render(); }
 
   private render(): void {
+    this.preview?.dispose();
+    this.preview = null;
     const { store } = this.d;
     const st = store.state;
     const hero = store.hero;
@@ -109,8 +117,21 @@ export class ArenaLobbyScreen implements FlowScreen {
     this.stage = this.h('div', 'ar-stage');
     const fig = this.h('div', 'ar-fig ar-hero', heroFigure(hero));
     fig.style.setProperty('--stone', '0');
+    fig.style.display = 'none';
+    const parseColor = (value: string): number => Number.parseInt(value.replace(/^#/, ''), 16) || 0;
+    const outfitColor = parseColor(hero.outfit);
+    this.preview = createCharacterPreview(outfitColor);
+    this.preview.element.style.width = '100%';
+    this.preview.element.style.height = '100%';
+    this.preview.setAppearance(parseColor(hero.skin), parseColor(hero.hair));
+    const hairStyle = hero.hairStyle === 'long' ? 'long'
+      : hero.hairStyle === 'bun' ? 'tied'
+      : hero.hairStyle === 'spiky' ? 'swept' : 'short';
+    this.preview.setHairStyle(hairStyle);
+    this.preview.setAccessory(hero.hairStyle === 'hood' ? 'helmet' : 'none');
+    this.preview.setFacePreset(hero.id === 'doran' || hero.id === 'brann' ? 'angular' : hero.id === 'mira' ? 'round' : 'classic');
     const pet = this.h('div', 'ar-pet', companionArt(hero.accent));
-    this.stage.append(fig, pet);
+    this.stage.append(fig, this.preview.element, pet);
     const name = this.h('div', 'ar-name', `${hero.name.toUpperCase()} <em>${hero.perkName}</em>`);
     const tog = this.h('div', 'ar-statebtn');
     let stone = false;
@@ -119,6 +140,8 @@ export class ArenaLobbyScreen implements FlowScreen {
       fig.classList.remove('thaw');
       if (!stone) { void fig.offsetWidth; fig.classList.add('thaw'); }
       fig.style.setProperty('--stone', stone ? '1' : '0');
+      fig.style.display = stone ? 'block' : 'none';
+      if (this.preview) this.preview.element.style.display = stone ? 'none' : 'block';
     }));
     // squad + mode
     const right = this.h('div', 'ar-right');
