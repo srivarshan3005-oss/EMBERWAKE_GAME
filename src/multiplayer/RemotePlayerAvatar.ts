@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PlayerAvatar } from '@/player/PlayerAvatar';
-import { REMOTE_EXPRESSION_HOLD, expressionFromWire } from '@/character/face';
+import { REMOTE_EXPRESSION_HOLD, expressionFromSnapshotWire } from '@/character/face';
 import { decodeLook } from '@/character/appearanceWire';
 import type { LookWire } from '@/character/appearanceWire';
 import type { RemoteSnapshot } from './DuoProtocol';
@@ -60,7 +60,7 @@ export class RemotePlayerAvatar {
     this.target = snapshot;
     // A received expression is held briefly and refreshed by every snapshot that repeats it, so a sender that
     // goes neutral (and therefore stops sending the field) is shown neutral again without any extra message.
-    const expression = expressionFromWire(snapshot.ex);
+    const expression = expressionFromSnapshotWire(snapshot.ex, snapshot.ex2);
     if (expression) this.avatar.setExpression(expression, 1, REMOTE_EXPRESSION_HOLD);
   }
 

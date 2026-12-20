@@ -61,6 +61,15 @@ export function expressionFromWire(code: unknown): ExpressionName | null {
   if (typeof code !== 'number' || !Number.isInteger(code) || code <= 0 || code >= EXPRESSIONS.length) return null;
   return EXPRESSIONS[code] ?? null;
 }
+const LEGACY_EQUIVALENT: Partial<Record<ExpressionName, ExpressionName>> = { fearful: 'surprised', curious: 'neutral', determined: 'focused', relief: 'happy' };
+/** Wire code an older peer can parse: expressions it does not know map to the closest original one (curious becomes neutral). */
+export function expressionToLegacyWire(name: ExpressionName): number {
+  return expressionToWire(LEGACY_EQUIVALENT[name] ?? name);
+}
+/** Receivers prefer the exact code (`ex2`, sent only for expressions older peers lack) and fall back to the legacy `ex`. */
+export function expressionFromSnapshotWire(ex: unknown, ex2: unknown): ExpressionName | null {
+  return expressionFromWire(ex2 ?? ex) ?? (ex2 === undefined ? null : expressionFromWire(ex));
+}
 /** How long a received expression is held without a refresh before the face returns to neutral. */
 export const REMOTE_EXPRESSION_HOLD = 1.2;
 

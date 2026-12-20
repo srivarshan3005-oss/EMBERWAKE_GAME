@@ -31,8 +31,9 @@ describe('protocol validation of the optional expression field', () => {
     expect(parseDuoPacket(wire({ ...base, ex: 3 }))).not.toBeNull();
     expect(parseDuoPacket(wire({ ...base, ex: 0 }))).not.toBeNull();
     expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1', ex: 8 }))).not.toBeNull();
-    expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1', ex: 12 }))).not.toBeNull();
-    expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1', ex: 13 }))).toBeNull();
+    expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1', ex: 9 }))).toBeNull(); // ex stays within the original range; added expressions use ex2
+    expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1', ex2: 12 }))).not.toBeNull();
+    expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1', ex2: 13 }))).toBeNull();
     expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1' }))).not.toBeNull();
   });
   it('rejects out-of-range, non-integer and non-numeric expression codes', () => {

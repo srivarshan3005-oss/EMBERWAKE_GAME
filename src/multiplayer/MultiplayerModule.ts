@@ -7,7 +7,7 @@ import { WorldStreamingToken } from '@/world/WorldModule';
 import type { WorldService } from '@/world/WorldService';
 import { PlayerAvatarToken } from '@/player/PlayerModule';
 import type { PlayerController } from '@/player/PlayerModule';
-import { expressionToWire } from '@/character/face';
+import { expressionToLegacyWire, expressionToWire } from '@/character/face';
 import { CharacterApiToken } from '@/character/CharacterModule';
 import { encodeLook, lookKey } from '@/character/appearanceWire';
 import type { LookWire } from '@/character/appearanceWire';
@@ -24,7 +24,7 @@ import { cleanText, type CommsMessage } from '@/comms/types';
 import { RemotePlayerAvatar } from './RemotePlayerAvatar';
 import { MultiplayerToken } from './MultiplayerContract';
 import {
-  MAX_CHAT_TEXT, MAX_SHARED_STATE_CHUNKS, isActionPositionNearSnapshot,
+  LEGACY_MAX_EXPRESSION_CODE, MAX_CHAT_TEXT, MAX_SHARED_STATE_CHUNKS, isActionPositionNearSnapshot,
   type DuoConnectionState, type DuoPacket, type DuoRole, type MarkerKind, type MarkerWire, type RemoteSnapshot,
   type RosterEntry, type SharedAction, type VoiceChannel, type VoiceMic,
 } from './DuoProtocol';
@@ -654,8 +654,8 @@ export class MultiplayerModule implements GameModule, CoopApi {
         r.snapshotAt = performance.now();
         this.showAvatar(r)?.setSnapshot(packet);
         if (host) {
-          const { seq, x, y, z, yaw, speed, grounded, sprinting, crouched, ex } = packet;
-          this.net.broadcast({ v: 1, t: 'psnap', pid: peer.id, seq, x, y, z, yaw, speed, grounded, sprinting, crouched, ...(ex ? { ex } : {}) }, peer.id);
+          const { seq, x, y, z, yaw, speed, grounded, sprinting, crouched, ex, ex2 } = packet;
+          this.net.broadcast({ v: 1, t: 'psnap', pid: peer.id, seq, x, y, z, yaw, speed, grounded, sprinting, crouched, ...(ex ? { ex } : {}), ...(ex2 ? { ex2 } : {}) }, peer.id);
         }
         break;
       }
@@ -665,7 +665,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
         const r = this.remoteFor({ id: packet.pid, name: known?.name ?? 'Wayfarer', color: known?.color ?? 0x46534d, look: known?.look });
         if (packet.seq <= r.lastSeq) return;
         r.lastSeq = packet.seq;
-        const snap: RemoteSnapshot = { x: packet.x, y: packet.y, z: packet.z, yaw: packet.yaw, speed: packet.speed, grounded: packet.grounded, sprinting: packet.sprinting, crouched: packet.crouched, ...(packet.ex ? { ex: packet.ex } : {}) };
+        const snap: RemoteSnapshot = { x: packet.x, y: packet.y, z: packet.z, yaw: packet.yaw, speed: packet.speed, grounded: packet.grounded, sprinting: packet.sprinting, crouched: packet.crouched, ...(packet.ex ? { ex: packet.ex } : {}), ...(packet.ex2 ? { ex2: packet.ex2 } : {}) };
         r.snapshot = snap;
         r.snapshotAt = performance.now();
         this.showAvatar(r)?.setSnapshot(snap);
@@ -1285,12 +1285,16 @@ export class MultiplayerModule implements GameModule, CoopApi {
   private sendLocalSnapshot(): void {
     const player = this.ctx.services.get(Tokens.Player) as PlayerController;
     const s = player.getSnapshot();
-    const expression = expressionToWire(this.ctx.services.tryGet(PlayerAvatarToken)?.activeExpression ?? 'neutral');
+    const active = this.ctx.services.tryGet(PlayerAvatarToken)?.activeExpression ?? 'neutral';
+    const expression = expressionToLegacyWire(active); // always within the original codes, so older peers never drop the snapshot
+    const exact = expressionToWire(active);
     const packet: DuoPacket = {
       v: 1, t: 'snapshot', seq: ++this.sequence, x: s.position.x, y: s.position.y, z: s.position.z, yaw: s.yaw,
       speed: Math.hypot(s.velocity.x, s.velocity.z), grounded: s.grounded, sprinting: s.sprinting, crouched: player.motor.crouched,
       // Only a non-neutral expression is sent (neutral costs zero bytes); receivers fall back to neutral on their own.
       ...(expression ? { ex: expression } : {}),
+      // Expressions added after the first release also carry their exact code for peers that understand it.
+      ...(exact > LEGACY_MAX_EXPRESSION_CODE ? { ex2: exact } : {}),
     };
     if (this.net.role === 'host') this.net.broadcast(packet); else this.net.sendToHost(packet);
   }

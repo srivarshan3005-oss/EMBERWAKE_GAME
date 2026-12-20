@@ -83,6 +83,8 @@ export type MarkerKind = 'resource' | 'danger' | 'camp' | 'help' | 'point';
 export const MARKER_KINDS: readonly MarkerKind[] = ['resource', 'danger', 'camp', 'help', 'point'];
 /** Highest valid facial-expression wire code (the character system defines nine expressions, 0 = neutral). */
 export const MAX_EXPRESSION_CODE = 12;
+/** `ex` stays within the original nine codes so peers built before the added expressions still accept every snapshot. */
+export const LEGACY_MAX_EXPRESSION_CODE = 8;
 export const MAX_CHAT_TEXT = 240;
 export const MAX_MARKERS = 24;
 
@@ -120,7 +122,7 @@ export interface ManualSignal {
 export type DuoPacket =
   | { v: 1; t: 'hello'; peerId: string; name: string; outfitColor: number; seed: number; coop?: number; voice?: boolean; look?: LookWire }
   | { v: 1; t: 'world-start'; seed: number }
-  | { v: 1; t: 'snapshot'; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean; ex?: number }
+  | { v: 1; t: 'snapshot'; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean; ex?: number; ex2?: number }
   | { v: 1; t: 'ping'; stamp: number }
   | { v: 1; t: 'pong'; stamp: number }
   | { v: 1; t: 'bye' }
@@ -133,7 +135,7 @@ export type DuoPacket =
   | { v: 1; t: 'shared-state-chunk'; transferId: string; revision: number; index: number; total: number; data: string }
   // ---- Co-op layer (all additive; unknown packet types are ignored by older peers) ----
   | { v: 1; t: 'roster'; hostId: string; players: RosterEntry[] }
-  | { v: 1; t: 'psnap'; pid: string; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean; ex?: number }
+  | { v: 1; t: 'psnap'; pid: string; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean; ex?: number; ex2?: number }
   | { v: 1; t: 'chat'; text: string; from?: string; name?: string; ts?: number }
   | { v: 1; t: 'comm'; msg: CommsMessage }
   /** Host to one guest: the current state of that guest's conversation (or null when it ended). */
@@ -159,6 +161,8 @@ export interface RemoteSnapshot {
   readonly crouched: boolean;
   /** Facial expression code (index in the character expression list, 1..8). Absent means neutral. Optional and additive. */
   readonly ex?: number;
+  /** Exact expression code, sent only for expressions that older peers cannot parse in `ex` (9..12). Additive. */
+  readonly ex2?: number;
 }
 
 export function encodeManualSignal(type: 'offer' | 'answer', sdp: string): string {
@@ -209,7 +213,8 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
         && isFiniteRange(value.z, -100_000, 100_000) && isFiniteRange(value.yaw, -1000, 1000)
         && isFiniteRange(value.speed, 0, 30) && typeof value.grounded === 'boolean'
         && typeof value.sprinting === 'boolean' && typeof value.crouched === 'boolean'
-        && (value.ex === undefined || isInt(value.ex, 0, MAX_EXPRESSION_CODE))
+        && (value.ex === undefined || isInt(value.ex, 0, LEGACY_MAX_EXPRESSION_CODE))
+        && (value.ex2 === undefined || isInt(value.ex2, 0, MAX_EXPRESSION_CODE))
         ? value as unknown as DuoPacket : null;
     case 'chat':
       return typeof value.text === 'string' && value.text.length > 0 && value.text.length <= MAX_CHAT_TEXT
@@ -253,7 +258,8 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
         && isFiniteRange(value.z, -100_000, 100_000) && isFiniteRange(value.yaw, -1000, 1000)
         && isFiniteRange(value.speed, 0, 30) && typeof value.grounded === 'boolean'
         && typeof value.sprinting === 'boolean' && typeof value.crouched === 'boolean'
-        && (value.ex === undefined || isInt(value.ex, 0, MAX_EXPRESSION_CODE))
+        && (value.ex === undefined || isInt(value.ex, 0, LEGACY_MAX_EXPRESSION_CODE))
+        && (value.ex2 === undefined || isInt(value.ex2, 0, MAX_EXPRESSION_CODE))
         ? value as unknown as DuoPacket : null;
     case 'ping':
     case 'pong':
@@ -344,7 +350,8 @@ export function isRemoteSnapshot(value: unknown): value is RemoteSnapshot {
     && typeof value.grounded === 'boolean'
     && typeof value.sprinting === 'boolean'
     && typeof value.crouched === 'boolean'
-    && (value.ex === undefined || isInt(value.ex, 0, MAX_EXPRESSION_CODE));
+    && (value.ex === undefined || isInt(value.ex, 0, LEGACY_MAX_EXPRESSION_CODE))
+    && (value.ex2 === undefined || isInt(value.ex2, 0, MAX_EXPRESSION_CODE));
 }
 
 /** Verify a requested interaction position is close to the most recent replicated avatar position. */
