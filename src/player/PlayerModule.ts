@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { lerp } from '@/core/math';
 import { CameraRig } from './CameraRig';
-import { PlayerAvatar } from './PlayerAvatar';
+import type { PlayerAvatar } from './PlayerAvatar';
 import { insideSolidBox, resolveFeatureCollisions, resolveSolidBoxes } from './collision';
 import type { SolidBox } from './collision';
 import { Traversal } from '@/character/traversal';
@@ -17,6 +17,7 @@ import type { IWorldService, WorldFeature } from '@/shared/contracts/world';
 import type { BiomeId, RegionId, Vec3 } from '@/shared/types';
 import type { AnimInput } from '@/character/animation';
 import { Tokens } from '@/shared/tokens';
+import { createAvatar } from '@/character/avatarFactory';
 
 const EYE_HEIGHT = 1.62;
 
@@ -281,7 +282,7 @@ export class PlayerModule implements GameModule {
     const world = ctx.services.get(Tokens.World);
     this.player = new PlayerController(world, ctx.render.camera);
     // Private materials: the arena stone effect tints this avatar's materials and must not leak onto shared ones.
-    this.avatar = new PlayerAvatar({ privateMaterials: true });
+    this.avatar = createAvatar({ privateMaterials: true });
     ctx.render.scene.add(this.avatar.group);
     ctx.services.register(PlayerAvatarToken, this.avatar);
     this.player.rig.viewTransitionSeconds = 0.3;

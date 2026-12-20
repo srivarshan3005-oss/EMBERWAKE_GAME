@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PlayerAvatar } from '@/player/PlayerAvatar';
+import { createAvatar } from '@/character/avatarFactory';
 
 export type HairStyle = 'short' | 'swept' | 'tied' | 'curly' | 'long';
 export type Accessory = 'none' | 'goggles' | 'headband' | 'scarf' | 'respirator' | 'helmet' | 'pauldron' | 'radio';
@@ -78,7 +78,7 @@ export function createCharacterPreview(initial: number): CharacterPreview {
 
   let outfit = initial;
   let look: [number, number] = [0xb98262, 0x211d1a];
-  const avatar = new PlayerAvatar();
+  const avatar = createAvatar();
   avatar.setOutfitColor(outfit);
   avatar.setAppearance(...look);
   scene.add(avatar.group);

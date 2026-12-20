@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { PlayerAvatar } from '@/player/PlayerAvatar';
 import { REMOTE_EXPRESSION_HOLD, expressionFromSnapshotWire } from '@/character/face';
 import { decodeLook } from '@/character/appearanceWire';
 import type { LookWire } from '@/character/appearanceWire';
 import type { RemoteSnapshot } from './DuoProtocol';
+import { createAvatar } from '@/character/avatarFactory';
 
 /** Visual-only peer representation. It never owns or mutates the local player controller. */
 export class RemotePlayerAvatar {
   readonly group = new THREE.Group();
-  private readonly avatar = new PlayerAvatar();
+  private readonly avatar = createAvatar();
   private readonly label: THREE.Sprite;
   private readonly labelTexture: THREE.CanvasTexture;
   private target: RemoteSnapshot | null = null;

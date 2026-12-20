@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { PlayerAvatar } from '@/player/PlayerAvatar';
+import type { PlayerAvatar } from '@/player/PlayerAvatar';
 import { appearanceFromSeed } from './appearance';
 import { presetForName } from './presets';
 import { NEUTRAL_POSE, legIK } from './animation';
 import type { Pose } from './animation';
 import type { PetrifiedDef, PetrifiedStatus } from './petrified';
 import type { CrateDef, CrateState, SiteDef } from './exploration';
+import { createAvatar } from '@/character/avatarFactory';
 
 type Ground = (x: number, z: number) => number;
 
@@ -37,9 +38,9 @@ export class StatueView {
   constructor(readonly def: PetrifiedDef, ground: Ground) {
     // Named survivors (Kairo, Mira, Doran, Sena, Taven) keep their authored look; everyone else is seeded.
     const look = presetForName(def.name) ?? appearanceFromSeed(def.appearanceSeed, def.name);
-    this.live = new PlayerAvatar();
+    this.live = createAvatar();
     this.live.setAppearance(look);
-    this.stone = new PlayerAvatar();
+    this.stone = createAvatar();
     this.stone.setAppearance(look);
     this.stone.petrify(STONE_TINTS[def.appearanceSeed % STONE_TINTS.length] ?? 0x8d8a82, def.grade);
     const pose = stonePose(def.pose);

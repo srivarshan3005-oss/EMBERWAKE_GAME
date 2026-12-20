@@ -5,11 +5,12 @@ import { CivilizationWorldToken } from '@/civilization/FoundationCivilizationMod
 import type { WorldSystem } from '@/civilization/world';
 import type { Villager } from '@/civilization/types';
 import { lookFor } from '@/revival/look';
-import { PlayerAvatar } from '@/player/PlayerAvatar';
+import type { PlayerAvatar } from '@/player/PlayerAvatar';
 import { faceProfileFor, isPresetId } from '@/character/presets';
 import { villagerAppearance, villagerExpression } from '@/character/villagerLook';
 import { DIALOGUE_CHARS_PER_SECOND, expressionForDialogue, speechDuration } from '@/character/dialogueFace';
 import type { AnimalView } from '@/civilization/wildlife';
+import { createAvatar } from '@/character/avatarFactory';
 
 interface ActorVisual {
   group: THREE.Group;
@@ -180,7 +181,7 @@ export class CreatureVisualModule implements GameModule {
 function makeHumanoid(v: Villager, allowAvatar = true): ActorVisual {
   if (allowAvatar) {
     try {
-      const avatar = new PlayerAvatar();
+      const avatar = createAvatar();
       avatar.setAppearance(villagerAppearance({ id: v.id, name: v.name, storyId: v.storyId, look: lookFor(v.storyId) }));
       if (v.storyId && isPresetId(v.storyId)) avatar.setFaceProfile(faceProfileFor(v.storyId));
       const group = new THREE.Group();
