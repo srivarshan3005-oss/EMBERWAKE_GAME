@@ -108,7 +108,7 @@ export class MapHudModule implements GameModule {
     const goal = quest?.objectives.find((o) => !o.done && !o.optional);
     const region = REGION_BY_ID[world.getRegionAt(p.x, p.z)];
     if (!this.full && window.matchMedia('(max-width: 600px)').matches) {
-      this.info.textContent = `${region.name}\\n${villagers.length} villagers`;
+      this.info.textContent = `${region.name}\n${villagers.length} villagers`;
       return;
     }
     this.info.textContent = [
