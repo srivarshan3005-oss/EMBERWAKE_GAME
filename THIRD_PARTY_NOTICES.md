@@ -26,4 +26,4 @@ EMBERWAKE bundles the following open-source software in its production build. Ot
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
     THE SOFTWARE.
 
-Game art, audio and generated assets are original to this project; see `ASSET_CREDITS.md` and `ASSET_LICENSES.md`. No project-wide license has been declared by the author; add a `LICENSE` file of your choice before public distribution.
+Game art, audio and generated assets are original to this project; see `ASSET_CREDITS.md` and `ASSET_LICENSES.md`. EMBERWAKE's own source code and original assets are released under the MIT License; see the `LICENSE` file at the project root. The third-party notices above (including three.js) remain in force for those components.
