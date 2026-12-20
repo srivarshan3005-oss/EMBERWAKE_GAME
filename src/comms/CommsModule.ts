@@ -214,6 +214,7 @@ export class CommsModule implements GameModule {
 .ew-comms-item{padding:7px 11px;border-left:3px solid var(--k,#fff);background:rgba(7,12,18,.78);border-radius:8px;font:13px/1.4 system-ui;color:#eef6f8;animation:ewcomms .35s ease-out;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .ew-comms-item b{display:block;font:800 10px system-ui;letter-spacing:.14em;color:var(--k,#fff);margin-bottom:2px}
 .ew-comms-item.high{box-shadow:0 0 0 1px var(--k,#fff),0 4px 16px rgba(0,0,0,.4)}
+@media(max-width:600px){.ew-comms-feed{left:8px;bottom:calc(170px + env(safe-area-inset-bottom,0px));max-width:min(54vw,220px);max-height:96px;overflow:hidden;gap:4px}.ew-comms-item{padding:5px 7px;font-size:10px;line-height:1.25;max-height:48px;overflow:hidden}.ew-comms-item b{font-size:8px;margin-bottom:1px}}
 @keyframes ewcomms{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
 .ew-comms-panel{position:absolute;inset:0;z-index:48;display:none;align-items:center;justify-content:center;background:rgba(3,7,12,.88);pointer-events:auto;padding:14px;box-sizing:border-box}
 .ew-comms-box{width:min(720px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;padding:18px;box-sizing:border-box}

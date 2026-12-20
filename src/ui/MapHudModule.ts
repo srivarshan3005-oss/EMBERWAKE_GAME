@@ -1,12 +1,13 @@
 import { CivilizationWorldToken } from '@/civilization/FoundationCivilizationModule';
 import { TRIBE_IDS } from '@/civilization/tribes';
+import { REGION_BY_ID } from '@/shared/regions';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
 
 /** Minimap, full map (N or tap) and tracked objective, all read from live game state. */
 export class MapHudModule implements GameModule {
   readonly id = 'map-hud';
-  readonly dependsOn = ['ui', 'world', 'player', 'input', 'game', 'civilization', 'hud'] as const;
+  readonly dependsOn = ['ui', 'world', 'player', 'input', 'game', 'civilization', 'hud', 'flow'] as const;
   private ctx!: GameContext;
   private box!: HTMLDivElement;
   private canvas!: HTMLCanvasElement;
@@ -50,7 +51,8 @@ export class MapHudModule implements GameModule {
     const phase = services.get(Tokens.Game).phase;
     // Hidden while paused or while another panel holds the controls, so it never covers a menu.
     const player = services.get(Tokens.Player);
-    this.box.hidden = phase !== 'playing' || player.controlsLocked;
+    const battleMode = services.get(Tokens.Flow).session?.mode === 'battleRoyale';
+    this.box.hidden = phase !== 'playing' || player.controlsLocked || battleMode;
     if (this.box.hidden) return;
     if (services.get(Tokens.Input).wasPressed('worldMap')) this.toggle();
     this.wait -= frame.realDt;
@@ -104,6 +106,11 @@ export class MapHudModule implements GameModule {
 
     const quest = system.quests.journal().find((q) => q.status === 'active');
     const goal = quest?.objectives.find((o) => !o.done && !o.optional);
+    const region = REGION_BY_ID[world.getRegionAt(p.x, p.z)];
+    if (!this.full && window.matchMedia('(max-width: 600px)').matches) {
+      this.info.textContent = `${region.name}\\n${villagers.length} villagers`;
+      return;
+    }
     this.info.textContent = [
       `Villagers: ${villagers.length}`,
       quest ? quest.title : 'No active mission',

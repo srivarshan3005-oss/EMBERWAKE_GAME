@@ -85,6 +85,7 @@ export class BattleMapModule implements GameModule {
       return e;
     };
     this.box = mk('div', 'position:absolute;top:50px;right:max(10px,env(safe-area-inset-right,0px));z-index:25;display:none;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none');
+    this.box.className = 'ew-battle-map';
     this.miniSize = Math.round(Math.max(96, Math.min(150, Math.min(window.innerWidth, window.innerHeight) * 0.26)));
     this.mini = mk('canvas', `width:${this.miniSize}px;height:${this.miniSize}px;border-radius:50%;border:2px solid rgba(255,174,102,.75);box-shadow:0 4px 18px #000a;pointer-events:auto;cursor:pointer;touch-action:manipulation;background:#16303f`, this.box);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -98,7 +99,9 @@ export class BattleMapModule implements GameModule {
       this.miniRadius = Math.max(0, Math.min(MINI_RADII.length - 1, this.miniRadius + (e.deltaY > 0 ? 1 : -1)));
     }, { passive: false });
     this.caption = mk('div', 'max-width:190px;text-align:right;font:600 11px/1.35 system-ui;text-shadow:0 1px 4px #000,0 0 8px #000;color:#f3e9d8;pointer-events:none', this.box);
+    this.caption.className = 'ew-battle-map-caption';
     const row = mk('div', 'display:flex;gap:5px;pointer-events:auto', this.box);
+    row.className = 'ew-battle-map-actions';
     const small = (label: string, title: string, run: () => void): void => {
       const b = mk('button', 'min-width:38px;height:36px;border-radius:9px;border:1px solid rgba(255,174,102,.7);background:rgba(14,17,22,.78);color:#fff;font:800 12px system-ui;cursor:pointer;touch-action:manipulation;padding:0 8px', row);
       b.textContent = label;
@@ -128,6 +131,11 @@ export class BattleMapModule implements GameModule {
     this.fullInfo = mk('div', 'position:absolute;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom,0px));padding:8px 12px;border-radius:12px;background:rgba(14,17,22,.82);border:1px solid rgba(255,138,61,.35);font:12px/1.5 system-ui;color:#f3e9d8;pointer-events:none', this.full);
     this.bindFullMap();
 
+    const mobileStyle = document.createElement('style');
+    mobileStyle.textContent = `@media(max-width:600px){.ew-battle-map{top:8px!important;right:8px!important}.ew-battle-map-caption,.ew-battle-map-actions{display:none!important}.ew-battle-map canvas{width:84px!important;height:84px!important}}`;
+    root.appendChild(mobileStyle);
+    this.offs.push(() => mobileStyle.remove());
+
     this.onKey = (e: KeyboardEvent) => {
       if (this.open && (e.code === 'Escape' || e.code === 'KeyY' || e.code === 'KeyM')) {
         e.preventDefault();
@@ -141,7 +149,7 @@ export class BattleMapModule implements GameModule {
 
     this.offs.push(
       ctx.events.on('game:phaseChanged', ({ to }) => {
-        this.box.style.display = to === 'playing' || to === 'paused' ? 'flex' : 'none';
+        this.box.style.display = to === 'playing' && this.bw.matchActive ? 'flex' : 'none';
         if (to !== 'playing' && this.open && to !== 'paused') this.setOpen(false);
       }),
     );
@@ -249,8 +257,10 @@ export class BattleMapModule implements GameModule {
 
   update(frame: FrameInfo): void {
     const phase = this.ctx.services.get(Tokens.Game).phase;
+    const matchVisible = phase === 'playing' && this.bw.matchActive;
+    this.box.style.display = matchVisible ? 'flex' : 'none';
     this.base.step(phase === 'playing' ? 3 : 7);
-    if (phase !== 'playing') return;
+    if (!matchVisible) return;
     const player = this.ctx.services.get(Tokens.Player);
     if (!this.open && this.ctx.services.get(Tokens.Input).wasPressed('worldMap')) this.setOpen(true);
     this.miniTimer -= frame.realDt;

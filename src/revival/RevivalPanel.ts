@@ -56,6 +56,7 @@ export class RevivalPanel {
     this.cut.appendChild(this.cutBody);
     this.cut.addEventListener('click', () => this.advanceCut());
     this.tracker = el('div', 'position:absolute;left:10px;top:76px;z-index:19;max-width:min(300px,62vw);padding:7px 10px;border-radius:10px;background:rgba(12,16,18,.72);border:1px solid #b8e0a055;color:#eef2e8;font-size:12px;line-height:1.4;pointer-events:none;display:none');
+    this.tracker.classList.add('ew-revival-tracker');
     this.trackerText = el('div', '');
     this.tracker.appendChild(this.trackerText);
     if (ctx.services.get(Tokens.Input).isTouch) {
