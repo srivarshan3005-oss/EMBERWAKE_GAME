@@ -967,7 +967,9 @@ export class MultiplayerModule implements GameModule, CoopApi {
       }
       case 'talk': {
         const applied = this.comms()?.applyTalk(action.npcId) ?? false;
-        return { ok: true, detail: applied ? 'friendship grew' : 'they remember you' };
+        return applied
+          ? { ok: true, detail: 'friendship grew' }
+          : { ok: false, detail: 'talk is on cooldown or the villager is unavailable' };
       }
       default: {
         const result = gameplay.perform(targetId, action as GameplayAction, at, { bypassVitals: true });
