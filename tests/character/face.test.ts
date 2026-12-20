@@ -27,6 +27,21 @@ describe('expression targets', () => {
     expect(expressionTarget('surprised').browRaiseL).toBeGreaterThan(0.8);
     expect(expressionTarget('asleep').lidL).toBe(1);
   });
+  it('covers the full required emotion set with distinct, plausible faces', () => {
+    for (const n of ['neutral', 'happy', 'sad', 'angry', 'surprised', 'fearful', 'curious', 'focused', 'tired', 'determined', 'pain', 'relief']) expect(EXPRESSIONS).toContain(n);
+    expect(expressionTarget('fearful').browRaiseL).toBeGreaterThan(0.6);
+    expect(expressionTarget('fearful').browAngleL).toBeLessThan(0);
+    expect(expressionTarget('fearful').lidL).toBe(0);
+    expect(expressionTarget('curious').smile).toBeGreaterThan(0);
+    expect(expressionTarget('determined').browAngleL).toBeGreaterThan(0.3);
+    expect(expressionTarget('relief').smile).toBeGreaterThan(0.2);
+    expect(expressionTarget('relief').lidL).toBeGreaterThan(0.2);
+    const keyOf = (n: (typeof EXPRESSIONS)[number]) => FACE_KEYS.map((k) => expressionTarget(n)[k].toFixed(3)).join(',');
+    expect(new Set(EXPRESSIONS.map(keyOf)).size).toBe(EXPRESSIONS.length);
+  });
+  it('keeps the original nine expression codes stable', () => {
+    expect(EXPRESSIONS.slice(0, 9)).toEqual(['neutral', 'happy', 'sad', 'angry', 'surprised', 'focused', 'tired', 'pain', 'asleep']);
+  });
   it('maps body actions to automatic expressions', () => {
     expect(expressionForAction('death')?.name).toBe('asleep');
     expect(expressionForAction('reaction')?.name).toBe('pain');

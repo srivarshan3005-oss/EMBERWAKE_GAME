@@ -82,7 +82,7 @@ export type VoiceChannel = 'party' | 'near';
 export type MarkerKind = 'resource' | 'danger' | 'camp' | 'help' | 'point';
 export const MARKER_KINDS: readonly MarkerKind[] = ['resource', 'danger', 'camp', 'help', 'point'];
 /** Highest valid facial-expression wire code (the character system defines nine expressions, 0 = neutral). */
-export const MAX_EXPRESSION_CODE = 8;
+export const MAX_EXPRESSION_CODE = 12;
 export const MAX_CHAT_TEXT = 240;
 export const MAX_MARKERS = 24;
 

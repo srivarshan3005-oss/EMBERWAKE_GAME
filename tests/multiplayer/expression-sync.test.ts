@@ -17,7 +17,7 @@ describe('expression wire format', () => {
   it('uses the index of the expression list and stays in step with the protocol limit', () => {
     expect(MAX_EXPRESSION_CODE).toBe(EXPRESSIONS.length - 1);
     EXPRESSIONS.forEach((name, i) => { expect(expressionToWire(name)).toBe(i); expect(expressionFromWire(i)).toBe(i === 0 ? null : name); });
-    for (const bad of [-1, 9, 1.5, NaN, Infinity, '3', null, undefined, {}, []]) expect(expressionFromWire(bad)).toBeNull();
+    for (const bad of [-1, 13, 1.5, NaN, Infinity, '3', null, undefined, {}, []]) expect(expressionFromWire(bad)).toBeNull();
   });
   it('costs nothing when neutral: only non-neutral expressions have a non-zero code', () => {
     expect(expressionToWire('neutral')).toBe(0);
@@ -31,6 +31,8 @@ describe('protocol validation of the optional expression field', () => {
     expect(parseDuoPacket(wire({ ...base, ex: 3 }))).not.toBeNull();
     expect(parseDuoPacket(wire({ ...base, ex: 0 }))).not.toBeNull();
     expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1', ex: 8 }))).not.toBeNull();
+    expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1', ex: 12 }))).not.toBeNull();
+    expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1', ex: 13 }))).toBeNull();
     expect(parseDuoPacket(wire({ ...base, t: 'psnap', pid: 'p1' }))).not.toBeNull();
   });
   it('rejects out-of-range, non-integer and non-numeric expression codes', () => {

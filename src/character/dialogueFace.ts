@@ -26,8 +26,8 @@ export function expressionForDialogue(topic: unknown, bond: unknown): DialogueFa
       if (bond === 'rival') return { name: 'angry', intensity: 0.4 };
       return null;
     case 'time': return { name: 'tired', intensity: 0.35 };
-    case 'mission': return { name: 'focused', intensity: 0.5 };
-    case 'research': return { name: 'happy', intensity: 0.5 };
+    case 'mission': return { name: 'determined', intensity: 0.5 };
+    case 'research': return { name: 'curious', intensity: 0.6 };
     case 'company': return { name: 'happy', intensity: 0.45 };
     default: return null;
   }

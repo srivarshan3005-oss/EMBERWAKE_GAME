@@ -11,7 +11,9 @@
  */
 import type { ActionState } from './animation';
 
-export const EXPRESSIONS = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'focused', 'tired', 'pain', 'asleep'] as const;
+export const EXPRESSIONS = ['neutral', 'happy', 'sad', 'angry', 'surprised', 'focused', 'tired', 'pain', 'asleep',
+  // Appended (never reordered) so existing wire codes 0..8 keep their meaning.
+  'fearful', 'curious', 'determined', 'relief'] as const;
 export type ExpressionName = (typeof EXPRESSIONS)[number];
 
 export interface FacePose {
@@ -43,6 +45,10 @@ export const EXPRESSION_WEIGHTS: Readonly<Record<ExpressionName, Weights>> = {
   tired: { lid: 0.5, browRaise: -0.12, smile: -0.1, browAngle: -0.2 },
   pain: { lid: 0.62, browAngle: -0.55, browRaise: 0.25, mouthOpen: 0.35, smile: -0.5 },
   asleep: { lid: 1 },
+  fearful: { browRaise: 0.85, browAngle: -0.5, mouthOpen: 0.3, smile: -0.35, lid: 0 },
+  curious: { browRaise: 0.35, browAngle: -0.1, smile: 0.2, lid: 0.05 },
+  determined: { browAngle: 0.55, browRaise: -0.15, lid: 0.18, smile: 0.05, cheek: 0.1 },
+  relief: { lid: 0.3, browRaise: 0.1, browAngle: -0.3, smile: 0.35, mouthOpen: 0.12, cheek: 0.2 },
 };
 
 /** Wire code for an expression: its index in EXPRESSIONS (0 = neutral). */
