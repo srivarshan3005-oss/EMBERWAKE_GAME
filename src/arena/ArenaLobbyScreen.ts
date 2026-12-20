@@ -123,13 +123,15 @@ export class ArenaLobbyScreen implements FlowScreen {
     this.preview = createCharacterPreview(outfitColor);
     this.preview.element.style.width = '100%';
     this.preview.element.style.height = '100%';
-    this.preview.setAppearance(parseColor(hero.skin), parseColor(hero.hair));
     const hairStyle = hero.hairStyle === 'long' ? 'long'
       : hero.hairStyle === 'bun' ? 'tied'
       : hero.hairStyle === 'spiky' ? 'swept' : 'short';
     this.preview.setHairStyle(hairStyle);
     this.preview.setAccessory(hero.hairStyle === 'hood' ? 'helmet' : 'none');
     this.preview.setFacePreset(hero.id === 'doran' || hero.id === 'brann' ? 'angular' : hero.id === 'mira' ? 'round' : 'classic');
+    // Apply the hero colours after the legacy style setters, which rebuild appearance data.
+    this.preview.setAppearance(parseColor(hero.skin), parseColor(hero.hair));
+    this.preview.setOutfit(outfitColor);
     const pet = this.h('div', 'ar-pet', companionArt(hero.accent));
     this.stage.append(fig, this.preview.element, pet);
     const name = this.h('div', 'ar-name', `${hero.name.toUpperCase()} <em>${hero.perkName}</em>`);
