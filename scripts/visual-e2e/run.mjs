@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global window, document, requestAnimationFrame, innerWidth, innerHeight, devicePixelRatio */
 // Capture the built game on desktop and touch-emulated mobile.
 // Headless Chromium uses software rendering on GitHub; FPS is diagnostic, not device certification.
 import fs from 'node:fs';
@@ -26,7 +27,7 @@ async function createPage(name, mobile) {
   page.on('console', (m) => {
     if (m.type() === 'error' && !/favicon|WebGL|GPU stall|ReadPixels/i.test(m.text())) errors.push(name + ': ' + m.text().slice(0, 180));
   });
-  await page.addInitScript(({ profileName }) => { try { localStorage.setItem('emberwake.profile.name', profileName); } catch {} }, { profileName: 'Visual-' + name });
+  await page.addInitScript(({ profileName }) => { try { localStorage.setItem('emberwake.profile.name', profileName); } catch { /* local storage may be unavailable in restricted browser contexts */ } }, { profileName: 'Visual-' + name });
   await page.goto(process.env.E2E_URL + '/?debug=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__emberwake && window.__emberwake.services.services.size > 20, null, { timeout: 60_000 });
   await page.addStyleTag({ content: '.ew-debug{display:none!important}' });
