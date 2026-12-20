@@ -14,9 +14,9 @@ if (!process.env.E2E_URL) throw new Error('E2E_URL must point to the production 
 const env = await setup({ withServer: false });
 const errors = [];
 const captures = [];
-async function createPage(name, mobile) {
+async function createPage(name, mobile, viewportOverride = null) {
   const context = await env.browser.newContext({
-    viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 },
+    viewport: viewportOverride ?? (mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 }),
     deviceScaleFactor: mobile ? 2.75 : 1,
     isMobile: mobile,
     hasTouch: mobile,
@@ -109,11 +109,16 @@ try {
   await enterSurvival(mobile.page, 'mobile-portrait');
   captures.push(await measure(mobile.page, 'mobile-portrait-390x844'));
   await mobile.page.screenshot({ path: path.join(out, 'mobile-portrait-gameplay.png') });
-  await mobile.page.setViewportSize({ width: 844, height: 390 });
-  await wait(1000);
-  await mobile.page.screenshot({ path: path.join(out, 'mobile-landscape-gameplay.png') });
-  captures.push(await measure(mobile.page, 'mobile-landscape-844x390'));
   await mobile.context.close();
+
+  // Launch a fresh landscape-emulated context rather than resizing a page that
+  // may have entered the Fullscreen API during gameplay.
+  const landscape = await createPage('mobile-landscape', true, { width: 844, height: 390 });
+  await landscape.page.waitForSelector('.ar-lobby');
+  await enterSurvival(landscape.page, 'mobile-landscape');
+  await landscape.page.screenshot({ path: path.join(out, 'mobile-landscape-gameplay.png') });
+  captures.push(await measure(landscape.page, 'mobile-landscape-844x390'));
+  await landscape.context.close();
 
   const badLayouts = captures.filter((x) => x.horizontalOverflow > 1 || x.touchButtonsOutsideViewport > 0 || x.overlappingTouchButtonPairs > 0);
   fs.writeFileSync(path.join(out, 'metrics.json'), JSON.stringify({ captures, pageErrors: errors, badLayouts }, null, 2) + '\n');
