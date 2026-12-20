@@ -29,13 +29,13 @@ export function toGameplayInteractable(
       id: `gameplay:${target.id}`,
       position: target.position,
       radius: 3.5,
-      prompt: `Gather ${target.label}`,
+      prompt: `${target.verb ?? 'Gather'} ${target.label}${target.needsTool ? ` (needs ${target.needsTool})` : ''}`,
       priority: 3,
       onInteract: () => {
         const result = perform(target.id, { type: 'gather' });
         const message = result.ok
           ? (result.detail === 'depleted' ? `${target.label} gathered.` : `Collected from ${target.label}.`)
-          : `Cannot gather: ${result.reason.replace(/_/g, ' ')}.`;
+          : (result.reason === 'wrong_tool' && target.needsTool ? `You need ${target.needsTool === 'axe' ? 'an axe' : 'a ' + target.needsTool} for the ${target.label}.` : `Cannot gather: ${result.reason.replace(/_/g, ' ')}.`);
         notify(message, result.ok ? 'success' : 'warning');
       },
     };

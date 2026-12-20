@@ -55,6 +55,10 @@ export interface Interactable {
   position: Vec3;
   /** Action types that can meaningfully be attempted now. */
   actions: GameplayAction['type'][];
+  /** Resource nodes only: the player's verb for this node ("Chop", "Mine"), set when a tool is needed. */
+  verb?: string;
+  /** Resource nodes only: the tool the player still lacks (missing or too low a tier), e.g. "axe". */
+  needsTool?: string;
 }
 
 export interface GameplayStats {
@@ -341,7 +345,14 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
   const getInteractables = (pos: Vec3, radius = INTERACT_RANGE): Interactable[] => {
     const out: Interactable[] = [];
     for (const n of resources.getNodesNear(pos, Math.min(radius, GATHER_RANGE * 2))) {
-      out.push({ id: n.id, kind: 'resource', label: resources.getDef(n.defId).name, position: n.position, actions: ['gather'] });
+      const def = resources.getDef(n.defId);
+      const target: Interactable = { id: n.id, kind: 'resource', label: def.name, position: n.position, actions: ['gather'] };
+      if (def.tool) {
+        target.verb = def.tool.kind === 'axe' ? 'Chop' : def.tool.kind === 'pickaxe' ? 'Mine' : 'Gather';
+        const best = inventory.findBestTool(def.tool.kind);
+        if (!best || best.tier < def.tool.minTier) target.needsTool = def.tool.minTier > 1 ? `tier ${def.tool.minTier} ${def.tool.kind}` : def.tool.kind;
+      }
+      out.push(target);
     }
     for (const s of construction.getStructuresNear(pos, radius)) {
       const bp = construction.getBlueprint(s.blueprintId);

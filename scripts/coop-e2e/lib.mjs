@@ -8,6 +8,8 @@ try { pw = await import('playwright'); } catch { console.error('The `playwright`
 export const chromium = pw.chromium;
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export const results = [];
+// Any failed check makes the process exit non-zero, so CI and `node tNN.mjs` can catch regressions.
+process.on('exit', (code) => { if (code === 0 && results.some((r) => !r.ok)) process.exitCode = 1; });
 export function check(name, ok, detail = '') { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); }
 export async function setup({ withServer = true } = {}) {
   const base = (process.env.E2E_URL ?? '').replace(/\/$/, '');
