@@ -1,0 +1,57 @@
+name: Browser gameplay and co-op E2E
+on:
+  push:
+    branches:
+      - work/avatar-expressions-mobile-qa-20261220
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gameplay:
+    name: Real-gameplay browser scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build production game
+        run: npm run build
+      - name: Install Playwright without changing the lockfile
+        run: npm install --no-save --no-package-lock playwright
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run all single-player, Arena, mobile and layout scenarios
+        run: |
+          set -o pipefail
+          npm run test:gameplay 2>&1 | tee gameplay-e2e.log
+  cooperative:
+    name: Co-op browser scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build production game
+        run: npm run build
+      - name: Install Playwright without changing the lockfile
+        run: npm install --no-save --no-package-lock playwright
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run all co-op scenarios
+        run: |
+          set -o pipefail
+          npm run test:coop-e2e 2>&1 | tee coop-e2e.log
