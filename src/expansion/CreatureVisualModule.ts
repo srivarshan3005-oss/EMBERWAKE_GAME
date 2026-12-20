@@ -19,6 +19,7 @@ interface ActorVisual {
   last: THREE.Vector3;
   speed: number;
   animate?: (dt: number, speed: number) => void;
+  dispose?: () => void;
 }
 
 /** Procedural in-world villagers and wildlife; the simulation remains authoritative and saveable. */
@@ -82,7 +83,7 @@ export class CreatureVisualModule implements GameModule {
       if (target) visual.speed = Math.min(2.5, Math.hypot(target.x - villager.position.x, target.z - villager.position.z) > 0.8 ? 1.3 : 0.15);
       else visual.speed = villager.activity?.type === 'idle' ? 0.05 : 0.18;
     }
-    for (const [id, visual] of this.villagers) if (!live.has(id)) { this.root.remove(visual.group); disposeActor(visual.group); this.villagers.delete(id); }
+    for (const [id, visual] of this.villagers) if (!live.has(id)) { this.root.remove(visual.group); disposeActor(visual); this.villagers.delete(id); }
   }
 
   private syncAnimals(world: WorldSystem, views: AnimalView[], x: number, z: number, dt: number): void {
@@ -102,7 +103,7 @@ export class CreatureVisualModule implements GameModule {
       visual.speed = animal.state === 'flee' || animal.state === 'hunt' || animal.state === 'migrate' ? 2.1 : animal.state === 'graze' || animal.state === 'drink' ? 0.35 : 0.08;
       visual.group.scale.setScalar(animal.scale);
     }
-    for (const [id, visual] of this.animals) if (!live.has(id)) { this.root.remove(visual.group); disposeActor(visual.group); this.animals.delete(id); }
+    for (const [id, visual] of this.animals) if (!live.has(id)) { this.root.remove(visual.group); disposeActor(visual); this.animals.delete(id); }
   }
 
   private setTarget(visual: ActorVisual, pos: { x: number; y: number; z: number }, dt: number): void {
@@ -115,7 +116,7 @@ export class CreatureVisualModule implements GameModule {
 
   dispose(): void {
     this.ctx.render.scene.remove(this.root);
-    for (const visual of [...this.villagers.values(), ...this.animals.values()]) disposeActor(visual.group);
+    for (const visual of [...this.villagers.values(), ...this.animals.values()]) disposeActor(visual);
     this.villagers.clear(); this.animals.clear();
   }
 }
@@ -167,6 +168,7 @@ function makeNamedHumanoid(v: Villager, look: NonNullable<ReturnType<typeof look
   avatar.setFacePreset(seed % 3 === 0 ? 'round' : seed % 3 === 1 ? 'classic' : 'angular');
   const visual = actor(avatar.group, v.position, []);
   visual.animate = (dt, speed) => avatar.animate(dt, speed, true, false);
+  visual.dispose = () => avatar.dispose();
   visual.group.userData.villagerName = v.name;
   visual.group.userData.villagerJob = v.job;
   return visual;
@@ -226,8 +228,9 @@ function actor(group: THREE.Group, pos: { x: number; y: number; z: number }, leg
 function addMesh(group: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh;
 }
-function disposeActor(group: THREE.Group): void {
-  group.traverse((node: THREE.Object3D) => { if (node instanceof THREE.Mesh) { node.geometry.dispose(); const mats = Array.isArray(node.material) ? node.material : [node.material]; for (const m of mats) m.dispose(); } });
+function disposeActor(visual: ActorVisual): void {
+  if (visual.dispose) { visual.dispose(); return; }
+  visual.group.traverse((node: THREE.Object3D) => { if (node instanceof THREE.Mesh) { node.geometry.dispose(); const mats = Array.isArray(node.material) ? node.material : [node.material]; for (const m of mats) m.dispose(); } });
 }
 function hash(value: string): number { let h = 2166136261; for (let i = 0; i < value.length; i++) h = Math.imul(h ^ value.charCodeAt(i), 16777619); return h >>> 0; }
 function lerpAngle(a: number, b: number, t: number): number { let d = (b - a + Math.PI) % (Math.PI * 2) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
