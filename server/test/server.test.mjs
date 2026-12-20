@@ -3,7 +3,10 @@ import { after, before, describe, it } from 'node:test';
 import http from 'node:http';
 import net from 'node:net';
 import crypto from 'node:crypto';
-import { createEmberwakeServer } from '../lib/server.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createEmberwakeServer, readOptionsFromEnv } from '../lib/server.mjs';
 import { acceptKey, connectClient, encodeFrame } from '../lib/ws.mjs';
 import { ProfileStore, normalizeFriendCode } from '../lib/profiles.mjs';
 
@@ -37,6 +40,32 @@ class TestClient {
   close() { this.conn.terminate(); }
 }
 
+describe('ProfileStore persistence hardening', () => {
+  it('ignores malformed persisted credentials without crashing authentication', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'emberwake-profiles-'));
+    const file = path.join(dir, 'profiles.json');
+    try {
+      fs.writeFileSync(file, JSON.stringify({ schema: 1, profiles: [
+        { id: '0123456789abcdef', secretHash: 'short-hash', friendCode: 'ABCD-EFGH', name: 'Broken' },
+        { id: 'fedcba9876543210', secretHash: 'a'.repeat(64), friendCode: 'WXYZ-2345', name: 'Valid' },
+      ] }));
+      const store = new ProfileStore({ file });
+      assert.equal(store.profiles.size, 1);
+      assert.equal(store.get('0123456789abcdef'), null);
+      assert.equal(store.get('fedcba9876543210').name, 'Valid');
+      assert.deepEqual(store.authenticate({ profileId: 'fedcba9876543210', secret: 'wrong' }), { ok: false, code: 'bad_credentials' });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects an invalid in-memory credential hash safely', () => {
+    const store = new ProfileStore();
+    store.profiles.set('0123456789abcdef', { id: '0123456789abcdef', secretHash: 'bad', friendCode: 'ABCD-EFGH' });
+    assert.deepEqual(store.authenticate({ profileId: '0123456789abcdef', secret: 'anything' }), { ok: false, code: 'bad_credentials' });
+  });
+});
+
 describe('EMBERWAKE cooperative server', () => {
   let app; let url; let port; const clients = [];
   const open = async (opts) => { const c = await TestClient.open(url, opts); clients.push(c); return c; };
@@ -54,6 +83,20 @@ describe('EMBERWAKE cooperative server', () => {
     });
     assert.equal(body.ok, true);
     assert.equal(body.service, 'emberwake-server');
+  });
+
+  it('uses a fail-closed browser-origin allow-list by default', async () => {
+    const defaults = readOptionsFromEnv({});
+    assert.ok(defaults.allowedOrigins.includes('https://srivarshan3005-oss.github.io'));
+    assert.ok(defaults.allowedOrigins.includes('http://localhost:5173'));
+    const guarded = createEmberwakeServer({ port: 0, host: '127.0.0.1', dataDir: null });
+    const p = await guarded.listen();
+    await assert.rejects(connectClient(`ws://127.0.0.1:${p}/ws`, { origin: 'https://untrusted.example' }), /403/);
+    const allowed = await connectClient(`ws://127.0.0.1:${p}/ws`, { origin: 'https://srivarshan3005-oss.github.io' });
+    allowed.terminate();
+    const noOrigin = await connectClient(`ws://127.0.0.1:${p}/ws`);
+    noOrigin.terminate();
+    await guarded.close();
   });
 
   it('rejects a bad websocket handshake and honors the origin allow-list', async () => {

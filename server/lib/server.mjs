@@ -13,6 +13,11 @@ export const SERVER_VERSION = '1.0.0';
 export const PROTOCOL = 1;
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const DEFAULT_ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+const DEFAULT_ALLOWED_ORIGINS = Object.freeze([
+  'https://srivarshan3005-oss.github.io',
+  'http://localhost:5173', 'http://127.0.0.1:5173',
+  'http://localhost:4173', 'http://127.0.0.1:4173',
+]);
 
 export const LIMITS = Object.freeze({
   maxFrame: 64 * 1024,
@@ -43,7 +48,7 @@ export function readOptionsFromEnv(env = process.env) {
     port: Number(env.PORT ?? env.EMBERWAKE_PORT ?? 8787),
     host: env.EMBERWAKE_HOST ?? '0.0.0.0',
     dataDir: env.EMBERWAKE_DATA_DIR ?? path.resolve(process.cwd(), 'server', 'data'),
-    allowedOrigins: parseList(env.EMBERWAKE_ALLOWED_ORIGINS),
+    allowedOrigins: env.EMBERWAKE_ALLOWED_ORIGINS === undefined ? [...DEFAULT_ALLOWED_ORIGINS] : parseList(env.EMBERWAKE_ALLOWED_ORIGINS),
     maxConnectionsPerIp: Number(env.EMBERWAKE_MAX_CONN_PER_IP ?? 30),
     trustProxy: env.EMBERWAKE_TRUST_PROXY === '1',
     tlsCert: env.EMBERWAKE_TLS_CERT, tlsKey: env.EMBERWAKE_TLS_KEY,
@@ -72,7 +77,7 @@ const isId = (v) => typeof v === 'string' && /^[a-f0-9]{8,64}$/.test(v);
  */
 export function createEmberwakeServer(options = {}) {
   const cfg = {
-    port: 8787, host: '127.0.0.1', dataDir: null, allowedOrigins: [], maxConnectionsPerIp: 30, trustProxy: false,
+    port: 8787, host: '127.0.0.1', dataDir: null, allowedOrigins: [...DEFAULT_ALLOWED_ORIGINS], maxConnectionsPerIp: 30, trustProxy: false,
     iceServers: DEFAULT_ICE, newProfilesPerIpPerHour: LIMITS.newProfilesPerIpPerHour, resumeGraceMs: 60_000, hostGraceMs: 60_000, heartbeatMs: 25_000, silentMs: 70_000,
     ...options,
   };
@@ -103,8 +108,10 @@ export function createEmberwakeServer(options = {}) {
     : http.createServer(httpHandler);
 
   const originAllowed = (origin) => {
-    if (!cfg.allowedOrigins.length || cfg.allowedOrigins.includes('*')) return true;
-    if (!origin) return true; // non-browser clients
+    // Origin is a browser boundary, not authentication. Non-browser clients may
+    // omit it, but browser origins fail closed unless explicitly allow-listed.
+    if (!origin) return true;
+    if (cfg.allowedOrigins.includes('*')) return true;
     return cfg.allowedOrigins.includes(origin);
   };
 

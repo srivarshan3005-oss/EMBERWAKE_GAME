@@ -11,7 +11,8 @@ const port = await app.listen().catch((err) => {
 const scheme = options.tlsCert && options.tlsKey ? 'wss' : 'ws';
 console.log(`[emberwake-server] v${SERVER_VERSION} listening on ${scheme}://${options.host === '0.0.0.0' ? 'localhost' : options.host}:${port}/ws`);
 console.log(`[emberwake-server] profile data: ${options.dataDir}`);
-if (!options.allowedOrigins.length) console.log('[emberwake-server] origin check: any origin allowed (set EMBERWAKE_ALLOWED_ORIGINS to restrict).');
+if (options.allowedOrigins.includes('*')) console.log('[emberwake-server] WARNING: wildcard browser origins are enabled.');
+else console.log(`[emberwake-server] allowed browser origins: ${options.allowedOrigins.join(', ') || '(none; browser clients denied)'}`);
 
 const shutdown = async () => { await app.close(); process.exit(0); };
 process.on('SIGINT', shutdown);
