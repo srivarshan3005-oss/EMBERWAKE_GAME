@@ -1,0 +1,51 @@
+name: Visual and performance QA
+on:
+  push:
+    branches:
+      - work/avatar-expressions-mobile-qa-20261220
+    paths:
+      - '.github/workflows/visual-e2e.yml'
+      - 'scripts/visual-e2e/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    name: Desktop and touch-mobile visual QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build production game
+        run: npm run build
+      - name: Install Playwright without changing the lockfile
+        run: npm install --no-save --no-package-lock playwright
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Start production preview
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat preview.log
+          exit 1
+      - name: Capture desktop and mobile gameplay visuals and metrics
+        run: E2E_URL=http://127.0.0.1:4173 node scripts/visual-e2e/run.mjs
+      - name: Upload screenshots and performance metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emberwake-visual-qa
+          path: artifacts/visual/
+          if-no-files-found: error
+          retention-days: 7

@@ -3,6 +3,14 @@ on:
   push:
     branches:
       - work/avatar-expressions-mobile-qa-20261220
+    paths:
+      - 'src/**'
+      - 'server/**'
+      - 'tests/**'
+      - 'scripts/gameplay-e2e/**'
+      - 'scripts/coop-e2e/**'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 permissions:
   contents: read
