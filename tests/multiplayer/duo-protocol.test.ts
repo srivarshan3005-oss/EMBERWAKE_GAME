@@ -39,6 +39,17 @@ describe('EMBERWAKE Duo protocol', () => {
     expect(parseDuoPacket(JSON.stringify({ v: 1, t: 'snapshot', seq: 2, ...snapshot, x: NaN }))).toBeNull();
   });
 
+  it('accepts optional backward-compatible expression fields in player snapshots', () => {
+    const snapshot = { x: 1, y: 0.4, z: -2, yaw: Math.PI, speed: 4, grounded: true, sprinting: true, crouched: false };
+    expect(parseDuoPacket(JSON.stringify({ v: 1, t: 'snapshot', seq: 3, ...snapshot, expression: 'fearful' }))).toMatchObject({ t: 'snapshot', expression: 'fearful' });
+    expect(parseDuoPacket(JSON.stringify({ v: 1, t: 'psnap', pid: 'peer-bbbbbb', seq: 3, ...snapshot, expression: 'curious' }))).toMatchObject({ t: 'psnap', expression: 'curious' });
+    expect(parseDuoPacket(JSON.stringify({ v: 1, t: 'snapshot', seq: 4, ...snapshot, expression: 'unknown' }))).toBeNull();
+    expect(isRemoteSnapshot({ ...snapshot, expression: 'relief' })).toBe(true);
+    expect(isRemoteSnapshot({ ...snapshot, expression: 'unknown' })).toBe(false);
+    // Older clients that do not send the optional field remain valid.
+    expect(parseDuoPacket(JSON.stringify({ v: 1, t: 'snapshot', seq: 5, ...snapshot }))).toMatchObject({ t: 'snapshot', seq: 5 });
+  });
+
   it('validates supported shared actions and rejects unexpected fields', () => {
     expect(isSharedAction({ type: 'gather' })).toBe(true);
     expect(isSharedAction({ type: 'plant', cropId: 'millet' })).toBe(true);

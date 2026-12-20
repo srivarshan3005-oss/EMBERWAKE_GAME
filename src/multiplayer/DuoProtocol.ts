@@ -1,5 +1,7 @@
 import { parseCommsMessage, type CommsMessage } from '@/comms/types';
 import { parseMissionList, type MissionWire } from './coop/CoopMissions';
+import { isFaceExpression } from '@/character/face';
+import type { FaceExpression } from '@/character/face';
 
 export const DUO_PROTOCOL_VERSION = 1;
 export const MAX_SIGNAL_TEXT = 64_000;
@@ -86,7 +88,7 @@ export interface ManualSignal {
 export type DuoPacket =
   | { v: 1; t: 'hello'; peerId: string; name: string; outfitColor: number; seed: number; coop?: number; voice?: boolean }
   | { v: 1; t: 'world-start'; seed: number }
-  | { v: 1; t: 'snapshot'; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean }
+  | { v: 1; t: 'snapshot'; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean; expression?: FaceExpression }
   | { v: 1; t: 'ping'; stamp: number }
   | { v: 1; t: 'pong'; stamp: number }
   | { v: 1; t: 'bye' }
@@ -95,7 +97,7 @@ export type DuoPacket =
   | { v: 1; t: 'shared-state-chunk'; transferId: string; revision: number; index: number; total: number; data: string }
   // ---- Co-op layer (all additive; unknown packet types are ignored by older peers) ----
   | { v: 1; t: 'roster'; hostId: string; players: RosterEntry[] }
-  | { v: 1; t: 'psnap'; pid: string; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean }
+  | { v: 1; t: 'psnap'; pid: string; seq: number; x: number; y: number; z: number; yaw: number; speed: number; grounded: boolean; sprinting: boolean; crouched: boolean; expression?: FaceExpression }
   | { v: 1; t: 'chat'; text: string; from?: string; name?: string; ts?: number }
   | { v: 1; t: 'comm'; msg: CommsMessage }
   | { v: 1; t: 'marker'; op: 'add'; marker: MarkerWire }
@@ -117,6 +119,7 @@ export interface RemoteSnapshot {
   readonly grounded: boolean;
   readonly sprinting: boolean;
   readonly crouched: boolean;
+  readonly expression?: FaceExpression;
 }
 
 export function encodeManualSignal(type: 'offer' | 'answer', sdp: string): string {
@@ -166,6 +169,7 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
         && isFiniteRange(value.z, -100_000, 100_000) && isFiniteRange(value.yaw, -1000, 1000)
         && isFiniteRange(value.speed, 0, 30) && typeof value.grounded === 'boolean'
         && typeof value.sprinting === 'boolean' && typeof value.crouched === 'boolean'
+        && (value.expression === undefined || isFaceExpression(value.expression))
         ? value as unknown as DuoPacket : null;
     case 'chat':
       return typeof value.text === 'string' && value.text.length > 0 && value.text.length <= MAX_CHAT_TEXT
@@ -209,6 +213,7 @@ export function parseDuoPacket(raw: unknown): DuoPacket | null {
         && isFiniteRange(value.z, -100_000, 100_000) && isFiniteRange(value.yaw, -1000, 1000)
         && isFiniteRange(value.speed, 0, 30) && typeof value.grounded === 'boolean'
         && typeof value.sprinting === 'boolean' && typeof value.crouched === 'boolean'
+        && (value.expression === undefined || isFaceExpression(value.expression))
         ? value as unknown as DuoPacket : null;
     case 'ping':
     case 'pong':
@@ -276,7 +281,8 @@ export function isRemoteSnapshot(value: unknown): value is RemoteSnapshot {
     && isFiniteRange(value.speed, 0, 30)
     && typeof value.grounded === 'boolean'
     && typeof value.sprinting === 'boolean'
-    && typeof value.crouched === 'boolean';
+    && typeof value.crouched === 'boolean'
+    && (value.expression === undefined || isFaceExpression(value.expression));
 }
 
 /** Verify a requested interaction position is close to the most recent replicated avatar position. */

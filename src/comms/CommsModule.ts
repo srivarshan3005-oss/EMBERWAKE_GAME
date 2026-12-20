@@ -16,6 +16,8 @@ declare module '@/shared/events' {
     /** Emitted by any system that revives or recruits a person (e.g. a future revival mechanic). */
     'humanity:revived': { npcId?: string; name?: string };
     'comms:openLog': Record<string, never>;
+    /** Topic of the NPC line currently being presented, used for the player's contextual reaction. */
+    'comms:npcDialogue': { villagerId: string; topic: string };
   }
 }
 
@@ -179,6 +181,8 @@ export class CommsModule implements GameModule {
     const n = (this.pick.get(v.id) ?? 0) + 1;
     this.pick.set(v.id, n);
     const lines = conversation(dv, dw, n + Math.floor(world.clock.hour));
+    const expressiveLine = lines.find((line) => line.topic === 'mission' || line.topic === 'research') ?? lines[0];
+    if (expressiveLine) this.ctx.events.emit('comms:npcDialogue', { villagerId: v.id, topic: expressiveLine.topic });
     lines.forEach((line, i) => {
       setTimeout(() => this.post({ kind: 'npc', title: v.name, text: line.text, source: v.name, priority: 'normal' }, { broadcast: false }), i * 900);
     });

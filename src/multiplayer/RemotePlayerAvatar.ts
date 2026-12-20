@@ -44,6 +44,7 @@ export class RemotePlayerAvatar {
 
   setSnapshot(snapshot: RemoteSnapshot): void {
     if (!this.target) this.group.position.set(snapshot.x, snapshot.y, snapshot.z);
+    if (snapshot.expression) this.avatar.setExpression(snapshot.expression);
     this.target = snapshot;
   }
 

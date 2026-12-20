@@ -5,7 +5,7 @@ import { CivilizationWorldToken, SettlementStockpileToken } from '@/civilization
 import { FrontierBuildToken, type VoxelKind } from '@/expansion/FrontierBuildModule';
 import { WorldStreamingToken } from '@/world/WorldModule';
 import type { WorldService } from '@/world/WorldService';
-import type { PlayerController } from '@/player/PlayerModule';
+import { PlayerAvatarToken, type PlayerController } from '@/player/PlayerModule';
 import { REGIONS } from '@/shared/regions';
 import type { FrameInfo, GameContext, GameModule } from '@/shared/contracts/module';
 import type { GamePhase, Vec3 } from '@/shared/types';
@@ -625,8 +625,8 @@ export class MultiplayerModule implements GameModule, CoopApi {
         r.snapshotAt = performance.now();
         this.showAvatar(r)?.setSnapshot(packet);
         if (host) {
-          const { seq, x, y, z, yaw, speed, grounded, sprinting, crouched } = packet;
-          this.net.broadcast({ v: 1, t: 'psnap', pid: peer.id, seq, x, y, z, yaw, speed, grounded, sprinting, crouched }, peer.id);
+          const { seq, x, y, z, yaw, speed, grounded, sprinting, crouched, expression } = packet;
+          this.net.broadcast({ v: 1, t: 'psnap', pid: peer.id, seq, x, y, z, yaw, speed, grounded, sprinting, crouched, expression }, peer.id);
         }
         break;
       }
@@ -636,7 +636,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
         const r = this.remoteFor({ id: packet.pid, name: known?.name ?? 'Wayfarer', color: known?.color ?? 0x46534d });
         if (packet.seq <= r.lastSeq) return;
         r.lastSeq = packet.seq;
-        const snap: RemoteSnapshot = { x: packet.x, y: packet.y, z: packet.z, yaw: packet.yaw, speed: packet.speed, grounded: packet.grounded, sprinting: packet.sprinting, crouched: packet.crouched };
+        const snap: RemoteSnapshot = { x: packet.x, y: packet.y, z: packet.z, yaw: packet.yaw, speed: packet.speed, grounded: packet.grounded, sprinting: packet.sprinting, crouched: packet.crouched, expression: packet.expression };
         r.snapshot = snap;
         r.snapshotAt = performance.now();
         this.showAvatar(r)?.setSnapshot(snap);
@@ -1195,6 +1195,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     const packet: DuoPacket = {
       v: 1, t: 'snapshot', seq: ++this.sequence, x: s.position.x, y: s.position.y, z: s.position.z, yaw: s.yaw,
       speed: Math.hypot(s.velocity.x, s.velocity.z), grounded: s.grounded, sprinting: s.sprinting, crouched: player.motor.crouched,
+      expression: this.ctx.services.get(PlayerAvatarToken).currentExpression,
     };
     if (this.net.role === 'host') this.net.broadcast(packet); else this.net.sendToHost(packet);
   }

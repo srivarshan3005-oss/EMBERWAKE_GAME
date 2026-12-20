@@ -5,6 +5,9 @@ import { CivilizationWorldToken } from '@/civilization/FoundationCivilizationMod
 import type { WorldSystem } from '@/civilization/world';
 import type { Villager } from '@/civilization/types';
 import { lookFor } from '@/revival/look';
+import { PlayerAvatar } from '@/player/PlayerAvatar';
+import { appearanceFromSeed, EYE_COLORS, HAIR_COLORS, SKIN_TONES } from '@/character/appearance';
+import type { CharacterAppearance, OutfitStyle } from '@/character/appearance';
 import type { AnimalView } from '@/civilization/wildlife';
 
 interface ActorVisual {
@@ -15,6 +18,7 @@ interface ActorVisual {
   legs: THREE.Object3D[];
   last: THREE.Vector3;
   speed: number;
+  animate?: (dt: number, speed: number) => void;
 }
 
 /** Procedural in-world villagers and wildlife; the simulation remains authoritative and saveable. */
@@ -57,7 +61,8 @@ export class CreatureVisualModule implements GameModule {
       }
       visual.phase += dt * (2.2 + visual.speed * 3.6);
       const swing = Math.sin(visual.phase) * Math.min(0.55, visual.speed * 0.32);
-      visual.legs.forEach((leg, i) => { leg.rotation.x = i % 2 === 0 ? swing : -swing; });
+      if (visual.animate) visual.animate(dt, visual.speed);
+      else visual.legs.forEach((leg, i) => { leg.rotation.x = i % 2 === 0 ? swing : -swing; });
     }
   }
 
@@ -116,30 +121,79 @@ export class CreatureVisualModule implements GameModule {
 }
 
 function makeHumanoid(v: Villager): ActorVisual {
-  const group = new THREE.Group();
   const seed = hash(v.id);
   const look = lookFor(v.storyId);
-  const tunic = new THREE.MeshStandardMaterial({ color: look ? look.outfit : [0x9a5434, 0x557b78, 0x887044, 0x6b638f, 0x8a5d6c][seed % 5], roughness: 0.92 });
-  const skin = new THREE.MeshStandardMaterial({ color: look ? look.skin : 0xc9906a, roughness: 0.95 });
-  const hair = new THREE.MeshStandardMaterial({ color: look ? look.hair : [0x33261f, 0x5b4030, 0x1d2429][(seed >>> 3) % 3], roughness: 1 });
-  const trim = new THREE.MeshStandardMaterial({ color: look ? look.accent : 0x887044, roughness: 0.9 });
-  const b = look?.build ?? 1;
-  addMesh(group, new THREE.BoxGeometry(0.5 * b, 0.67, 0.3 * b), tunic, 0, 1.0, 0);
-  if (look) addMesh(group, new THREE.BoxGeometry(0.52 * b, 0.08, 0.32 * b), trim, 0, 0.72, 0);
+  if (look) return makeNamedHumanoid(v, look, seed);
+  const group = new THREE.Group();
+  const tunic = new THREE.MeshStandardMaterial({ color: [0x9a5434, 0x557b78, 0x887044, 0x6b638f, 0x8a5d6c][seed % 5] ?? 0x9a5434, roughness: 0.92 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xc9906a, roughness: 0.95 });
+  const hair = new THREE.MeshStandardMaterial({ color: [0x33261f, 0x5b4030, 0x1d2429][(seed >>> 3) % 3] ?? 0x33261f, roughness: 1 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x887044, roughness: 0.9 });
+  addMesh(group, new THREE.BoxGeometry(0.5, 0.67, 0.3), tunic, 0, 1.0, 0);
+  addMesh(group, new THREE.BoxGeometry(0.52, 0.08, 0.32), trim, 0, 0.72, 0);
   addMesh(group, new THREE.IcosahedronGeometry(0.19, 1), skin, 0, 1.55, 0);
-  const style = look?.hairStyle ?? 'short';
+  const style = (['short', 'long', 'tied', 'cropped', 'curly', 'bald'] as const)[(seed >>> 7) % 6] ?? 'short';
   if (style !== 'bald') addMesh(group, new THREE.BoxGeometry(0.38, style === 'cropped' ? 0.08 : 0.13, 0.36), hair, 0, 1.71, 0);
   if (style === 'long' || style === 'tied') addMesh(group, new THREE.BoxGeometry(0.3, 0.3, 0.1), hair, 0, 1.5, 0.17);
   if (style === 'curly') addMesh(group, new THREE.IcosahedronGeometry(0.24, 0), hair, 0, 1.68, 0);
   const legs: THREE.Object3D[] = [];
   for (const side of [-1, 1]) {
-    const leg = addMesh(group, new THREE.BoxGeometry(0.19, 0.62, 0.2), look ? trim : hair, side * 0.13, 0.48, 0);
+    const leg = addMesh(group, new THREE.BoxGeometry(0.19, 0.62, 0.2), trim, side * 0.13, 0.48, 0);
     leg.geometry.translate(0, -0.31, 0); leg.position.y = 0.78; legs.push(leg);
     const arm = addMesh(group, new THREE.BoxGeometry(0.14, 0.58, 0.15), skin, side * 0.34, 1.05, 0);
     arm.rotation.z = side * -0.08;
   }
-  if (look) group.scale.setScalar(look.height);
   return actor(group, v.position, legs);
+}
+
+
+/** Named revived survivors use the same articulated, customisable avatar system as the player. */
+function makeNamedHumanoid(v: Villager, look: NonNullable<ReturnType<typeof lookFor>>, seed: number): ActorVisual {
+  const avatar = new PlayerAvatar();
+  const generated = appearanceFromSeed(seed, v.name);
+  const appearance: CharacterAppearance = {
+    ...generated,
+    skinTone: nearestPaletteIndex(look.skin, SKIN_TONES),
+    hairColor: nearestPaletteIndex(look.hair, HAIR_COLORS),
+    eyeColor: seed % EYE_COLORS.length,
+    hairStyle: look.hairStyle === 'curly' ? 'short' : look.hairStyle,
+    height: look.height,
+    build: look.build,
+    outfitColor: look.outfit,
+    outfit: outfitForJob(v.job),
+    backpack: seed % 3 !== 0,
+  };
+  avatar.setAppearance(appearance);
+  avatar.setFacePreset(seed % 3 === 0 ? 'round' : seed % 3 === 1 ? 'classic' : 'angular');
+  const visual = actor(avatar.group, v.position, []);
+  visual.animate = (dt, speed) => avatar.animate(dt, speed, true, false);
+  visual.group.userData.villagerName = v.name;
+  visual.group.userData.villagerJob = v.job;
+  return visual;
+}
+
+function nearestPaletteIndex(color: number, palette: readonly number[]): number {
+  const r = (color >> 16) & 255;
+  const g = (color >> 8) & 255;
+  const b = color & 255;
+  let best = 0;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < palette.length; i++) {
+    const candidate = palette[i] ?? 0;
+    const dr = r - ((candidate >> 16) & 255);
+    const dg = g - ((candidate >> 8) & 255);
+    const db = b - (candidate & 255);
+    const distance = dr * dr + dg * dg + db * db;
+    if (distance < bestDistance) { bestDistance = distance; best = i; }
+  }
+  return best;
+}
+
+function outfitForJob(job: Villager['job']): OutfitStyle {
+  if (job === 'builder' || job === 'craftsman') return 'smith';
+  if (job === 'healer') return 'scholar';
+  if (job === 'hunter') return 'ranger';
+  return 'field';
 }
 
 function makeAnimal(view: AnimalView, speciesName: string, diet: string): ActorVisual {

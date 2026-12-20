@@ -8,10 +8,8 @@ type TouchBinding = { code: string; label: string; description: string; mode: 'h
 const QUICK: readonly TouchBinding[] = [
   { code: 'Touch:gather', label: 'GATHER', description: 'Gather the nearest resource', mode: 'tap' },
   { code: 'Touch:crafting', label: 'CRAFT', description: 'Open crafting', mode: 'tap' },
-  { code: 'Touch:build', label: 'BUILD', description: 'Open building', mode: 'tap' },
   { code: 'Touch:inventory', label: 'BAG', description: 'Open inventory', mode: 'tap' },
   { code: 'Touch:map', label: 'MAP', description: 'Open map', mode: 'tap' },
-  { code: 'Touch:character', label: 'ME', description: 'Open survivor panel', mode: 'tap' },
 ];
 
 /** Primary combat/movement cluster: drawn as icons around the big fire (HIT) button. */

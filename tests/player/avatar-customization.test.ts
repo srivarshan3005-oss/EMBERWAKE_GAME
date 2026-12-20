@@ -10,6 +10,21 @@ describe('PlayerAvatar customization', () => {
     avatar.dispose();
   });
 
+  it('applies expressive faces and returns timed expressions to neutral', () => {
+    const avatar = new PlayerAvatar();
+    expect(avatar.currentExpression).toBe('neutral');
+    for (const expression of ['fearful', 'curious', 'determined', 'relief'] as const) {
+      avatar.setExpression(expression);
+      expect(avatar.currentExpression).toBe(expression);
+    }
+    avatar.setExpression('fearful', 0.1);
+    avatar.animate(0.2, 0, true);
+    expect(avatar.currentExpression).toBe('neutral');
+    avatar.setExpression('invalid-expression');
+    expect(avatar.currentExpression).toBe('neutral');
+    avatar.dispose();
+  });
+
   it('switches face presets and wearable equipment without replacing the avatar', () => {
     const avatar = new PlayerAvatar();
     const identity = avatar.group;

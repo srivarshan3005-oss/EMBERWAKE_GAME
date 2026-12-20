@@ -78,6 +78,7 @@ export class FrontierGamePanelsModule implements GameModule {
     this.overlay.append(head, nav, this.content);
     root.appendChild(this.overlay);
     ctx.events.on('ui:openPanel', ({ tab }) => { if (ctx.services.get(Tokens.Game).phase === 'playing') this.show(tab); });
+    ctx.events.on('game:phaseChanged', ({ to }) => { if (to !== 'playing') this.close(); });
   }
 
   update(frame: FrameInfo): void {
@@ -136,7 +137,7 @@ export class FrontierGamePanelsModule implements GameModule {
     this.opened = false;
     this.overlay.style.display = 'none';
     this.ctx.services.get(Tokens.Player).unlockControls('frontier-panels');
-    this.ctx.services.get(Tokens.Input).setGameplayEnabled(true);
+    this.ctx.services.get(Tokens.Input).setGameplayEnabled(this.ctx.services.get(Tokens.Game).phase === 'playing');
   }
 
   private render(): void {

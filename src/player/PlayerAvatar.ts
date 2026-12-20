@@ -3,6 +3,8 @@ import { AnimationController, IDLE_INPUT } from '@/character/animation';
 import type { AnimInput, Pose } from '@/character/animation';
 import { DEFAULT_APPEARANCE, EYE_COLORS, HAIR_COLORS, SKIN_TONES } from '@/character/appearance';
 import type { CharacterAppearance } from '@/character/appearance';
+import { FACE_EXPRESSION_POSES, sanitizeFaceExpression } from '@/character/face';
+import type { FaceExpression } from '@/character/face';
 
 export type HeldItem = 'none' | 'axe' | 'pickaxe' | 'spear' | 'hammer' | 'torch' | 'flask' | 'notebook';
 
@@ -35,6 +37,16 @@ export class PlayerAvatar {
   private readonly skinMats: THREE.MeshStandardMaterial[] = [];
   private readonly hairMats: THREE.MeshStandardMaterial[] = [];
   private irisMat!: THREE.MeshStandardMaterial;
+  private readonly eyeGroups: THREE.Group[] = [];
+  private readonly browMeshes: THREE.Mesh[] = [];
+  private mouthLine!: THREE.Mesh;
+  private mouthOpen!: THREE.Mesh;
+  private expression: FaceExpression | null = null;
+  private expressionRemaining = 0;
+  private faceEyeOpen = 1;
+  private faceClock = 0;
+  private nextBlinkAt = 2.6 + Math.random() * 1.1;
+  private blinkRemaining = 0;
   private readonly hairExtras: Record<string, THREE.Group> = {};
   private hairBase = new THREE.Group();
   private readonly facial: Record<string, THREE.Group> = {};
@@ -129,13 +141,25 @@ export class PlayerAvatar {
     this.ellipsoid(this.head, 0.132, 0.09, 0.13, 0, -0.105, -0.012, skinShade, 18, 12);
     this.ellipsoid(this.head, 0.028, 0.05, 0.035, 0, -0.018, -0.158, skinShade, 12, 8);
     this.box(this.head, 0.16, 0.025, 0.018, 0, -0.082, -0.139, skinShade);
+    const eyeGlint = this.material(0xffffff, 0.22);
     for (const side of [-1, 1]) {
-      this.ellipsoid(this.head, 0.036, 0.025, 0.012, side * 0.071, 0.035, -0.145, eyeWhite, 12, 8);
-      this.ellipsoid(this.head, 0.014, 0.019, 0.008, side * 0.071, 0.035, -0.156, this.irisMat, 10, 8);
+      const eye = new THREE.Group();
+      eye.position.set(side * 0.071, 0.035, -0.145);
+      this.head.add(eye);
+      this.eyeGroups.push(eye);
+      this.ellipsoid(eye, 0.036, 0.025, 0.012, 0, 0, 0, eyeWhite, 12, 8);
+      this.ellipsoid(eye, 0.014, 0.019, 0.008, 0, 0, -0.011, this.irisMat, 10, 8);
+      this.ellipsoid(eye, 0.0045, 0.006, 0.003, -0.004, 0.007, -0.019, eyeGlint, 8, 6);
       const brow = this.box(this.head, 0.074, 0.016, 0.025, side * 0.071, 0.071, -0.146, hair);
       brow.rotation.z = side * -0.08;
+      this.browMeshes.push(brow);
       this.ellipsoid(this.head, 0.03, 0.055, 0.035, side * 0.17, -0.01, 0, skin, 10, 8);
     }
+    // Mouth line and open-mouth shape are separate so expressions can switch without rebuilding the face.
+    const mouthMat = this.material(0x402724, 0.88);
+    this.mouthLine = this.mesh(this.head, new THREE.BufferGeometry(), mouthMat, 0, 0, 0);
+    this.mouthOpen = this.ellipsoid(this.head, 0.014, 0.02, 0.004, 0, -0.084, -0.158, mouthMat, 12, 8);
+    this.mouthOpen.visible = false;
     // Hair: shared base plus style extras.
     this.head.add(this.hairBase);
     this.ellipsoid(this.hairBase, 0.185, 0.09, 0.17, 0, 0.145, 0.005, hair, 20, 12);
@@ -227,10 +251,12 @@ export class PlayerAvatar {
     this.carryCrate.visible = false;
 
     this.setAppearance(DEFAULT_APPEARANCE);
+    this.setExpression('neutral');
     this.setHeld('none');
   }
 
   get currentAppearance(): Readonly<CharacterAppearance> { return this.appearance; }
+  get currentExpression(): FaceExpression { return this.expression ?? 'neutral'; }
 
   /** Applies a validated appearance: skin, hair, eyes, outfit, headwear, proportions. */
   /**
@@ -283,6 +309,45 @@ export class PlayerAvatar {
     this.head.scale.set(preset === 'round' ? 1.08 : preset === 'angular' ? 0.94 : 1, preset === 'round' ? 0.96 : preset === 'angular' ? 1.05 : 1, 1);
   }
 
+  /** Applies a validated facial expression; an optional duration returns the face to neutral. */
+  setExpression(value: unknown, durationSeconds = 0): void {
+    const next = sanitizeFaceExpression(value);
+    this.expressionRemaining = Number.isFinite(durationSeconds) ? Math.max(0, durationSeconds) : 0;
+    if (next === this.expression) return;
+    this.expression = next;
+    const pose = FACE_EXPRESSION_POSES[next];
+    this.faceEyeOpen = pose.eyeOpen;
+    for (const eye of this.eyeGroups) eye.scale.y = this.faceEyeOpen;
+    for (let i = 0; i < this.browMeshes.length; i++) {
+      const brow = this.browMeshes[i];
+      if (!brow) continue;
+      const side = i === 0 ? -1 : 1;
+      brow.position.y = 0.071 + pose.browLift;
+      brow.rotation.z = side * (-0.08 + pose.browTilt);
+    }
+    this.mouthOpen.visible = pose.mouthOpen > 0.08;
+    this.mouthOpen.scale.set(0.014 * pose.mouthWidth, 0.02 * pose.mouthOpen, 0.004);
+    this.mouthLine.visible = !this.mouthOpen.visible;
+    if (!this.mouthOpen.visible) {
+      const half = 0.042 * pose.mouthWidth;
+      const curve = pose.mouthCurve * 0.012;
+      const points = [
+        new THREE.Vector3(-half, -0.085, -0.158),
+        new THREE.Vector3(-half * 0.5, -0.085 + curve * 0.5, -0.159),
+        new THREE.Vector3(0, -0.085 + curve, -0.16),
+        new THREE.Vector3(half * 0.5, -0.085 + curve * 0.5, -0.159),
+        new THREE.Vector3(half, -0.085, -0.158),
+      ];
+      const old = this.mouthLine.geometry;
+      const oldIndex = this.geometries.indexOf(old);
+      if (oldIndex >= 0) this.geometries.splice(oldIndex, 1);
+      old.dispose();
+      const geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 12, 0.004, 5, false);
+      this.geometries.push(geometry);
+      this.mouthLine.geometry = geometry;
+    }
+  }
+
   /** `color` is 0xRRGGBB. */
   setOutfitColor(color: number): void {
     const base = new THREE.Color(color);
@@ -330,6 +395,23 @@ export class PlayerAvatar {
 
   /** Full animation step used by the local player. */
   step(dt: number, input: AnimInput): void {
+    const step = Math.max(0, dt);
+    if (this.expressionRemaining > 0) {
+      this.expressionRemaining = Math.max(0, this.expressionRemaining - step);
+      if (this.expressionRemaining === 0) this.setExpression('neutral');
+    }
+    this.faceClock += step;
+    if (this.blinkRemaining <= 0 && this.faceClock >= this.nextBlinkAt) {
+      this.blinkRemaining = 0.14;
+      this.nextBlinkAt = this.faceClock + 3.2 + Math.random() * 2.0;
+    }
+    let blinkScale = 1;
+    if (this.blinkRemaining > 0) {
+      this.blinkRemaining = Math.max(0, this.blinkRemaining - step);
+      const progress = 1 - this.blinkRemaining / 0.14;
+      blinkScale = Math.max(0.08, Math.abs(progress - 0.5) * 2);
+    }
+    for (const eye of this.eyeGroups) eye.scale.y = this.faceEyeOpen * blinkScale;
     this.applyPose(this.anim.update(dt, input));
   }
 

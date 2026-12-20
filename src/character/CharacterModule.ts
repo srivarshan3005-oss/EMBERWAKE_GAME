@@ -17,7 +17,9 @@ import { BLUEPRINT_DEFS } from '@/gameplay/data/blueprints';
 import { footprintAabb } from '@/gameplay/construction/construction';
 import type { SolidBox } from '@/player/collision';
 import { DEFAULT_APPEARANCE, sanitizeAppearance } from './appearance';
+import { expressionForAction, expressionForDialogueTopic } from './face';
 import type { CharacterAppearance } from './appearance';
+import { DEFAULT_ACTION_SECONDS } from './animation';
 import type { ActionState } from './animation';
 import { ExplorationSystem, generateExploration, regionLabel } from './exploration';
 import type { ExplorationSave } from './exploration';
@@ -228,6 +230,7 @@ export class CharacterModule implements GameModule, Saveable, CharacterApi {
     const on = <K extends Parameters<typeof ev.on>[0]>(type: K, h: Parameters<typeof ev.on<K>>[1]): void => { this.offs.push(ev.on(type, h)); };
     on('world:seedChanged', ({ seed }) => this.rebuild(seed));
     on('player:outfitChanged', ({ color }) => { if (color !== this.appearanceState.outfitColor) { this.appearanceState.outfitColor = color; this.persistAppearance(); this.avatar.setAppearance(this.appearanceState); } });
+    on('comms:npcDialogue', ({ topic }) => { const expression = expressionForDialogueTopic(topic); if (expression) this.avatar.setExpression(expression, 1.8); });
     on('resource:gathered', ({ nodeDefId }) => {
       const t = TOOL_BY_NODE[nodeDefId] ?? { held: 'none' as HeldItem, variant: 'forage' };
       this.hold(t.held, 2.2);
@@ -265,7 +268,12 @@ export class CharacterModule implements GameModule, Saveable, CharacterApi {
 
   playAction(state: ActionState, seconds?: number, variant?: string): boolean {
     if (this.dead && state !== 'death' && state !== 'recover') return false;
-    return this.avatar.anim.playAction(state, seconds, variant ?? '');
+    const accepted = this.avatar.anim.playAction(state, seconds, variant ?? '');
+    if (accepted) {
+      const expression = expressionForAction(state);
+      if (expression) this.avatar.setExpression(expression, seconds ?? DEFAULT_ACTION_SECONDS[state]);
+    }
+    return accepted;
   }
   private hold(item: HeldItem, seconds: number): void { this.heldItem = item; this.heldUntil = this.time + seconds; }
   openPanel(tab?: string): void { this.panel.open(tab); }
@@ -515,6 +523,7 @@ export class CharacterModule implements GameModule, Saveable, CharacterApi {
     if (this.carrying) { const p = this.controller.position; this.exploration.putDown(p.x, p.z); this.setCarrying(false); }
     this.controller.lockControls(DEATH_LOCK);
     this.avatar.anim.playAction('death', Infinity);
+    this.avatar.setExpression('fearful');
     const p = this.controller.position;
     this.cinematic(fallenPath(p.x, p.y, p.z, this.controller.motor.yaw, 4.6), { lock: false, skippable: false });
     this.bars.style.opacity = '1';
@@ -531,6 +540,7 @@ export class CharacterModule implements GameModule, Saveable, CharacterApi {
       this.lastHealth = this.gameplay.vitals.state.health;
       this.avatar.anim.clearAction('death');
       this.avatar.anim.playAction('recover', 2.4);
+      this.avatar.setExpression('relief', 2.4);
       this.overlay.style.opacity = '0';
       this.cine = null;
       this.controller.rig.setShot(null, 3);
