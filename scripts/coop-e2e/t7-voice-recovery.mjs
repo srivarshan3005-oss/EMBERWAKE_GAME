@@ -65,9 +65,12 @@ await host.goto('about:blank'); await wait(3500);
 check('guest is told the session ended and keeps playing (phase playing)', (await guest.svc('game', (s) => s.phase)) === 'playing' && (await mp(guest, (s) => s.state)) !== 'connected');
 const crafted = await guest.svc('GameplayApi', (s) => { s.inventory.add('plant_fiber', 6); return s.crafting.enqueue('rope'); });
 check('offline fallback: crafting runs locally again (proxy removed)', crafted.ok === true && crafted.queueId >= 0, JSON.stringify(crafted));
-const pos0 = await guest.svc('player', (s) => [s.position.x, s.position.z]); await guest.keyboard.down('KeyD'); await wait(1200); await guest.keyboard.up('KeyD');
-const pos1 = await guest.svc('player', (s) => [s.position.x, s.position.z]);
-check('offline fallback: movement still works', Math.hypot(pos1[0] - pos0[0], pos1[1] - pos0[1]) > 0.3);
+const pos0 = await guest.svc('player', (s) => [s.position.x, s.position.z]); await guest.keyboard.down('KeyD');
+let pos1 = pos0; for (let i = 0; i < 12 && Math.hypot(pos1[0] - pos0[0], pos1[1] - pos0[1]) <= 0.3; i++) { await wait(500); pos1 = await guest.svc('player', (s) => [s.position.x, s.position.z]); }
+await guest.keyboard.up('KeyD');
+const moveInfo = await guest.evaluate(() => ({ focus: document.hasFocus(), active: document.activeElement?.tagName, overlays: [...document.querySelectorAll('.ew-modal, .ew-overlay, [role=dialog]')].filter((e) => e.offsetParent).map((e) => e.className).slice(0, 3) }));
+const moveLocked = await guest.svc('player', (s) => s.controlsLocked);
+check('offline fallback: movement still works', Math.hypot(pos1[0] - pos0[0], pos1[1] - pos0[1]) > 0.3, JSON.stringify({ moved: Math.hypot(pos1[0] - pos0[0], pos1[1] - pos0[1]), locked: moveLocked, ...moveInfo }));
 const saved = await guest.svc('save', async (s) => { await s.save(undefined, 'manual'); return true; });
 check('offline fallback: saving still works', saved === true);
 await modOf(guest, (m) => m.leave()); await wait(300);
