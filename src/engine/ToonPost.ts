@@ -3,18 +3,34 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
 /**
  * Original anime-inspired "cel" look: flat colour bands, ink outlines and a saturation lift.
  * It is a generic screen-space style applied to the existing procedural world. It uses no
  * third-party art, characters or models.
  */
-export function resolveToonEnabled(search: string, quality: 'low' | 'medium' | 'high'): boolean {
+export type VisualStyle = 'auto' | 'anime' | 'realistic';
+
+/**
+ * Which look is active. A `?style=` URL parameter always wins (classic/realistic = plain, anime = cel);
+ * otherwise the saved Settings choice applies, and 'auto' keeps the original rule (cel on Medium and High).
+ */
+export function resolveToonEnabled(search: string, quality: 'low' | 'medium' | 'high', style: VisualStyle = 'auto'): boolean {
   const requested = new URLSearchParams(search).get('style');
-  if (requested === 'classic') return false;
+  if (requested === 'classic' || requested === 'realistic') return false;
   if (requested === 'anime') return true;
+  if (style === 'anime') return true;
+  if (style === 'realistic') return false;
   return quality !== 'low';
 }
+
+/** Ambient occlusion is an opt-in extra that only runs on the High tier (which includes Ultra and Cinematic). */
+export function resolveAoEnabled(requested: boolean, quality: 'low' | 'medium' | 'high'): boolean {
+  return requested && quality === 'high';
+}
+
+export interface PostFlags { toon: boolean; ao: boolean }
 
 const ToonShader = {
   uniforms: {
@@ -64,11 +80,21 @@ const ToonShader = {
   `,
 };
 
-export class ToonPost {
+/** Render -> (ambient occlusion) -> tone map/sRGB -> (cel look). Passes can be switched on and off while playing. */
+export class PostPipeline {
   private readonly composer: EffectComposer;
-  private readonly pass: ShaderPass;
+  private readonly toonPass: ShaderPass;
+  private gtao: GTAOPass | null = null;
+  private flags: PostFlags;
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.Camera;
+  private width = 1;
+  private height = 1;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, samples: number) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, samples: number, flags: PostFlags) {
+    this.scene = scene;
+    this.camera = camera;
+    this.flags = { ...flags };
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     const target = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), {
       type: THREE.HalfFloatType,
@@ -78,16 +104,34 @@ export class ToonPost {
     this.composer.addPass(new RenderPass(scene, camera));
     // Tone mapping + sRGB happen here, so banding and outlines work on display-ready colour.
     this.composer.addPass(new OutputPass());
-    this.pass = new ShaderPass(ToonShader);
-    this.composer.addPass(this.pass);
+    this.toonPass = new ShaderPass(ToonShader);
+    this.composer.addPass(this.toonPass);
     this.setSize(size.x, size.y, renderer.getPixelRatio());
+    this.configure(flags);
+  }
+
+  get active(): PostFlags { return { ...this.flags }; }
+
+  configure(flags: PostFlags): void {
+    this.flags = { ...flags };
+    this.toonPass.enabled = flags.toon;
+    if (flags.ao && !this.gtao) {
+      const pass = new GTAOPass(this.scene, this.camera, Math.max(1, Math.round(this.width)), Math.max(1, Math.round(this.height)));
+      pass.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+      pass.blendIntensity = 0.85;
+      this.composer.insertPass(pass, 1); // right after the scene render, before tone mapping and the cel pass
+      this.gtao = pass;
+    }
+    if (this.gtao) this.gtao.enabled = flags.ao;
   }
 
   /** `width`/`height` are CSS pixels, as given to `renderer.setSize`. */
   setSize(width: number, height: number, pixelRatio: number): void {
+    this.width = width * pixelRatio;
+    this.height = height * pixelRatio;
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(width, height);
-    this.pass.uniforms.texel.value.set(1 / Math.max(1, width * pixelRatio), 1 / Math.max(1, height * pixelRatio));
+    this.toonPass.uniforms.texel.value.set(1 / Math.max(1, this.width), 1 / Math.max(1, this.height));
   }
 
   render(): void {
@@ -95,7 +139,8 @@ export class ToonPost {
   }
 
   dispose(): void {
+    this.gtao?.dispose();
     this.composer.dispose();
-    this.pass.dispose();
+    this.toonPass.dispose();
   }
 }

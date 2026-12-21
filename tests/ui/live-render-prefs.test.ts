@@ -45,7 +45,7 @@ describe('render preferences', () => {
     const store = new Mem();
     setRenderPrefs({ premium: 'cinematic', targetHeight: 2160 }, store);
     expect(runtimeSettings.renderTargetHeight).toBe(2160); expect(runtimeSettings.viewDistanceBonus).toBe(2);
-    expect(loadRenderPrefs(store)).toEqual({ premium: 'cinematic', targetHeight: 2160 });
+    expect(loadRenderPrefs(store)).toEqual({ premium: 'cinematic', targetHeight: 2160, style: 'auto', ambientOcclusion: false });
     setRenderPrefs({ ...DEFAULT_RENDER_PREFS }, new Mem());
     initRenderPrefs(store);
     expect(getRenderPrefs().premium).toBe('cinematic'); expect(runtimeSettings.renderTargetHeight).toBe(2160);

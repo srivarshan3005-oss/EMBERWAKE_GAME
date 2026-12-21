@@ -1,4 +1,5 @@
-import { ToonPost, resolveToonEnabled } from '../engine/ToonPost';
+import { PostPipeline, resolveAoEnabled, resolveToonEnabled, type PostFlags } from '../engine/ToonPost';
+import { runtimeSettings } from '@/config/runtimeSettings';
 import * as THREE from 'three';
 import { EventBus } from './EventBus';
 import { disposeObject3D } from './Disposal';
@@ -29,7 +30,10 @@ export class Game {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGLRenderer;
-  private toon: ToonPost | null = null;
+  private post: PostPipeline | null = null;
+  private postBroken = false;
+  private liveTier: 'low' | 'medium' | 'high';
+  private lastPixelRatio = 0;
   readonly ctx: GameContext;
   private readonly loop: GameLoop;
   private readonly onResize = (): void => this.resize();
@@ -79,13 +83,9 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, farPlaneFor(config.viewDistanceChunks));
-    if (resolveToonEnabled(window.location.search, config.quality)) {
-      try {
-        this.toon = new ToonPost(this.renderer, this.scene, this.camera, profile.antialias ? 4 : 0);
-      } catch (error) {
-        log.warn('anime style unavailable, using classic rendering', error);
-      }
-    }
+    this.liveTier = config.quality;
+    this.events.on('engine:qualityChanged', ({ tier }) => { this.liveTier = tier; });
+    this.syncPost();
     this.ctx = {
       services: this.services,
       events: this.events,
@@ -147,7 +147,7 @@ export class Game {
     // Anything a module forgot to free: walk what is left in the scene and release its GPU resources.
     for (const child of [...this.scene.children]) disposeObject3D(child);
     this.events.clear();
-    this.toon?.dispose();
+    this.post?.dispose();
     this.renderer.dispose();
   }
 
@@ -156,13 +156,15 @@ export class Game {
     this.modules.lateUpdate(info);
     if (this.contextLost) return;
     try {
-      if (this.toon) {
+      this.syncPost();
+      if (this.post) {
         try {
-          this.toon.render();
+          this.post.render();
         } catch (error) {
-          this.opts.log.warn('anime style failed, switching to classic rendering', error);
-          this.toon.dispose();
-          this.toon = null;
+          this.opts.log.warn('post-processing failed, switching to plain rendering', error);
+          this.post.dispose();
+          this.post = null;
+          this.postBroken = true;
           this.renderer.render(this.scene, this.camera);
         }
       } else {
@@ -193,6 +195,37 @@ export class Game {
     if (flow?.isSimulating && flow.state !== 'playerDead') flow.pause();
   }
 
+  private wantedPost(): PostFlags {
+    return {
+      toon: resolveToonEnabled(window.location.search, this.opts.config.quality, runtimeSettings.visualStyle),
+      ao: resolveAoEnabled(runtimeSettings.ambientOcclusion, this.liveTier),
+    };
+  }
+
+  /** Creates, reconfigures or removes the post-processing pipeline so Settings changes apply live. */
+  private syncPost(): void {
+    if (this.postBroken) return;
+    const want = this.wantedPost();
+    if (!want.toon && !want.ao) {
+      if (this.post) { this.post.dispose(); this.post = null; }
+      return;
+    }
+    if (!this.post) {
+      try {
+        this.post = new PostPipeline(this.renderer, this.scene, this.camera, QUALITY_PROFILES[this.opts.config.quality].antialias ? 4 : 0, want);
+        this.lastPixelRatio = this.renderer.getPixelRatio();
+      } catch (error) {
+        this.opts.log.warn('post-processing unavailable, using plain rendering', error);
+        this.postBroken = true;
+      }
+      return;
+    }
+    const have = this.post.active;
+    if (have.toon !== want.toon || have.ao !== want.ao) this.post.configure(want);
+    const pr = this.renderer.getPixelRatio();
+    if (pr !== this.lastPixelRatio) { this.lastPixelRatio = pr; this.post.setSize(this.lastW, this.lastH, pr); }
+  }
+
   private resize(): void {
     const w = this.opts.canvas.clientWidth || window.innerWidth;
     const h = this.opts.canvas.clientHeight || window.innerHeight;
@@ -201,7 +234,7 @@ export class Game {
     this.lastW = w;
     this.lastH = h;
     this.renderer.setSize(w, h, false);
-    this.toon?.setSize(w, h, this.renderer.getPixelRatio());
+    this.post?.setSize(w, h, this.renderer.getPixelRatio());
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }

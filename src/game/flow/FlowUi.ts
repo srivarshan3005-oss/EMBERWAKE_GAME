@@ -533,6 +533,8 @@ export class FlowUi {
       this.el('div', 'ew-title', 'SETTINGS'),
       select('GRAPHICS QUALITY', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], v.quality, (x) => { patch({ quality: x as SettingsPatch['quality'] }); refreshNote(); refreshReadout(); }),
       select('PREMIUM PRESET (High tier)', [['standard', 'Standard'], ['ultra', 'Ultra (+1 view distance)'], ['cinematic', 'Cinematic (+2 view distance)']], getRenderPrefs().premium, (x) => { setRenderPrefs({ premium: x as PremiumPreset }); refreshReadout(); }),
+      select('VISUAL STYLE', [['auto', 'Auto (cel look on Medium and High)'], ['anime', 'Cel / anime-inspired'], ['realistic', 'Realistic']], getRenderPrefs().style, (x) => { setRenderPrefs({ style: x as 'auto' | 'anime' | 'realistic' }); }),
+      toggle('AMBIENT OCCLUSION (High tier only, slower)', getRenderPrefs().ambientOcclusion, (x) => { setRenderPrefs({ ambientOcclusion: x }); }),
       select('TARGET RESOLUTION (High tier, desktop)', [['0', 'Device native'], ['1080', '1080p'], ['1440', '1440p'], ['2160', '4K (3840×2160)']], String(getRenderPrefs().targetHeight), (x) => { setRenderPrefs({ targetHeight: Number(x) as TargetHeight }); refreshReadout(); }),
       readout,
       toggle('ADAPTIVE RESOLUTION', v.adaptiveQuality, (x) => patch({ adaptiveQuality: x })),
