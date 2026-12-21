@@ -287,6 +287,11 @@ export class PlayerAvatar {
     const bun = this.extra(this.head, this.hairExtras, 'bun');
     this.ellipsoid(bun, 0.075, 0.075, 0.07, 0, 0.17, 0.115, hair, 14, 10);
     this.ellipsoid(bun, 0.082, 0.022, 0.076, 0, 0.125, 0.115, leatherLight, 12, 6, MID);
+    const braid = this.extra(this.head, this.hairExtras, 'braid');
+    for (let i = 0; i < 8; i++) this.ellipsoid(braid, 0.036 - i * 0.0015, 0.035, 0.034 - i * 0.001, 0.17 + (i % 2 ? 0.009 : -0.009), 0.0 - i * 0.05, 0.02 - i * 0.006, i % 2 ? hairLight : hair, 10, 8, MID); // plait over the right shoulder
+    this.ellipsoid(braid, 0.04, 0.02, 0.04, 0.17, -0.41, -0.025, leatherLight, 8, 6, FINE);
+    const mohawk = this.extra(this.head, this.hairExtras, 'mohawk');
+    for (let i = 0; i < 7; i++) this.ellipsoid(mohawk, 0.03, 0.11 - Math.abs(i - 3) * 0.012, 0.05, 0, 0.215 - Math.abs(i - 3) * 0.02, -0.16 + i * 0.052, i % 2 ? hairLight : hair, 8, 8, MID);
     const spiky = this.extra(this.head, this.hairExtras, 'spiky');
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
@@ -327,6 +332,7 @@ export class PlayerAvatar {
       shin.position.y = -0.36;
       leg.add(shin);
       this.capsule(shin, 0.082, 0.31, 0, -0.13, 0, clothLight);
+      this.ellipsoid(shin, 0.088, 0.11, 0.085, 0, -0.07, 0.025, clothLight, 14, 10, MID); // calf
       this.ellipsoid(shin, 0.088, 0.05, 0.085, 0, 0.02, 0.01, clothLight, 10, 6, FINE); // knee fold
       this.box(shin, 0.18, 0.065, 0.12, 0, -0.25, -0.006, leather, MID);
       this.box(shin, 0.16, 0.13, 0.28, 0, -0.375, -0.065, boot);
@@ -338,15 +344,39 @@ export class PlayerAvatar {
     this.armL.position.set(-0.325, 1.36, 0);
     this.armR.position.set(0.325, 1.36, 0);
     for (const [arm, fore, inner] of [[this.armL, this.foreL, 1], [this.armR, this.foreR, -1]] as const) {
+      this.ellipsoid(arm, 0.108, 0.1, 0.1, 0, -0.01, 0, cloth, 16, 12, MID); // deltoid blends arm into torso
       this.capsule(arm, 0.09, 0.31, 0, -0.19, 0, cloth);
       fore.position.y = -0.34;
       arm.add(fore);
       this.ellipsoid(fore, 0.075, 0.05, 0.075, 0, 0.0, 0.01, cloth, 10, 6, FINE); // elbow fold
       this.capsule(fore, 0.071, 0.27, 0, -0.13, -0.006, clothLight);
       this.ellipsoid(fore, 0.072, 0.085, 0.075, 0, -0.3, -0.018, leather, 12, 8, MID);
-      this.ellipsoid(fore, 0.064, 0.085, 0.065, 0, -0.39, -0.02, skinShade, 12, 8);
-      this.ellipsoid(fore, 0.021, 0.04, 0.022, inner * 0.052, -0.385, -0.05, skinShade, 8, 6, FINE); // thumb
-      this.ellipsoid(fore, 0.048, 0.042, 0.03, 0, -0.455, -0.026, skinShade, 10, 6, FINE); // fingers
+      this.ellipsoid(fore, 0.056, 0.05, 0.035, 0, -0.395, -0.02, skinShade, 14, 10); // wrist-to-palm blend
+      this.ellipsoid(fore, 0.052, 0.045, 0.027, 0, -0.438, -0.026, skinShade, 14, 10); // palm
+      // Four fingers (two phalanges, slightly curled) and a two-part thumb.
+      const finger = [0.9, 1.0, 0.95, 0.78]; // length factors; one shared geometry, scaled per finger
+      for (let i = 0; i < 4; i++) {
+        const k = new THREE.Group();
+        k.position.set((i - 1.5) * 0.0215, -0.472, -0.03);
+        k.rotation.x = 0.28 + i * 0.04;
+        fore.add(k);
+        const f = finger[i]!;
+        this.capsule(k, 0.0092, 0.036, 0, -0.018 * f, 0, skinShade, FINE).scale.y = f;
+        const j = new THREE.Group();
+        j.position.y = -0.036 * f;
+        j.rotation.x = 0.5;
+        k.add(j);
+        this.capsule(j, 0.0082, 0.03, 0, -0.015 * f, 0, skinShade, FINE).scale.y = f;
+      }
+      const th = new THREE.Group();
+      th.position.set(inner * 0.047, -0.425, -0.04);
+      th.rotation.set(0.35, 0, inner * 0.55);
+      fore.add(th);
+      this.capsule(th, 0.0115, 0.03, 0, -0.015, 0, skinShade, FINE);
+      const th2 = new THREE.Group();
+      th2.position.y = -0.03; th2.rotation.x = 0.35;
+      th.add(th2);
+      this.capsule(th2, 0.0105, 0.026, 0, -0.013, 0, skinShade, FINE);
       this.box(fore, 0.15, 0.055, 0.15, 0, -0.2, 0, leather, MID);
     }
     this.skinMats.push(skinShade);
@@ -494,7 +524,7 @@ export class PlayerAvatar {
     this.hairMats[1]?.color.copy(hc).multiplyScalar(1.5);
     this.irisMat.color.set(EYE_COLORS[a.eyeColor] ?? 0x25211e);
     this.setOutfitColor(a.outfitColor);
-    this.hairBase.visible = a.hairStyle !== 'bald';
+    this.hairBase.visible = a.hairStyle !== 'bald' && a.hairStyle !== 'mohawk';
     this.hairBase.scale.set(1, a.hairStyle === 'cropped' ? 0.8 : 1, 1);
     for (const [k, g] of Object.entries(this.hairExtras)) g.visible = a.hairStyle === k;
     for (const [k, g] of Object.entries(this.facial)) g.visible = a.facialHair === k;
@@ -741,7 +771,7 @@ export class PlayerAvatar {
   }
 
   private capsule(parent: THREE.Object3D, radius: number, length: number, x: number, y: number, z: number, material: THREE.Material, tier: CharacterLod = BASE): THREE.Mesh {
-    return this.part(parent, { t: 'capsule', r: radius, l: length, cap: 4, seg: 10 }, material, x, y, z, tier);
+    return this.part(parent, { t: 'capsule', r: radius, l: length, cap: 6, seg: 16 }, material, x, y, z, tier);
   }
 
   private ellipsoid(

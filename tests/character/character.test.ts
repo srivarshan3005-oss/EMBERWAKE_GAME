@@ -72,7 +72,7 @@ describe('animation', () => {
 
 describe('appearance', () => {
   it('sanitises untrusted data', () => {
-    const a = sanitizeAppearance({ name: '<b>Eve</b>', skinTone: 99, hairStyle: 'mohawk', height: 5, build: -1, backpack: 'yes', outfitColor: 0xabcdef });
+    const a = sanitizeAppearance({ name: '<b>Eve</b>', skinTone: 99, hairStyle: 'dreadlocks', height: 5, build: -1, backpack: 'yes', outfitColor: 0xabcdef });
     expect(a.name).toBe('bEveb'); expect(a.skinTone).toBe(DEFAULT_APPEARANCE.skinTone);
     expect(a.hairStyle).toBe(DEFAULT_APPEARANCE.hairStyle); expect(a.height).toBe(1.1); expect(a.build).toBe(0.88);
     expect(a.backpack).toBe(true); expect(a.outfitColor).toBe(0xabcdef);

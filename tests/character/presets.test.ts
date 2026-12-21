@@ -35,7 +35,7 @@ describe('version-1 compatibility', () => {
     for (const [k, v] of Object.entries(v1)) expect((a as unknown as Record<string, unknown>)[k]).toEqual(v);
   });
   it('rejects unknown face and brow values and null input', () => {
-    const a = sanitizeAppearance({ face: 'melon', brows: 7, hairStyle: 'mohawk' });
+    const a = sanitizeAppearance({ face: 'melon', brows: 7, hairStyle: 'dreadlocks' });
     expect(a.face).toBe(DEFAULT_APPEARANCE.face); expect(a.brows).toBe(DEFAULT_APPEARANCE.brows); expect(a.hairStyle).toBe(DEFAULT_APPEARANCE.hairStyle);
     expect(sanitizeAppearance(null)).toEqual({ ...DEFAULT_APPEARANCE });
   });

@@ -7,7 +7,7 @@ export const OUTFIT_COLORS: readonly number[] = [0x46534d, 0x5a4a3a, 0x3f4f66, 0
 
 /** The original six styles. Seeded survivors keep drawing from this list so their looks never change between versions. */
 export const LEGACY_HAIR_STYLES = ['cropped', 'short', 'swept', 'long', 'tied', 'bald'] as const;
-export const HAIR_STYLES = [...LEGACY_HAIR_STYLES, 'bun', 'spiky', 'curly'] as const;
+export const HAIR_STYLES = [...LEGACY_HAIR_STYLES, 'bun', 'spiky', 'curly', 'braid', 'mohawk'] as const;
 export type HairStyle = (typeof HAIR_STYLES)[number];
 export const FACIAL_HAIR = ['none', 'stubble', 'beard'] as const;
 export type FacialHair = (typeof FACIAL_HAIR)[number];
