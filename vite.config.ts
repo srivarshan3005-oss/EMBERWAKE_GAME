@@ -1,3 +1,4 @@
+import { shouldPrecache } from './tools/precachePolicy';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
@@ -18,7 +19,7 @@ function offlineServiceWorker(): Plugin {
       const swPath = join(outDir, 'sw.js');
       const files = walk(outDir)
         .map((file) => relative(outDir, file).split('\\').join('/'))
-        .filter((file) => file !== 'sw.js' && file !== 'precache.json' && !file.startsWith('models/characters/original/') && !file.endsWith('.map') && !file.endsWith('.nojekyll'));
+        .filter(shouldPrecache);
       const id = String(Date.now().toString(36));
       const precache = ['./', ...files, 'precache.json'];
       // Keep a human- and test-readable copy of the exact build cache list beside the worker.
