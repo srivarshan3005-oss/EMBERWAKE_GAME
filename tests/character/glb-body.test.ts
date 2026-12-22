@@ -36,6 +36,13 @@ describe('GLB character pipeline', () => {
     await expect(loadGlbCharacterAssets({ baseUrl: 'x/', timeoutMs: 20, loadGltf: () => new Promise(() => undefined) })).rejects.toThrow('timed out');
   });
 
+  it('falls back to the original uncompressed files when the compressed ones fail to load', async () => {
+    const urls: string[] = [];
+    const a = await loadGlbCharacterAssets({ baseUrl: 'models/characters/', loadGltf: async (url) => { urls.push(url); if (!url.includes('/original/')) throw new Error('decoder missing'); return fakeGltf(); } });
+    expect(a.clips.has('Idle_A')).toBe(true);
+    expect(urls.some((u) => u.startsWith('models/characters/original/'))).toBe(true);
+  });
+
   it('rejects a model without a skeleton or an incomplete animation set', async () => {
     await expect(loadGlbCharacterAssets({ baseUrl: 'x/', loadGltf: async () => ({ scene: new THREE.Group(), animations: [] }) })).rejects.toThrow('skeleton');
     resetGlbCharacterAssetCache();

@@ -30,6 +30,14 @@ export function resolveAoEnabled(requested: boolean, quality: 'low' | 'medium' |
   return requested && quality === 'high';
 }
 
+/**
+ * Resolution factor for the ambient-occlusion buffers (1 = same as the frame). The frame size already follows the render
+ * scale, so AO scales with it. Above 1440 px tall (a 4K target) AO drops to half resolution unless Ultra/Cinematic was chosen.
+ */
+export function aoResolutionScale(bufferHeight: number, fullResolution: boolean): number {
+  return bufferHeight > 1440 && !fullResolution ? 0.5 : 1;
+}
+
 export interface PostFlags { toon: boolean; ao: boolean }
 
 const ToonShader = {
@@ -90,6 +98,7 @@ export class PostPipeline {
   private readonly camera: THREE.Camera;
   private width = 1;
   private height = 1;
+  private aoFull = false;
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, samples: number, flags: PostFlags) {
     this.scene = scene;
@@ -123,6 +132,22 @@ export class PostPipeline {
       this.gtao = pass;
     }
     if (this.gtao) this.gtao.enabled = flags.ao;
+    this.applyAoSize();
+  }
+
+  /** Ultra/Cinematic may run AO at full resolution on a 4K buffer; everything else gets the cheaper size there. */
+  setAoFullResolution(full: boolean): void {
+    if (full === this.aoFull) return;
+    this.aoFull = full;
+    this.applyAoSize();
+  }
+
+  get aoScale(): number { return aoResolutionScale(this.height, this.aoFull); }
+
+  private applyAoSize(): void {
+    if (!this.gtao) return;
+    const k = this.aoScale;
+    this.gtao.setSize(Math.max(1, Math.round(this.width * k)), Math.max(1, Math.round(this.height * k)));
   }
 
   /** `width`/`height` are CSS pixels, as given to `renderer.setSize`. */
@@ -132,6 +157,7 @@ export class PostPipeline {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(width, height);
     this.toonPass.uniforms.texel.value.set(1 / Math.max(1, this.width), 1 / Math.max(1, this.height));
+    this.applyAoSize(); // composer.setSize resized every pass to full size; re-apply the AO scale
   }
 
   render(): void {

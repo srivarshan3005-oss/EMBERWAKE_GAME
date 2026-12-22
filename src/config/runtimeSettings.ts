@@ -19,6 +19,8 @@ export const runtimeSettings = {
   visualStyle: 'auto' as 'auto' | 'anime' | 'realistic',
   /** Ambient occlusion requested in Settings (only effective on the High tier). */
   ambientOcclusion: false,
+  /** True when the player chose the Ultra or Cinematic preset: ambient occlusion may then run at full resolution even at 4K. */
+  aoFullResolution: false,
   /** Extra view-distance chunks granted by the Ultra / Cinematic presets. */
   viewDistanceBonus: 0,
   /** What the renderer last actually applied; read by the settings screen. Never set by the UI. */

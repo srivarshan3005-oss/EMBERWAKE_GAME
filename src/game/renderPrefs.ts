@@ -44,6 +44,7 @@ function publish(): void {
   runtimeSettings.renderTargetHeight = current.targetHeight;
   runtimeSettings.visualStyle = current.style;
   runtimeSettings.ambientOcclusion = current.ambientOcclusion;
+  runtimeSettings.aoFullResolution = current.premium !== 'standard';
   runtimeSettings.viewDistanceBonus = PREMIUM_VIEW_BONUS[current.premium];
 }
 

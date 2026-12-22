@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 /**
@@ -25,6 +27,10 @@ export const GLB_MODEL_FILE = 'mannequin_medium.glb';
 export const GLB_ANIMATION_FILES = ['anim_general.glb', 'anim_movement_basic.glb', 'anim_movement_advanced.glb', 'anim_tools.glb', 'anim_simulation.glb'] as const;
 
 let cache: Promise<GlbCharacterAssets> | null = null;
+let assetRenderer: THREE.WebGLRenderer | null = null;
+
+/** KTX2 textures need the renderer to pick a GPU texture format. Called once by the game when the renderer exists. */
+export function setGlbAssetRenderer(renderer: THREE.WebGLRenderer | null): void { assetRenderer = renderer; }
 
 function defaultBase(): string {
   const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
@@ -42,9 +48,28 @@ export function loadGlbCharacterAssets(options: GlbLoadOptions = {}): Promise<Gl
   if (cache) return cache;
   const base = options.baseUrl ?? defaultBase();
   const timeoutMs = options.timeoutMs ?? 12_000;
-  const loader = new GLTFLoader();
-  const load = options.loadGltf ?? ((url: string) => loader.loadAsync(url));
   cache = (async () => {
+    try {
+      return await loadFrom(base, options, timeoutMs, true); // Meshopt + KTX2 files
+    } catch (compressedError) {
+      // Fall back to the untouched originals (plain PNG textures, no decoders needed) before giving up.
+      try { return await loadFrom(`${base}original/`, options, timeoutMs, false); } catch { throw compressedError; }
+    }
+  })();
+  cache.catch(() => undefined); // the rejection is handled by callers; avoid an unhandled-rejection warning here
+  return cache;
+}
+
+async function loadFrom(base: string, options: GlbLoadOptions, timeoutMs: number, compressed: boolean): Promise<GlbCharacterAssets> {
+  const loader = new GLTFLoader();
+  let ktx2: KTX2Loader | null = null;
+  if (compressed) loader.setMeshoptDecoder(MeshoptDecoder); // geometry and animation are EXT_meshopt_compression
+  if (compressed && !options.loadGltf && assetRenderer) {
+    ktx2 = new KTX2Loader().setTranscoderPath(`${base.replace(/models\/characters\/$/, '')}basis/`).detectSupport(assetRenderer);
+    loader.setKTX2Loader(ktx2); // textures are KHR_texture_basisu (KTX2); the transcoder loads only when a model needs it
+  }
+  const load = options.loadGltf ?? ((url: string) => loader.loadAsync(url));
+  try {
     const [body, ...packs] = await withTimeout(Promise.all([GLB_MODEL_FILE, ...GLB_ANIMATION_FILES].map((f) => load(base + f))), timeoutMs, 'character assets');
     if (!body) throw new Error('character model missing');
     const bones = new Set<string>();
@@ -61,9 +86,9 @@ export function loadGlbCharacterAssets(options: GlbLoadOptions = {}): Promise<Gl
     }
     if (!clips.has('Idle_A') || !clips.has('Walking_A')) throw new Error('character animation set incomplete');
     return { model: body.scene, clips } satisfies GlbCharacterAssets;
-  })();
-  cache.catch(() => undefined); // the rejection is handled by callers; avoid an unhandled-rejection warning here
-  return cache;
+  } finally {
+    ktx2?.dispose(); // transcoder workers are only needed while decoding
+  }
 }
 
 /** Independent skinned copy that shares geometry and textures with the template. */

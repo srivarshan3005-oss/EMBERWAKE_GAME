@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveAoEnabled, resolveToonEnabled } from '../../src/engine/ToonPost';
+import { aoResolutionScale, resolveAoEnabled, resolveToonEnabled } from '../../src/engine/ToonPost';
 
 describe('resolveToonEnabled', () => {
   it('is on by default for medium and high quality', () => {
@@ -33,5 +33,17 @@ describe('resolveAoEnabled', () => {
     expect(resolveAoEnabled(true, 'medium')).toBe(false);
     expect(resolveAoEnabled(true, 'low')).toBe(false);
     expect(resolveAoEnabled(false, 'high')).toBe(false);
+  });
+});
+
+describe('aoResolutionScale', () => {
+  it('is full size up to 1440 px tall and for any size when Ultra/Cinematic was chosen', () => {
+    expect(aoResolutionScale(720, false)).toBe(1);
+    expect(aoResolutionScale(1080, false)).toBe(1);
+    expect(aoResolutionScale(1440, false)).toBe(1);
+    expect(aoResolutionScale(2160, true)).toBe(1);
+  });
+  it('drops to half resolution on a 4K buffer unless Ultra/Cinematic was chosen', () => {
+    expect(aoResolutionScale(2160, false)).toBe(0.5);
   });
 });

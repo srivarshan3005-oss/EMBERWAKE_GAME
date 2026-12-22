@@ -19,6 +19,7 @@ describe('render prefs: visual style and ambient occlusion', () => {
     expect(getRenderPrefs().style).toBe('anime');
     expect(runtimeSettings.visualStyle).toBe('anime');
     expect(runtimeSettings.ambientOcclusion).toBe(true);
+    expect(runtimeSettings.aoFullResolution).toBe(false); // standard preset
     setRenderPrefs({ style: 'auto', ambientOcclusion: false }, null);
   });
 });

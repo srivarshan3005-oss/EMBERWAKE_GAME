@@ -9,6 +9,11 @@ Bundled third-party files (all under `public/models/characters/`, opt-in via `?b
 | `mannequin_medium.glb` | KayKit Mannequin_Medium (rigged, skinned neutral humanoid) | Kay Lousberg (www.kaylousberg.com) | CC0 1.0 | Licence text of "KayKit : Character Animations (1.1)" is kept in `LICENSE-KayKit-CC0.txt` (copied from the pack). Files were obtained from the GitHub mirror `NoLimitNexus/game-models` (`tools/reference/` and `library/animations/`), because only GitHub and npm are reachable from the build sandbox. | 2026-12-21 |
 | `anim_general.glb`, `anim_movement_basic.glb`, `anim_movement_advanced.glb`, `anim_tools.glb`, `anim_simulation.glb` | KayKit Character Animations, Rig_Medium clips | Kay Lousberg | CC0 1.0 | same as above | 2026-12-21 |
 
+| `public/basis/basis_transcoder.{js,wasm}` | Basis Universal transcoder (decodes KTX2 textures), copied from three.js `examples/jsm/libs/basis` | Binomial LLC | Apache-2.0 | three.js repository (MIT) ships it; licence text at github.com/BinomialLLC/basis_universal | 2026-12-21 |
+| Build-time only, not shipped: KTX-Software `ktx` 4.4 (Khronos, Apache-2.0), glTF-Transform CLI (MIT), meshoptimizer (MIT) | used to produce the compressed model files | | | | 2026-12-21 |
+
+Original uncompressed models stay in `public/models/characters/original/` as a load fallback (not precached).
+
 **Owner action:** the author's own page (kaylousberg.itch.io, "KayKit - Character Animations") could not be opened from the sandbox. Confirm the CC0 statement there once. The mirror's other files (its own body kit under `library/ours`, no licence file) were deliberately NOT used.
 
 Credit (optional under CC0): "Kay Lousberg, www.kaylousberg.com".

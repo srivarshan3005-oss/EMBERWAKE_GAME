@@ -7,7 +7,9 @@ Baseline (software-rendered sandbox): tsc + eslint clean; Vitest 131 files / 130
 - [~] R1 co-op t6 (four players): cannot finish in sandbox; owner to run on a PC
 - [~] R2 characters: GLB pipeline + `GlbCharacterBody` + CC0 KayKit mannequin/clips work (opt-in `?body=glb`, fallback tested). The free body is a stylised chibi toy with no face, NOT realistic; procedural body remains default. Owner decision needed (see docs/screenshots).
 - [x] R2 (direction a): procedural body improved: fingers+thumb, smoother limbs, deltoids, calves, braid + mohawk hair; GLB stays opt-in (?body=glb). Remaining flaws: bulky pack/shoulder pads, chunky boots, braid hidden by pack from behind.
-- [ ] R3 AO, KTX2/Meshopt, style toggle in Settings, 4K check
+- [~] R3 graphics: AO (GTAO) on High tier only, opt-in in Settings; half-res AO on a 4K buffer unless Ultra/Cinematic; style toggle Auto/Cel/Realistic. LOGIC VERIFIED via live pipeline state (realistic: AO on, cel off; cel+AO: all passes on; Medium+AO requested: no AO pass; Low default: no post pipeline). VISUALS UNVERIFIED (menu is opaque, High-tier gameplay too slow in software GL): owner to confirm on a real GPU.
+- [x] R3 Meshopt+KTX2: character models 2,677,772 B -> 1,602,832 B (-40%); with decoders (basis 584,862 B) net -490 KB raw / -491 KB gzip; loads and animates in browser; originals kept as fallback (tested).
+- [x] R3 4K diagnostic at 3840x2160 viewport (menu scene): 'render 3840x2160 (4K buffer)', canvas 3840x2160; no FPS claimed (software GL).
 - [ ] R4 revival/transport/regions/story/saves/NPC-life tests
 - [ ] R5 multiplayer two-session, mobile
 - [ ] R6 GitHub-main branch + PowerShell push, report consolidation, bundle grouping

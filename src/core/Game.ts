@@ -1,5 +1,6 @@
 import { PostPipeline, resolveAoEnabled, resolveToonEnabled, type PostFlags } from '../engine/ToonPost';
 import { runtimeSettings } from '@/config/runtimeSettings';
+import { setGlbAssetRenderer } from '@/character/glb/GlbAssets';
 import * as THREE from 'three';
 import { EventBus } from './EventBus';
 import { disposeObject3D } from './Disposal';
@@ -83,6 +84,7 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, farPlaneFor(config.viewDistanceChunks));
+    setGlbAssetRenderer(this.renderer);
     this.liveTier = config.quality;
     this.events.on('engine:qualityChanged', ({ tier }) => { this.liveTier = tier; });
     this.syncPost();
@@ -220,6 +222,7 @@ export class Game {
       }
       return;
     }
+    this.post.setAoFullResolution(runtimeSettings.aoFullResolution);
     const have = this.post.active;
     if (have.toon !== want.toon || have.ao !== want.ao) this.post.configure(want);
     const pr = this.renderer.getPixelRatio();
