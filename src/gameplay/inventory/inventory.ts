@@ -11,6 +11,8 @@ export type InventoryChangeListener = (itemId: string, delta: number, total: num
 /** Slot-based inventory. Used for the player, storage chests, and any future container. */
 export class Inventory {
   private slots: (ItemStack | null)[];
+  /** Optional second container (a hitched handcart) that receives whatever does not fit here. Not counted by count()/has(). */
+  overflow: Inventory | null = null;
 
   constructor(
     readonly ownerId: string,
@@ -97,6 +99,7 @@ export class Inventory {
     }
     const added = count - remaining;
     if (added > 0) this.onChange?.(itemId, added, this.count(itemId));
+    if (remaining > 0 && this.overflow) remaining = this.overflow.add(itemId, remaining, durability);
     return remaining;
   }
 
@@ -287,6 +290,7 @@ export class Inventory {
   private cloneSilent(): Inventory {
     const copy = new Inventory(this.ownerId, this.slotCount, this.registry);
     copy.slots = this.slots.map((s) => (s ? { ...s } : null));
+    copy.overflow = this.overflow ? this.overflow.cloneSilent() : null;
     return copy;
   }
 }

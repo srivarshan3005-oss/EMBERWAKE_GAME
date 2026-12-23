@@ -74,6 +74,7 @@ export const EXT_RECIPE_DEFS: readonly RecipeDef[] = [
   r('print_manual', 'Print Field Manuals', 'printing_press', [['paper', 4], ['ink', 1]], [['printed_manual', 2]], 14, 'printing_press'),
 
   // ---- Age 11: Transportation ----
+  r('handcart', 'Build Handcart', 'workbench', [['planks', 6], ['cart_wheel', 2], ['rope', 2]], [['handcart', 1]], 14, 'wheel_and_axle'),
   r('cart_wheel', 'Build Cart Wheels', 'workbench', [['planks', 4], ['iron_ingot', 1]], [['cart_wheel', 2]], 10, 'wheel_and_axle'),
   r('sail_canvas', 'Sew Sail Canvas', 'loom', [['linen_cloth', 6], ['rope', 2]], [['sail_canvas', 1]], 14, 'shipwright'),
   r('rail_car', 'Assemble Rail Car', 'assembly_line', [['rail_component', 8], ['machine_parts', 2], ['steel_ingot', 4]], [['rail_car', 1]], 40, 'rail_network'),

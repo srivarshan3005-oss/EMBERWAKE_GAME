@@ -9,6 +9,8 @@ export const DEFAULT_BINDINGS: Readonly<Record<string, readonly string[]>> = {
   sprint: ['ShiftLeft', 'ShiftRight', 'Touch:sprint'],
   interact: ['KeyE', 'Touch:interact'],
   toggleView: ['KeyV', 'Touch:view'],
+  /** Hitch / unload / unhitch the handcart. */
+  cart: ['Backslash', 'Touch:cart'],
   pause: ['Escape', 'KeyP', 'Touch:pause'],
   debug: ['F3'],
   inventory: ['KeyI', 'Touch:inventory'],

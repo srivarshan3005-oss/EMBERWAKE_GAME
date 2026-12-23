@@ -44,6 +44,8 @@ export interface GameEvents {
   'world:hourChanged': { hour: number; day: number };
   'world:dayChanged': { day: number };
   'interaction:focusChanged': { id: string | null; prompt: string | null };
+  /** Hint for the hitch key (handcart). `text` is null when the key has nothing to do. */
+  'transport:hint': { text: string | null };
   'interaction:performed': { id: string };
   'ui:toast': { message: string; kind?: 'info' | 'success' | 'warning' };
   /** Opens the manual-signaling two-player co-op panel. */

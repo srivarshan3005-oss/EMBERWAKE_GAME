@@ -61,7 +61,7 @@ export const EXT_TECH_DEFS: readonly TechDef[] = scaled([
   t('telegraph_network', 'Telegraph Network', 'electrical', 'Wires carry coded messages across great distances.', ['electric_distribution', 'printing_press'], 62, 450, { blueprints: ['telegraph_office'] }, { requiresStation: 'laboratory' }),
 
   // ---- Age 11: Transportation ----
-  t('wheel_and_axle', 'Wheel and Axle', 'engineering', 'Carts carry what backs cannot.', ['woodworking', 'structural_engineering'], 16, 170, { recipes: ['cart_wheel'], blueprints: ['cartwright_shed'] }, { requiresStation: 'research_table' }),
+  t('wheel_and_axle', 'Wheel and Axle', 'engineering', 'Carts carry what backs cannot.', ['woodworking', 'structural_engineering'], 16, 170, { recipes: ['cart_wheel', 'handcart'], blueprints: ['cartwright_shed'] }, { requiresStation: 'research_table' }),
   t('road_building', 'Road Building', 'engineering', 'Graded, mortared roads with waystations shorten every journey.', ['wheel_and_axle', 'lime_burning'], 20, 210, { blueprints: ['waystation'] }, { requiresStation: 'research_table' }),
   t('shipwright', 'Shipwright Craft', 'engineering', 'Sail canvas and rigging prepare the settlement for seagoing voyages.', ['textile_craft', 'structural_engineering'], 22, 230, { recipes: ['sail_canvas'] }, { requiresStation: 'research_table' }),
   t('rail_network', 'Rail Network', 'industrial', 'Steel rails and powered cars bind distant towns together.', ['industrial_age', 'steam_power'], 120, 700, { recipes: ['rail_car'], blueprints: ['railway_station'] }, { requiresStation: 'laboratory' }),

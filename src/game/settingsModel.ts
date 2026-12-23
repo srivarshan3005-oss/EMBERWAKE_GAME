@@ -74,7 +74,7 @@ export const REMAPPABLE: ReadonlyArray<{ action: string; label: string }> = [
   { action: 'build', label: 'Build' }, { action: 'research', label: 'Science / research' },
   { action: 'civilization', label: 'Civilization' }, { action: 'revival', label: 'Humanity Registry' },
   { action: 'journal', label: 'Missions / journal' }, { action: 'worldMap', label: 'Full map' },
-  { action: 'toggleView', label: 'Change camera view' }, { action: 'pause', label: 'Pause / menu' },
+  { action: 'toggleView', label: 'Change camera view' }, { action: 'cart', label: 'Hitch / unload / unhitch handcart' }, { action: 'pause', label: 'Pause / menu' },
   { action: 'coopPanel', label: 'Co-op panel' }, { action: 'comms', label: 'Communication log' },
   { action: 'coopPing', label: 'Co-op ping' }, { action: 'coopTalk', label: 'Push-to-talk' }, { action: 'coopChat', label: 'Co-op chat' },
 ];

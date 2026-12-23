@@ -56,6 +56,7 @@ export const EXT_ITEM_DEFS: readonly ItemDef[] = [
   mat('bolts', 'Bolts', 100),
   mat('machined_axle', 'Machined Axle', 20),
   mat('cart_wheel', 'Cart Wheel', 20),
+  mat('handcart', 'Handcart', 1),
   mat('sail_canvas', 'Sail Canvas', 10),
   mat('type_set', 'Type Set', 5),
   mat('glass_flask', 'Glass Flask', 20),

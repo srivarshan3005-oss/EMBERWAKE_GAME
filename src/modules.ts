@@ -28,6 +28,7 @@ import { WorldAtmosphereModule } from '@/expansion/WorldAtmosphereModule';
 import { CinematicIntroModule } from '@/expansion/CinematicIntroModule';
 import { ResourceNodeVisualModule } from '@/expansion/ResourceNodeVisualModule';
 import { Phase6WorldModule } from '@/expansion/Phase6WorldModule';
+import { TransportModule } from '@/expansion/TransportModule';
 import { Phase7SiegeModule } from '@/expansion/Phase7SiegeModule';
 import { WorldModule } from '@/world/WorldModule';
 import { ClimateModule } from '@/world/ClimateModule';
@@ -72,6 +73,7 @@ export function createModules(): GameModule[] {
     ...explorationModules,
     new Phase5AdventureModule(),
     new Phase6WorldModule(),
+    new TransportModule(),
     new Phase7SiegeModule(),
     // --- Frontier expansion: voxel building, events, movement and control panels ---
     new FrontierBuildModule(),

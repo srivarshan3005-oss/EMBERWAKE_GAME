@@ -16,6 +16,7 @@ export class HudModule implements GameModule {
   readonly dependsOn = ['ui', 'world', 'player', 'interaction', 'input', 'climate'] as const;
   private ctx!: GameContext;
   private prompt!: HTMLElement;
+  private hint!: HTMLElement;
   private banner!: HTMLElement;
   private clock!: HTMLElement;
   private debug!: HTMLElement;
@@ -36,6 +37,9 @@ export class HudModule implements GameModule {
     };
     this.prompt = mk('ew-panel ew-prompt');
     this.prompt.style.display = 'none';
+    this.hint = mk('ew-panel ew-prompt ew-hint');
+    this.hint.style.display = 'none';
+    this.hint.style.bottom = 'calc(22% + 54px)';
     this.banner = mk('ew-banner');
     this.clock = mk('ew-panel');
     this.clock.style.cssText = 'position:absolute;top:10px;right:12px;padding:6px 12px;font-size:13px;display:none';
@@ -55,11 +59,19 @@ export class HudModule implements GameModule {
       this.prompt.append(key, document.createTextNode(prompt));
       this.prompt.style.display = 'block';
     });
+    ctx.events.on('transport:hint', ({ text }) => {
+      if (!text) { this.hint.style.display = 'none'; return; }
+      this.hint.innerHTML = '';
+      const hk = document.createElement('b');
+      hk.textContent = touch ? 'CART' : '\\';
+      this.hint.append(hk, document.createTextNode(text));
+      this.hint.style.display = 'block';
+    });
     ctx.events.on('player:regionChanged', ({ to, isNewDiscovery }) => this.showBanner(REGION_BY_ID[to].name, isNewDiscovery ? 'New region discovered' : REGION_BY_ID[to].description));
     ctx.events.on('game:phaseChanged', ({ to }) => {
       const playing = to === 'playing' || to === 'paused';
       this.clock.style.display = playing ? 'block' : 'none';
-      if (!playing) this.prompt.style.display = 'none';
+      if (!playing) { this.prompt.style.display = 'none'; this.hint.style.display = 'none'; }
     });
   }
 

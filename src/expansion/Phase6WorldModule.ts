@@ -14,11 +14,12 @@ import { ropeReleaseVelocity, stepRopeSwing, type RopeSwingState } from '@/expan
 import { GameplayApiToken } from '@/gameplay/FoundationGameplayModule';
 import type { GameplayApi } from '@/gameplay/GameplayModule';
 import { buildIslandPatches } from '@/expansion/Phase6Archipelago';
+import { skiffAccess } from '@/expansion/transport';
 
 interface GrappleAnchor { readonly id: string; readonly x: number; readonly z: number; readonly y: number; readonly islandId: string }
 interface GrappleFlight { readonly anchor: GrappleAnchor; state: RopeSwingState }
 interface IslandPort { readonly id: string; readonly islandId: string; readonly name: string; readonly x: number; readonly z: number; readonly shoreX: number; readonly shoreZ: number; readonly angle: number; readonly pierLength: number }
-interface Phase6Save { version: 1; boat: { x: number; z: number; yaw: number }; dockedPortId?: string | null }
+interface Phase6Save { version: 1; boat: { x: number; z: number; yaw: number }; dockedPortId?: string | null; aboard?: boolean }
 
 export interface Phase6WorldService {
   readonly boatPosition: Readonly<{ x: number; z: number }>;
@@ -343,6 +344,9 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
       this.ctx.events.emit('ui:toast', { message: port ? `Docked at ${port.name}. The harbor can transfer known cargo to your backpack.` : 'You stepped ashore. The skiff is ready when you return.', kind: 'success' });
       return;
     }
+    const access = skiffAccess((id) => this.gameplay.science.isResearched(id));
+    if (!access.ok) { this.ctx.events.emit('ui:toast', { message: access.message, kind: 'info' }); return; }
+    if (this.gameplay.inventory.overflow) { this.ctx.events.emit('ui:toast', { message: 'Unload and unhitch the handcart before boarding the skiff.', kind: 'info' }); return; }
     const nearbyPort = this.findPortNear(this.player.position.x, this.player.position.z, 28);
     const boatDistance = Math.hypot(this.player.position.x - this.boatX, this.player.position.z - this.boatZ);
     if (boatDistance > BOAT_INTERACT_RANGE && !nearbyPort) {
@@ -506,7 +510,7 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
     this.rope.visible = true;
   }
 
-  serialize(): Phase6Save { return { version: 1, boat: { x: this.boatX, z: this.boatZ, yaw: this.boatYaw }, dockedPortId: this.dockedId }; }
+  serialize(): Phase6Save { return { version: 1, boat: { x: this.boatX, z: this.boatZ, yaw: this.boatYaw }, dockedPortId: this.dockedId, aboard: this.aboard }; }
   deserialize(raw: unknown, version = 1): void {
     if (!raw || typeof raw !== 'object' || version !== 1) throw new Error('Unsupported Phase 6 world save.');
     const data = raw as Partial<Phase6Save>;
@@ -520,7 +524,7 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
       const safe = this.findWaterNear(this.boatX, this.boatZ);
       this.boatX = safe.x; this.boatZ = safe.z;
     }
-    this.aboard = false;
+    this.aboard = data.aboard === true; // advanceBoat re-seats the player on the deck every tick
     this.boatSpeed = 0;
     this.grapple = null;
     this.dockedId = typeof data.dockedPortId === 'string' && this.ports.some((port) => port.id === data.dockedPortId) &&
