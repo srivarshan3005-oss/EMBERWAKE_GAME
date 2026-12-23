@@ -118,15 +118,19 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
 
   fixedUpdate(dt: number): void {
     if (this.ctx.services.get(Tokens.Game).phase !== 'playing') return;
-    const input = this.ctx.services.get(Tokens.Input);
-    if (input.wasPressed('interact')) this.toggleBoarding();
-    if (input.wasPressed('grapple') && !this.aboard) { if (this.grapple) this.releaseGrapple(); else this.beginGrapple(); }
-    if (this.grapple && input.wasPressed('jump')) this.releaseGrapple();
+    // Key edges (interact/grapple/jump) are handled once per rendered frame in update(): wasPressed() stays true for the
+    // whole frame and fixedUpdate can run several ticks per frame on slow devices, which would toggle boarding repeatedly.
     if (this.grapple) this.advanceGrapple(dt);
     if (this.aboard) this.advanceBoat(dt);
   }
 
   update(frame: FrameInfo): void {
+    if (this.ctx.services.get(Tokens.Game).phase === 'playing') {
+      const input = this.ctx.services.get(Tokens.Input);
+      if (input.wasPressed('interact')) this.toggleBoarding();
+      if (input.wasPressed('grapple') && !this.aboard) { if (this.grapple) this.releaseGrapple(); else this.beginGrapple(); }
+      if (this.grapple && input.wasPressed('jump')) this.releaseGrapple();
+    }
     if (this.ctx.services.get(Tokens.Game).phase !== 'playing') {
       this.rope.visible = false;
       return;

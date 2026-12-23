@@ -14,3 +14,9 @@ Baseline (software-rendered sandbox): tsc + eslint clean; Vitest 131 files / 130
 - [ ] R4 revival/transport/regions/story/saves/NPC-life tests
 - [ ] R5 multiplayer two-session, mobile
 - [ ] R6 GitHub-main branch + PowerShell push, report consolidation, bundle grouping
+
+## Transport (step 4a) - Done, with limitations
+- Skiff: boarding needs the **Woodworking** research (new techs would break the 102-tech/15-age invariants, so the existing tech is used); E boards/leaves, WASD steers, it can only move on water (24/24 samples in the e2e test), no boarding with a hitched cart, `aboard` is now saved. Tests: unit (gate) + g7-skiff (14 checks, real keys).
+- Handcart: item + recipe unlocked by **Wheel and Axle** (needs workbench, planks, 2 cart wheels, rope). Hitch/unload/unhitch key: `\` (rebindable; touch button CART; listed in Settings > controls; on-screen hint shows key + action). Hitched = a 16-slot overflow container (capacity cap, no duplication, unit-tested), 15% slower, no sprint, cannot be pulled into deep water (player put back at last dry spot), cannot be unhitched while it holds items. Saved/loaded. Tests: unit + g8-cart (28 checks).
+- Real bug found and fixed: `wasPressed()` stays true for the whole frame while `fixedUpdate` can run several ticks, so the skiff's E toggle and grapple could fire repeatedly on slow devices; Phase 6 and the cart now read key edges once per frame in `update()`.
+- Known limitations: transport is NOT synchronised in co-op (other players see you move but not your skiff/cart; cart contents are local). Setup shortcuts in the tests: Woodworking / Wheel and Axle marked researched through the API (the research UI itself is tested in the science step); the handcart item is given directly (building needs a workbench, covered by the building test); deep-water test teleports into deep water rather than walking.

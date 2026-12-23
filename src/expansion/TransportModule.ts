@@ -48,10 +48,14 @@ export class TransportModule implements GameModule, Saveable {
   fixedUpdate(dt: number): void {
     if (this.ctx.services.get(Tokens.Game).phase !== 'playing') return;
     this.clock += dt;
-    const input = this.ctx.services.get(Tokens.Input);
-    if (input.wasPressed('cart')) this.press();
     if (this.hitchedFlag) this.guardWater();
     this.publishHint();
+  }
+
+  /** Key edges are read once per rendered frame: wasPressed() stays true all frame and fixedUpdate may run several ticks. */
+  update(): void {
+    if (this.ctx.services.get(Tokens.Game).phase !== 'playing') return;
+    if (this.ctx.services.get(Tokens.Input).wasPressed('cart')) this.press();
   }
 
   /** The hitch key: hitch, unload into the backpack, or unhitch, whichever applies. */
