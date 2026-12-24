@@ -6,7 +6,7 @@ import type { WorldService } from '@/world/WorldService';
 import { GameplayApiToken } from '@/gameplay/FoundationGameplayModule';
 import type { GameplayApi } from '@/gameplay/GameplayModule';
 import { Inventory } from '@/gameplay/inventory/inventory';
-import { CART_ITEM, CART_SLOTS, CART_SPEED, cartAction, cartBlockedByWater, cartPrompt } from '@/expansion/transport';
+import { CART_ITEM, CART_SLOTS, CART_SPEED, cartAction, cartBlockedByWater, cartPrompt, keyDisplay } from '@/expansion/transport';
 
 interface TransportSave { version: 1; hitched: boolean; cart: unknown }
 
@@ -114,7 +114,11 @@ export class TransportModule implements GameModule, Saveable {
   private publishHint(): void {
     const action = cartAction(this.hitchedFlag, this.gameplay.inventory.count(CART_ITEM), this.load);
     const text = action ? cartPrompt(action, this.load) : null;
-    if (text !== this.lastHint) { this.lastHint = text; this.ctx.events.emit('transport:hint', { text }); }
+    const input = this.ctx.services.get(Tokens.Input) as unknown as { keyCodes?: (a: string) => string[] };
+    const code = input.keyCodes?.('cart')[0];
+    const key = code ? keyDisplay(code) : undefined;
+    const signature = `${text ?? ''}|${key ?? ''}`;
+    if (signature !== this.lastHint) { this.lastHint = signature; this.ctx.events.emit('transport:hint', key ? { text, key } : { text }); }
   }
 
   private toast(message: string, kind: 'info' | 'success' | 'warning'): void { this.ctx.events.emit('ui:toast', { message, kind }); }

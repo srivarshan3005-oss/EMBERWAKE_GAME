@@ -59,11 +59,11 @@ export class HudModule implements GameModule {
       this.prompt.append(key, document.createTextNode(prompt));
       this.prompt.style.display = 'block';
     });
-    ctx.events.on('transport:hint', ({ text }) => {
+    ctx.events.on('transport:hint', ({ text, key }) => {
       if (!text) { this.hint.style.display = 'none'; return; }
       this.hint.innerHTML = '';
       const hk = document.createElement('b');
-      hk.textContent = touch ? 'CART' : '\\';
+      hk.textContent = touch ? 'CART' : (key ?? '\\');
       this.hint.append(hk, document.createTextNode(text));
       this.hint.style.display = 'block';
     });

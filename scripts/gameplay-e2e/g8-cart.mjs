@@ -80,7 +80,8 @@ await page.keyboard.press('Backslash'); await wait(600);
 const c7 = await cart();
 check('the hitch key unhitches the empty cart and returns the item', c7.hitched === false && (await gp((s) => s.inventory.count('handcart'))) === 1);
 check('unhitched: sprint is allowed again', (await page.svc('player', (s) => s.sprintAllowed)) === true);
-await page.keyboard.press('Backslash'); await wait(500);
+await page.keyboard.press('Equal'); await wait(500); // the second default key hitches too
+check('the second default key (=) hitches the cart', (await cart()).hitched === true);
 await fillPack();
 await gp((s) => { s.inventory.add('wood', 40); });
 const beforeSave = { cart: await cart(), pack: await packTotal() };
@@ -95,6 +96,19 @@ check('after reload the cart is still hitched with the same load', afterLoad.car
 check('...and the backpack is unchanged', afterLoad.pack === beforeSave.pack);
 check('...and sprint is still blocked', (await page.svc('player', (s) => s.sprintAllowed)) === false);
 check('...and new overflow still goes to the cart after loading', await (async () => { await gp((s) => { s.inventory.add('clay', 5); }); return (await cart()).load > afterLoad.cart.load; })());
+// 9) rebinding: move the cart action to X in the live input state; the hint follows the new key and X works
+await page.evaluate(() => { const input = [...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'input')[1]; input.applyBindings({ cart: ['KeyJ'] }); });
+await wait(600);
+const hr = await hint();
+check('after rebinding, the hint shows the new key', hr && hr.key === 'J', JSON.stringify(hr));
+const hitchedBefore = (await cart()).hitched;
+const loadNow = (await cart()).load;
+await page.keyboard.press('KeyJ'); await wait(500);
+check('the rebound key acts on the cart (shows the unload message)', /Unloaded \d+/.test(await page.evaluate(() => document.body.innerText)));
+const beforeOld = await cart(); const hintBefore = await hint();
+await page.keyboard.press('Backslash'); await wait(500);
+const afterOld = await cart();
+check('the old key no longer acts after rebinding (state and hint unchanged)', afterOld.hitched === beforeOld.hitched && afterOld.load === beforeOld.load && JSON.stringify(await hint()) === JSON.stringify(hintBefore), JSON.stringify({ beforeOld, afterOld }));
 check('no uncaught page errors', problems.length === 0, problems.join(' ; '));
 await env.close();
 process.exit(results.some((r) => !r.ok) ? 1 : 0);

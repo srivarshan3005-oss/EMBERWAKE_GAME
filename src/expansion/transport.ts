@@ -29,3 +29,10 @@ export function cartPrompt(action: CartAction, cartLoad: number): string {
 }
 
 export function cartBlockedByWater(depth: number): boolean { return depth >= CART_MAX_WATER_DEPTH; }
+
+/** Short label for a KeyboardEvent.code, as shown in prompts ("Backslash" -> "\\", "KeyX" -> "X"). */
+export function keyDisplay(code: string): string {
+  const named: Record<string, string> = { Backslash: '\\', Equal: '=', Minus: '-', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", Backquote: '`', BracketLeft: '[', BracketRight: ']', Space: 'Space' };
+  if (named[code]) return named[code];
+  return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
+}

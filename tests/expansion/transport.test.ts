@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ITEM_DEFS } from '../../src/gameplay/data/items';
 import { Inventory } from '../../src/gameplay/inventory/inventory';
 import { ItemRegistry } from '../../src/gameplay/inventory/items';
-import { CART_ITEM, CART_SLOTS, CART_TECH, SKIFF_TECH, cartAction, cartBlockedByWater, cartPrompt, skiffAccess } from '../../src/expansion/transport';
+import { keyDisplay, CART_ITEM, CART_SLOTS, CART_TECH, SKIFF_TECH, cartAction, cartBlockedByWater, cartPrompt, skiffAccess } from '../../src/expansion/transport';
 import { RECIPE_DEFS } from '../../src/gameplay/data/recipes';
 
 const reg = new ItemRegistry(ITEM_DEFS);
@@ -73,5 +73,14 @@ describe('cart as overflow container (no duplication, hard capacity)', () => {
     copy.restore(JSON.parse(JSON.stringify(cart.serialize())));
     expect(copy.count('wood')).toBe(33);
     expect(copy.count('stone')).toBe(12);
+  });
+});
+
+describe('keyDisplay', () => {
+  it('shows readable labels for the cart key and common codes', () => {
+    expect(keyDisplay('Backslash')).toBe('\\');
+    expect(keyDisplay('Equal')).toBe('=');
+    expect(keyDisplay('KeyX')).toBe('X');
+    expect(keyDisplay('Digit5')).toBe('5');
   });
 });
