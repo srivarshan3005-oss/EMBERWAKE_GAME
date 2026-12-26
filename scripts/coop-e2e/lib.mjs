@@ -21,7 +21,7 @@ export async function setup({ withServer = true } = {}) {
 }
 export const errors = [];
 export async function newPage(env, name, { server = true, query = '' } = {}) {
-  const ctx = await env.browser.newContext({ permissions: ['microphone'], viewport: { width: 1280, height: 800 } });
+  const ctx = await env.browser.newContext({ permissions: ['microphone'], viewport: { width: Number(process.env.E2E_VW || 1280), height: Number(process.env.E2E_VH || 800) } });
   const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   page.on('pageerror', (e) => { errors.push(`[${name}] pageerror ${e.message}`); console.log(`[${name}] pageerror`, e.message.slice(0, 300)); });
   page.on('console', (m) => { if (m.type() === 'error') { errors.push(`[${name}] ${m.text()}`); console.log(`[${name}] console.error`, m.text().slice(0, 300)); } });
