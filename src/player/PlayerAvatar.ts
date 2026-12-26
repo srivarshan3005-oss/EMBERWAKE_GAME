@@ -462,6 +462,8 @@ export class PlayerAvatar {
 
   /** Current level of detail (0 = full, 2 = far). */
   get lod(): CharacterLod { return this.lodLevel; }
+  /** Hip pivots (left, right), used to build the distant stand-in. */
+  get legPivots(): readonly [THREE.Object3D, THREE.Object3D] { return [this.legL, this.legR]; }
   /** True when the last `updateLod` distance was beyond the cull distance; callers may hide the avatar. */
   get isCulled(): boolean { return this.lodCulled; }
   /** True once `dispose` has run. */

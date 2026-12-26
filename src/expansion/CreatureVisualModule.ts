@@ -11,6 +11,8 @@ import { villagerAppearance, villagerExpression } from '@/character/villagerLook
 import { DIALOGUE_CHARS_PER_SECOND, expressionForDialogue, speechDuration } from '@/character/dialogueFace';
 import type { AnimalView } from '@/civilization/wildlife';
 import { createAvatar } from '@/character/avatarFactory';
+import { buildFarProxy, type FarProxy } from '@/character/farProxy';
+import { GlbCharacterBody } from '@/character/glb/GlbCharacterBody';
 
 interface ActorVisual {
   group: THREE.Group;
@@ -22,6 +24,8 @@ interface ActorVisual {
   speed: number;
   /** Present for villagers drawn with the character system (otherwise the simple fallback figure is used). */
   avatar?: PlayerAvatar;
+  /** Baked stand-in drawn instead of the avatar at the far level of detail. */
+  far?: FarProxy;
   /** Measured movement speed in units per second (the animation follows this, `speed` is the legacy gait driver). */
   moveSpeed: number;
   animSpeed: number;
@@ -111,9 +115,22 @@ export class CreatureVisualModule implements GameModule {
     const avatar = visual.avatar;
     if (!avatar) return;
     const selection = avatar.updateLod(visual.group.position.distanceTo(camera));
-    avatar.group.visible = !selection.culled;
-    if (selection.culled) return;
     visual.animSpeed += (visual.moveSpeed - visual.animSpeed) * Math.min(1, dt * 6);
+    // GLB bodies are skinned meshes that cannot be baked this way, so they keep their own rendering.
+    const distant = selection.lod === 2 && !(avatar instanceof GlbCharacterBody);
+    if (distant && !visual.far && !selection.culled) {
+      visual.far = buildFarProxy(avatar.group, avatar.legPivots);
+      visual.group.add(visual.far.group);
+    }
+    avatar.group.visible = !selection.culled && !distant;
+    if (visual.far) visual.far.group.visible = !selection.culled && distant;
+    if (selection.culled) return;
+    if (distant && visual.far) {
+      const swing = Math.sin(visual.phase) * Math.min(0.55, visual.animSpeed * 0.32);
+      visual.far.legs[0].rotation.x = swing;
+      visual.far.legs[1].rotation.x = -swing;
+      return;
+    }
     avatar.animate(dt, visual.animSpeed, true, false);
   }
 
@@ -137,7 +154,7 @@ export class CreatureVisualModule implements GameModule {
       if (target) visual.speed = Math.min(2.5, Math.hypot(target.x - villager.position.x, target.z - villager.position.z) > 0.8 ? 1.3 : 0.15);
       else visual.speed = villager.activity?.type === 'idle' ? 0.05 : 0.18;
     }
-    for (const [id, visual] of this.villagers) if (!live.has(id)) { this.root.remove(visual.group); disposeActor(visual.group, visual.avatar); this.villagers.delete(id); }
+    for (const [id, visual] of this.villagers) if (!live.has(id)) { this.root.remove(visual.group); visual.far?.dispose(); disposeActor(visual.group, visual.avatar); this.villagers.delete(id); }
   }
 
   private syncAnimals(world: WorldSystem, views: AnimalView[], x: number, z: number, dt: number): void {
@@ -172,7 +189,7 @@ export class CreatureVisualModule implements GameModule {
   dispose(): void {
     this.off?.(); this.offSpoke?.();
     this.ctx.render.scene.remove(this.root);
-    for (const visual of [...this.villagers.values(), ...this.animals.values()]) disposeActor(visual.group, visual.avatar);
+    for (const visual of [...this.villagers.values(), ...this.animals.values()]) { visual.far?.dispose(); disposeActor(visual.group, visual.avatar); }
     this.villagers.clear(); this.animals.clear();
   }
 }
