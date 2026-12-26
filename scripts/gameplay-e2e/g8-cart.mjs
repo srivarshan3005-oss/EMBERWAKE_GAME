@@ -6,6 +6,8 @@ const page = await newPage(env, 'Cart', { server: false });
 const problems = []; page.on('pageerror', (e) => problems.push(e.message));
 const mod = (id, fn, a) => page.evaluate(({ id, src, a }) => { const m = window.__emberwake.modules.registered.find((x) => x.id === id); return new Function('m', 'g', 'a', `return (${src})(m, window.__emberwake, a)`)(m, window.__emberwake, a); }, { id, src: fn.toString(), a });
 const gp = (fn, a) => page.svc('GameplayApi', fn, a);
+// Story cutscenes can open at any moment of play and correctly take over input; click through them (as a player would) before each key press.
+const press = async (key) => { await dismissStory(page); await page.keyboard.press(key); };
 const cart = () => mod('transport', (m) => ({ hitched: m.hitched, load: m.load }));
 const packTotal = () => gp((s) => { let n = 0; for (const x of s.inventory.getSlots()) if (x) n += x.count; return n; });
 const fillPack = () => mod('transport', (m, g) => { const gpi = [...g.services.services.entries()].find(([k]) => k.name === 'GameplayApi')[1]; const inv = gpi.inventory; const had = inv.overflow; inv.overflow = null; while (inv.add('stone', 50) === 0) { /* until the pack is full */ } inv.overflow = had; });
@@ -24,14 +26,14 @@ await gp((s) => { s.science.completed.add('wheel_and_axle'); });
 const afterTech = await gp((s) => s.crafting.canCraft('handcart'));
 check('Wheel and Axle unlocks the handcart recipe (now only needs a workbench/materials)', afterTech.reason !== 'locked', JSON.stringify(afterTech));
 check('no hint and no effect while you own no handcart', (await hint()) === null);
-await page.keyboard.press('Backslash'); await wait(400);
+await press('Backslash'); await wait(400);
 check('pressing the hitch key without a cart changes nothing', (await cart()).hitched === false);
 
 // 2) setup: the player owns a handcart (building it needs a workbench; the building test covers stations)
 await gp((s) => { s.inventory.add('handcart', 1); }); await wait(500);
 const h1 = await hint();
 check('on-screen hint names the key and the action', h1 && h1.key === '\\' && /Hitch handcart/.test(h1.text), JSON.stringify(h1));
-await page.keyboard.press('Backslash'); await wait(600);
+await press('Backslash'); await wait(600);
 const c1 = await cart();
 check('the hitch key hitches the cart (item leaves the pack)', c1.hitched === true && (await gp((s) => s.inventory.count('handcart'))) === 0);
 check('hitched: sprint is blocked', (await page.svc('player', (s) => s.sprintAllowed)) === false);
@@ -42,7 +44,7 @@ await fillPack();
 const packFull = await packTotal(); const loadBefore = (await cart()).load;
 const node = await gp((s) => { for (const r of [40, 90, 160]) for (const n of s.resources.getNodesNear({ x: 0, y: 0, z: 0 }, r)) { const d = s.resources.getDef(n.defId); if (!d.tool && /Berry|Fibrous|Legume|Tuber|Herb/.test(d.name)) return { x: n.position.x, y: n.position.y, z: n.position.z, name: d.name }; } return null; });
 await page.svc('player', (s, g, a) => s.teleportTo(a.x + 1.2, a.z, a.y + 2), node); await wait(1200);
-for (let i = 0; i < 4; i++) { await page.keyboard.press('KeyE'); await wait(500); }
+for (let i = 0; i < 4; i++) { await press('KeyE'); await wait(500); }
 const loadAfter = (await cart()).load; const packAfter = await packTotal();
 check(`full pack: gathering ${node?.name} with E puts the yield in the cart`, loadAfter > loadBefore, `cart ${loadBefore} -> ${loadAfter}`);
 check('...and the backpack total did not change (no duplication)', packAfter === packFull, `${packFull} -> ${packAfter}`);
@@ -56,14 +58,14 @@ const capped = await cart();
 check('adding far more than fits returns the excess instead of inventing space', overfill > 0 && capped.load <= 16 * 50 + 16 * 99, `leftover ${overfill}, cart load ${capped.load}`);
 
 // 5) unhitch is refused while the cart holds items; unloading needs room in the pack
-await page.keyboard.press('Backslash'); await wait(500);
+await press('Backslash'); await wait(500);
 check('with a full pack, unload keeps items in the cart and the cart stays hitched', (await cart()).hitched === true && (await cart()).load > 0);
 await emptyStone(); await wait(300);
 const beforeUnload = await cart();
-await page.keyboard.press('Backslash'); await wait(600);
+await press('Backslash'); await wait(600);
 const afterUnload = await cart();
 check('the hitch key unloads the cart into the pack (the cart load drops)', afterUnload.load < beforeUnload.load, `${beforeUnload.load} -> ${afterUnload.load}`);
-for (let i = 0; i < 6 && (await cart()).load > 0; i++) { await emptyStone(); await page.keyboard.press('Backslash'); await wait(400); }
+for (let i = 0; i < 6 && (await cart()).load > 0; i++) { await emptyStone(); await press('Backslash'); await wait(400); }
 check('once empty the hint offers Unhitch', /Unhitch handcart/.test((await hint())?.text ?? ''), JSON.stringify(await hint()));
 
 // 6) deep water: the cart cannot be pulled in (setup: teleport into deep water; the guard must put the player back)
@@ -76,11 +78,11 @@ check('hitched cart: the player is put back out of deep water', depthNow < 0.6, 
 check('...with an explanation', /cannot cross deep water/.test(await page.evaluate(() => document.body.innerText)));
 
 // 7) unhitch with the key, then hitch again for the save test
-await page.keyboard.press('Backslash'); await wait(600);
+await press('Backslash'); await wait(600);
 const c7 = await cart();
 check('the hitch key unhitches the empty cart and returns the item', c7.hitched === false && (await gp((s) => s.inventory.count('handcart'))) === 1);
 check('unhitched: sprint is allowed again', (await page.svc('player', (s) => s.sprintAllowed)) === true);
-await page.keyboard.press('Equal'); await wait(500); // the second default key hitches too
+await press('Equal'); await wait(500); // the second default key hitches too
 check('the second default key (=) hitches the cart', (await cart()).hitched === true);
 await fillPack();
 await gp((s) => { s.inventory.add('wood', 40); });
@@ -103,10 +105,10 @@ const hr = await hint();
 check('after rebinding, the hint shows the new key', hr && hr.key === 'J', JSON.stringify(hr));
 const hitchedBefore = (await cart()).hitched;
 const loadNow = (await cart()).load;
-await page.keyboard.press('KeyJ'); await wait(500);
+await press('KeyJ'); await wait(500);
 check('the rebound key acts on the cart (shows the unload message)', /Unloaded \d+/.test(await page.evaluate(() => document.body.innerText)));
 const beforeOld = await cart(); const hintBefore = await hint();
-await page.keyboard.press('Backslash'); await wait(500);
+await press('Backslash'); await wait(500);
 const afterOld = await cart();
 check('the old key no longer acts after rebinding (state and hint unchanged)', afterOld.hitched === beforeOld.hitched && afterOld.load === beforeOld.load && JSON.stringify(await hint()) === JSON.stringify(hintBefore), JSON.stringify({ beforeOld, afterOld }));
 check('no uncaught page errors', problems.length === 0, problems.join(' ; '));
