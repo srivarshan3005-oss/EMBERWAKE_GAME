@@ -24,3 +24,30 @@ export function mapWindow(full: boolean, zoom: number, player: { x: number; z: n
 export function toCanvas(w: MapWindow, size: number, x: number, z: number): [number, number] {
   return [((x - w.cx) / w.span + 0.5) * size, ((z - w.cz) / w.span + 0.5) * size];
 }
+
+/** Regions whose ground holds Clay Banks. */
+export const CLAY_REGIONS: readonly string[] = ['silverflow_basin', 'mistveil_wetlands', 'endless_coast'];
+
+/**
+ * Nearest dry point inside a clay-bearing region, searched outward from `from` in rings.
+ * Banks are placed per 8 m cell, so the search only accepts a point with the same region 24 m further out.
+ */
+export function findClayHint(
+  from: { x: number; z: number },
+  world: { getRegionAt(x: number, z: number): string; isWater(x: number, z: number): boolean; halfSize: number },
+): { x: number; z: number } | null {
+  const fits = (x: number, z: number): boolean =>
+    Math.abs(x) < world.halfSize && Math.abs(z) < world.halfSize && CLAY_REGIONS.includes(world.getRegionAt(x, z)) && !world.isWater(x, z);
+  for (let r = 16; r < world.halfSize * 2; r += 16) {
+    const steps = Math.ceil((Math.PI * 2 * r) / 16);
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      if (fits(from.x + c * r, from.z + s * r) && fits(from.x + c * (r + 24), from.z + s * (r + 24))) {
+        return { x: from.x + c * (r + 24), z: from.z + s * (r + 24) };
+      }
+    }
+  }
+  return null;
+}

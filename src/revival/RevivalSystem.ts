@@ -742,7 +742,7 @@ export class RevivalSystem {
       if (!built('revival_basin')) return { title: 'Build a Revival Basin', line: 'Open Structures (B) and build a Revival Basin: stone ×10, clay ×6, wood ×4.' };
       const have = (i: string): number => this.holdings(i);
       if (have('revival_fluid') < 1) {
-        const missing = [['healing_herb', 3, 'healing herbs (herb patches in the grass and groves)'], ['charcoal', 1, 'charcoal (burn wood at a campfire)'], ['clay', 1, 'clay (river banks)']] as const;
+        const missing = [['healing_herb', 3, 'healing herbs (herb patches in the grass and groves)'], ['charcoal', 1, 'charcoal (burn wood at a campfire)'], ['clay', 1, 'clay (Clay Banks, marked on the full map)']] as const;
         const short = missing.filter(([i, n]) => have(i) < n).map(([, n, label]) => `${n}× ${label}`);
         return { title: 'Brew Restoration Fluid', line: short.length ? `Gather ${short.join(', ')}, then craft Restoration Fluid beside the basin (C).` : 'Craft Restoration Fluid beside your Revival Basin (C).' };
       }

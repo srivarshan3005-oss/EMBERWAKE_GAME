@@ -4,7 +4,7 @@ import { TRIBE_IDS } from '@/civilization/tribes';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
 import { BattleWorldToken } from '@/battleworld/BattleWorldModule';
-import { clampZoom, mapWindow, toCanvas } from './mapView';
+import { clampZoom, findClayHint, mapWindow, toCanvas } from './mapView';
 
 /** Minimap, full map (` or tap) and tracked objective, all read from live game state. */
 export class MapHudModule implements GameModule {
@@ -19,6 +19,7 @@ export class MapHudModule implements GameModule {
   private controls!: HTMLDivElement;
   private readonly cleanup: Array<() => void> = [];
   private wait = 0;
+  private clay: { seed: number; at: { x: number; z: number } | null } | null = null;
 
   init(ctx: GameContext): void {
     this.ctx = ctx;
@@ -53,13 +54,14 @@ export class MapHudModule implements GameModule {
     this.box.append(this.canvas, this.controls, this.info);
     this.box.hidden = true;
     const style = document.createElement('style');
-    style.textContent = `.ew-map{position:absolute;top:calc(48px + env(safe-area-inset-top,0px));right:12px;width:148px;z-index:6;pointer-events:auto;color:#f1ead8;font-size:12px;text-shadow:0 1px 2px #000}
+    style.textContent = `.ew-map{position:absolute;top:calc(92px + env(safe-area-inset-top,0px));right:12px;width:148px;z-index:21;pointer-events:auto;color:#f1ead8;font-size:12px;text-shadow:0 1px 2px #000}
 .ew-map canvas{width:100%;aspect-ratio:1;border:2px solid #c9b990;border-radius:50%;background:#172b2c;cursor:pointer;display:block}
 .ew-map div{margin-top:6px;white-space:pre-line;text-align:right}
 .ew-map.full{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width:min(90vw,72vh);z-index:40}
 .ew-map-zoom{display:flex;gap:8px;justify-content:center;margin-top:6px}.ew-map-zoom button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid #c9b990;background:rgba(23,43,44,.9);color:#f1ead8;font:700 16px system-ui;cursor:pointer;touch-action:manipulation}.ew-map-zoom[hidden]{display:none}
 .ew-map.full canvas{border-radius:8px;touch-action:none}.ew-map.full div{text-align:center}
-@media(max-width:760px),(max-height:500px){.ew-map:not(.full){width:96px}.ew-map:not(.full) div{font-size:10px}}`;
+@media(max-width:760px),(max-height:500px){.ew-map:not(.full){width:80px;top:calc(88px + env(safe-area-inset-top,0px))}.ew-map:not(.full) div{font-size:10px;width:160px;margin-left:-80px}}
+@media(max-height:500px){.ew-map.full{width:min(90vw,52vh)}.ew-map.full div{font-size:10px}}`;
     ctx.services.get(Tokens.Ui).root.append(style, this.box);
   }
 
@@ -132,6 +134,10 @@ export class MapHudModule implements GameModule {
     }
     // Discovered story sites (undiscovered ones stay hidden so exploration still means something).
     for (const site of system.siteViews().filter((x) => x.discovered)) dot(site.position.x, site.position.z, '#6fd6e8', site.name);
+    if (this.full) {
+      if (this.clay?.seed !== world.seed) this.clay = { seed: world.seed, at: findClayHint(world.spawnPoint, world) };
+      if (this.clay.at) dot(this.clay.at.x, this.clay.at.z, '#e0906a', 'Clay banks');
+    }
     const [px, py] = at(p.x, p.z);
     g.save(); g.translate(px, py); g.rotate(-player.yaw);
     g.fillStyle = '#fff'; g.strokeStyle = '#000';
@@ -145,7 +151,7 @@ export class MapHudModule implements GameModule {
       tracker?.title ?? quest?.title ?? 'No active mission',
       tracker?.goal ?? (goal ? `${goal.text} (${goal.progress}/${goal.target})` : ''),
       tracker && tracker.companions.length ? `With you: ${tracker.companions.join(', ')}` : '',
-      this.full ? `North is up · zoom ${this.zoom.toFixed(1)}× (wheel, +/−, or buttons). Gold: settlements. Green: villagers. White: companions. Cyan: discovered sites. Tap the map or press the backquote key to close.` : '',
+      this.full ? `North is up · zoom ${this.zoom.toFixed(1)}× (wheel, +/−, or buttons). Gold: settlements. Green: villagers. White: companions. Cyan: discovered sites. Orange: nearest clay. Tap the map or press the backquote key to close.` : '',
     ].filter(Boolean).join('\n');
   }
 
