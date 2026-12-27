@@ -47,7 +47,11 @@ const sleepers = await page.svc('RevivalSystem', (s) => s.allStatues().map((x) =
 const node = await gp((s, g, statues) => { for (const r of [40, 90, 160]) for (const n of s.resources.getNodesNear({ x: 0, y: 0, z: 0 }, r)) { const d = s.resources.getDef(n.defId); if (!d.tool && /Berry|Fibrous|Legume|Tuber|Herb/.test(d.name) && statues.every((p) => Math.hypot(p.x - n.position.x, p.z - n.position.z) > 9)) return { x: n.position.x, y: n.position.y, z: n.position.z, name: d.name }; } return null; }, sleepers);
 await page.svc('player', (s, g, a) => s.teleportTo(a.x + 1.2, a.z, a.y + 2), node); await wait(1200);
 // Stop as soon as it lands: a used-up patch hands E to whatever else is nearby.
-for (let i = 0; i < 4 && (await cart()).load <= loadBefore; i++) { await press('KeyE'); await wait(700); }
+const why = () => page.evaluate((n) => { const g = window.__emberwake; const sv = (k) => [...g.services.services.entries()].find(([t]) => t.name === k)?.[1]; const p = sv('player'); const f = sv('interaction').getFocused(); const gp = sv('GameplayApi'); return { node: n, focus: f && [f.id, f.prompt, f.priority], at: [p.position.x, p.position.y, p.position.z].map((v) => +v.toFixed(1)), swim: p.swimming, locked: p.controlsLocked, near: gp.resources.getNodesNear(p.position, 6).map((x) => [x.defId, +Math.hypot(x.position.x - p.position.x, x.position.z - p.position.z).toFixed(1)]), toasts: [...document.querySelectorAll('.ew-toast')].map((e) => e.textContent.slice(0, 80)) }; }, node);
+for (let i = 0; i < 4 && (await cart()).load <= loadBefore; i++) {
+  const seen = await why(); await press('KeyE'); await wait(700);
+  if ((await cart()).load <= loadBefore) console.log('GATHER MISS', JSON.stringify({ seen, then: await why() }));
+}
 const loadAfter = (await cart()).load; const packAfter = await packTotal();
 check(`full pack: gathering ${node?.name} with E puts the yield in the cart`, loadAfter > loadBefore, `cart ${loadBefore} -> ${loadAfter}`);
 check('...and the backpack total did not change (no duplication)', packAfter === packFull, `${packFull} -> ${packAfter}`);
