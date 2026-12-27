@@ -61,7 +61,7 @@ async function placeAndBuild(id, name) {
   await approach(site, name);
   for (let i = 0; i < 60 && !(await of(id)).find((x) => x.id === site.id)?.complete; i++) { await press('KeyE'); await wait(450); }
   const done = (await of(id)).find((x) => x.id === site.id);
-  check(`built the ${name} with E`, done?.complete === true);
+  check(`built the ${name} with E`, done?.complete === true, done?.complete ? '' : `prompt: ${await prompt()}`);
   return done;
 }
 const level = () => gp((s) => s.settlement.getLevelName());
@@ -88,7 +88,7 @@ if (lean) {
   check('E on a sound shelter still rests', /Rest/.test(await prompt()), await prompt());
   await open('KeyB'); const up = await clickCard(page, 'Upgrade Lean-to Shelter', 'Upgrade'); await closePanel(page); await wait(600);
   const huts = await of('thatch_hut');
-  check('the Structures panel upgrades the lean-to into a thatch hut', up.ok && huts.length === 1 && huts[0].id === lean.id && (await of('lean_to')).length === 0, up.why);
+  check('the Structures panel upgrades the lean-to into a thatch hut', up.ok && huts.length === 1 && huts[0].id === lean.id && (await of('lean_to')).length === 0, JSON.stringify({ up, huts, leans: await of('lean_to'), toasts: await page.evaluate(() => [...document.querySelectorAll('.ew-toast')].map((e) => e.textContent)) }));
 }
 check('no page errors', problems.length === 0, problems.join(';'));
 await env.close();

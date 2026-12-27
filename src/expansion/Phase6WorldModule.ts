@@ -39,11 +39,11 @@ const BOAT_DECK_Y = 1.12;
 const BOAT_INTERACT_RANGE = 7.5;
 
 /** What E offers for the skiff, or null when it is out of reach. Aboard, leaving outranks anything on the shore. */
-export function skiffOffer(s: { aboard: boolean; boatDistance: number; nearPort: boolean; unlocked: boolean }): { prompt: string; priority: number } | null {
-  if (s.aboard) return { prompt: 'Leave the skiff', priority: 4 };
+export function skiffOffer(s: { aboard: boolean; boatDistance: number; nearPort: boolean; unlocked: boolean; facing: boolean }): { prompt: string; priority: number } | null {
+  if (s.aboard) return { prompt: 'Leave the skiff', priority: 9 };
   if (s.boatDistance > BOAT_INTERACT_RANGE && !s.nearPort) return null;
-  // Just under other targets (2): something right beside you and in view still wins; turn away to board.
-  return { prompt: s.unlocked ? 'Board the skiff' : 'Board the skiff (needs Woodworking)', priority: 1.8 };
+  // Looking at the boat beats gathering and talking (3); looking elsewhere, whatever is beside you wins.
+  return { prompt: s.unlocked ? 'Board the skiff' : 'Board the skiff (needs Woodworking)', priority: s.facing && s.boatDistance <= BOAT_INTERACT_RANGE ? 3.5 : 1.8 };
 }
 const GRAPPLE_RANGE = 38;
 
@@ -120,6 +120,8 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
       collect: (origin, _radius, out) => {
         const offer = skiffOffer({
           aboard: this.aboard, boatDistance: Math.hypot(origin.x - this.boatX, origin.z - this.boatZ),
+          // Same heading convention as the interaction system: yaw 0 looks toward -Z.
+          facing: (-(this.boatX - origin.x) * Math.sin(this.player.lookYaw) - (this.boatZ - origin.z) * Math.cos(this.player.lookYaw)) > 0.6 * Math.hypot(origin.x - this.boatX, origin.z - this.boatZ),
           nearPort: !!this.findPortNear(origin.x, origin.z, 28), unlocked: skiffAccess((id) => this.gameplay.science.isResearched(id)).ok,
         });
         // Placed on the player: boarding does not depend on which way you face.
