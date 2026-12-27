@@ -1,7 +1,7 @@
 // Science and building: research from the Research panel unlocks blueprints in the world; place, construct, repair and
 // upgrade through real clicks and E presses; settlement level and civilization report follow the real state.
 // REAL INPUT: research (panel clicks), place (panel clicks), build (E), repair (E), upgrade (panel click).
-// SHORTCUTS: knowledge and materials are granted, the research wait is skipped, teleports to sites, and damage is applied through
+// SHORTCUTS: knowledge and materials are granted, research runs x20, teleports to sites, and damage is applied through
 // the API because no player input damages a building (storms and raids do). The tier and level are read from game state.
 import { setup, check, wait, newPage, clickContains, skipIntro, dismissStory } from '../coop-e2e/lib.mjs';
 import { reopenPanel, closePanel, clickCard, panelCards } from './flow.mjs';
@@ -16,7 +16,8 @@ await clickContains(page, 'SURVIVAL MODE'); await wait(500); await clickContains
 await page.waitForFunction(() => [...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'game')?.[1]?.phase === 'playing', null, { timeout: 40000 });
 await skipIntro(page); await dismissStory(page); await wait(1200);
 
-await gp((s) => { s.science.grantKnowledge(200); }); // shortcut
+// shortcuts: knowledge, and research speed locked at x20 (the game rewrites the plain property after every research)
+await gp((s) => { s.science.grantKnowledge(200); Object.defineProperty(s.science, 'researchSpeedMultiplier', { configurable: true, get: () => 20, set: () => {} }); });
 const stock = () => gp((s) => { for (const [id, n] of [['wood', 30], ['stone', 20], ['plant_fiber', 30], ['rope', 8]]) { const need = n - s.inventory.count(id); if (need > 0) s.inventory.add(id, need); } }); // shortcut
 await stock();
 
@@ -27,7 +28,6 @@ check('Thatch Hut is not offered before its research', !(await listed('Thatch Hu
 async function research(id) {
   const name = await gp((s, g, a) => s.science.getTech(a).name, id);
   await open('KeyT'); const r = await clickCard(page, name, 'Start research'); await closePanel(page);
-  await gp((s) => s.science.update(10000)); // shortcut: skip the research wait
   for (let i = 0; i < 90 && !(await gp((s, g, a) => s.science.isResearched(a), id)); i++) await wait(1000);
   check(`researched "${name}" from the Research panel`, r.ok && (await gp((s, g, a) => s.science.isResearched(a), id)), r.why);
 }
