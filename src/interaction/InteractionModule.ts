@@ -1,3 +1,4 @@
+import { E_TIER } from './priority';
 import { InteractionSystem } from './InteractionSystem';
 import type { GameContext, GameModule } from '@/shared/contracts/module';
 import type { Interactable } from '@/shared/contracts/interaction';
@@ -30,7 +31,7 @@ export function toGameplayInteractable(
       position: target.position,
       radius: 3.5,
       prompt: `${target.verb ?? 'Gather'} ${target.label}${target.needsTool ? ` (needs ${target.needsTool})` : ''}`,
-      priority: 3,
+      priority: E_TIER.gather,
       onInteract: () => {
         const result = perform(target.id, { type: 'gather' });
         const message = result.ok
@@ -58,7 +59,7 @@ export function toGameplayInteractable(
     position: target.position,
     radius: 3.2,
     prompt: `${action === 'build' ? 'Build' : action.charAt(0).toUpperCase() + action.slice(1)} ${target.label}`,
-    priority: 2,
+    priority: E_TIER.building,
     onInteract: () => {
       const payload = (action === 'plant' ? { type: 'plant', cropId: 'millet' } : { type: action }) as GameplayAction;
       const result = perform(target.id, payload);

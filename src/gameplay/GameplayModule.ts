@@ -1,3 +1,4 @@
+import { structureActions } from './structureActions';
 import type { GameplayPorts, SaveContributor } from './contracts/ports';
 import { distance2D, type Vec3 } from './contracts/types';
 import { BLUEPRINT_DEFS } from './data/blueprints';
@@ -357,21 +358,8 @@ export function createGameplay(ports: GameplayPorts, options: GameplayOptions): 
     for (const s of construction.getStructuresNear(pos, radius)) {
       const bp = construction.getBlueprint(s.blueprintId);
       if (!bp) continue;
-      const actions: GameplayAction['type'][] = ['demolish'];
-      if (!s.complete) actions.unshift('build');
-      else {
-        if (bp.provides.housing) actions.push('rest');
-        if (s.hp < bp.maxHp) actions.unshift('repair');
-        else if (bp.upgradesTo) actions.unshift('upgrade');
-        if (bp.provides.fuelCapacity) actions.unshift('refuel');
-        if (bp.id === 'farm_plot') {
-          const stage = farming.getStage(s.id);
-          if (stage === 'empty') actions.unshift('plant', 'fertilize');
-          else if (stage === 'ripe') actions.unshift('harvest');
-          else if (stage === 'withered') actions.unshift('clear');
-          else actions.unshift('water', 'fertilize');
-        }
-      }
+      const cost = construction.repairCost(s.id);
+      const actions = structureActions(bp, s, bp.id === 'farm_plot' && s.complete ? farming.getStage(s.id) : null, !!cost && inventory.hasAll(cost));
       out.push({ id: s.id, kind: 'structure', label: bp.name + (s.complete ? '' : ' (under construction)'), position: s.position, actions });
     }
     return out;

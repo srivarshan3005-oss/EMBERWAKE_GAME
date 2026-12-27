@@ -1,3 +1,5 @@
+import { E_TIER } from '@/interaction/priority';
+import { statueInteractable } from './statueInteractable';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
 import type { Saveable } from '@/shared/contracts/save';
 import type { Interactable, InteractableProvider } from '@/shared/contracts/interaction';
@@ -109,12 +111,12 @@ export class RevivalModule implements GameModule {
         for (const s of this.system.allStatues()) {
           if (s.revived) continue;
           if (Math.hypot(s.position.x - origin.x, s.position.z - origin.z) > radius + 1.5) continue;
-          out.push({ id: `statue:${s.id}`, position: s.position, radius: radius + 1.5, prompt: s.reviving > 0 ? 'The sleeper is waking…' : 'Examine the petrified human', priority: 2, onInteract: () => this.panel.open('sleepers', s.id) });
+          out.push(statueInteractable(s, radius + 1.5, () => this.panel.open('sleepers', s.id)));
         }
         for (const v of civ.civ.villagers.list()) {
           if (!v.storyId || !ROSTER_BY_ID.has(v.storyId)) continue;
           if (Math.hypot(v.position.x - origin.x, v.position.z - origin.z) > radius + 1) continue;
-          out.push({ id: `person:${v.id}`, position: v.position, radius: radius + 1, prompt: `Talk to ${v.name}`, priority: 3, onInteract: () => this.panel.open('people', v.storyId) });
+          out.push({ id: `person:${v.id}`, position: v.position, radius: radius + 1, prompt: `Talk to ${v.name}`, priority: E_TIER.person, onInteract: () => this.panel.open('people', v.storyId) });
         }
       },
     };

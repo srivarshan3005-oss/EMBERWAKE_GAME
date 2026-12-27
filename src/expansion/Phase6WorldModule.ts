@@ -1,3 +1,4 @@
+import { E_TIER } from '@/interaction/priority';
 import * as THREE from 'three';
 import { createToken } from '@/core/ServiceRegistry';
 import type { FrameInfo, GameContext, GameModule } from '@/shared/contracts/module';
@@ -40,10 +41,10 @@ const BOAT_INTERACT_RANGE = 7.5;
 
 /** What E offers for the skiff, or null when it is out of reach. Aboard, leaving outranks anything on the shore. */
 export function skiffOffer(s: { aboard: boolean; boatDistance: number; nearPort: boolean; unlocked: boolean; facing: boolean }): { prompt: string; priority: number } | null {
-  if (s.aboard) return { prompt: 'Leave the skiff', priority: 9 };
+  if (s.aboard) return { prompt: 'Leave the skiff', priority: E_TIER.leaveSkiff };
   if (s.boatDistance > BOAT_INTERACT_RANGE && !s.nearPort) return null;
-  // Looking at the boat beats gathering and talking (3); looking elsewhere, whatever is beside you wins.
-  return { prompt: s.unlocked ? 'Board the skiff' : 'Board the skiff (needs Woodworking)', priority: s.facing && s.boatDistance <= BOAT_INTERACT_RANGE ? 3.5 : 1.8 };
+  const aimed = s.facing && s.boatDistance <= BOAT_INTERACT_RANGE;
+  return { prompt: s.unlocked ? 'Board the skiff' : 'Board the skiff (needs Woodworking)', priority: aimed ? E_TIER.aimedBoat : E_TIER.nearBoat };
 }
 const GRAPPLE_RANGE = 38;
 
