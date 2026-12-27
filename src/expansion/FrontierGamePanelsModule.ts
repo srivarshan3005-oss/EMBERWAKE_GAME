@@ -359,7 +359,10 @@ export class FrontierGamePanelsModule implements GameModule {
           const cost = api.construction.upgradeCost(site.id) ?? [];
           const unlocked = api.construction.listUnlockedBlueprints().some((b) => b.id === target.id);
           const damaged = site.hp < from.maxHp;
-          const blocked = !unlocked ? 'Research needed' : damaged ? 'Repair first' : !api.inventory.hasAll(cost) ? 'Missing materials' : null;
+          // The bigger building needs its own room: say so here instead of refusing after the click.
+          const room = api.construction.validatePlacement(target.id, site.position.x, site.position.z, site.rotationY, site.id);
+          const noRoom = room === 'too_steep' ? 'Ground too uneven' : room && room !== 'locked' && room !== 'structure_limit' ? 'No room here' : null;
+          const blocked = !unlocked ? 'Research needed' : damaged ? 'Repair first' : noRoom ? noRoom : !api.inventory.hasAll(cost) ? 'Missing materials' : null;
           card(root, `Upgrade ${from.name} → ${target.name}`, cost.map((c) => `${api.items.get(c.itemId).name} ×${c.count}`).join(', '), { label: blocked ?? 'Upgrade', disabled: blocked !== null, run: () => {
             const result = api.construction.upgrade(site.id, api.inventory);
             notify(result.ok ? `Upgraded to ${target.name}.` : `Cannot upgrade: ${result.reason.replace(/_/g, ' ')}.`, result.ok); this.render();
