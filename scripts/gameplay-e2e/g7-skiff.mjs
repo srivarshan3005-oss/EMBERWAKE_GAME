@@ -30,6 +30,8 @@ const skiffPrompt = async () => {
     if (/skiff/.test(text)) return text;
     await page.svc('player', (s, g, a) => { s.rig.yaw = a; }, k * 0.8); await wait(600);
   }
+  // Say what took the prompt instead, so a failure can be explained.
+  console.log('NO SKIFF PROMPT', JSON.stringify(await mod('phase6-world', (m, g) => { const sv = (n) => [...g.services.services.entries()].find(([t]) => t.name === n)?.[1]; const f = sv('interaction').getFocused(); const p = m.player.position; return { focus: f && [f.id, f.prompt, f.priority], boatDistance: Math.hypot(p.x - m.boatX, p.z - m.boatZ), locked: m.player.controlsLocked, phase: sv('game').phase }; })));
   return '';
 };
 // 1) research gate

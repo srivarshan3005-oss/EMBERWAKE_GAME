@@ -17,6 +17,8 @@ const total = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 
 // Real nodes around the start (the world seed differs per run, so choose nodes from the live node list).
 const kinds = await page.svc('GameplayApi', (s) => { const seen = new Map(); for (const r of [40, 90, 160, 260]) for (const n of s.resources.getNodesNear({ x: 0, y: 0, z: 0 }, r)) { const d = s.resources.getDef(n.defId); if (!seen.has(n.defId)) seen.set(n.defId, { defId: n.defId, name: d.name, tool: !!d.tool, x: n.position.x, y: n.position.y, z: n.position.z }); } return [...seen.values()]; });
+// Story scenes can open at any moment and take over input; click through them (as a player would) before each key press.
+const press = async (key) => { await dismissStory(page); await page.keyboard.press(key); };
 const free = kinds.filter((k) => !k.tool); const gated = kinds.filter((k) => k.tool);
 check('several toolless and tool-gated node types exist near the start', free.length >= 3 && gated.length >= 1, `free: ${free.map((k) => k.name).join(', ')} | gated: ${gated.map((k) => k.name).join(', ')}`);
 const goTo = async (k) => { await page.svc('player', (s, g, a) => s.teleportTo(a.x + 1.2, a.z, a.y + 2), k); await wait(900); };
@@ -27,7 +29,7 @@ const n0 = await nearest();
 check('a resource node is within reach after walking up to it', !!n0, JSON.stringify(n0));
 const before = await inv();
 let presses = 0;
-for (; presses < 4 && total(await inv()) <= total(before); ) { await page.keyboard.press('KeyX'); presses++; await wait(800); }
+for (; presses < 4 && total(await inv()) <= total(before); ) { await press('KeyX'); presses++; await wait(800); }
 const after = await inv();
 check('pressing X (gather) increases the inventory', total(after) > total(before), `${free[0].name}: ${total(before)} -> ${total(after)} after ${presses} press(es) ${JSON.stringify(after)}`);
 
@@ -36,7 +38,7 @@ let gathered = 0; const log = [];
 for (const k of free.slice(0, 6)) {
   await goTo(k);
   const b = total(await inv());
-  for (let i = 0; i < 3; i++) { await page.keyboard.press('KeyX'); await wait(700); }
+  for (let i = 0; i < 3; i++) { await press('KeyX'); await wait(700); }
   const a = total(await inv());
   log.push(`${k.name}: ${b}->${a}`);
   if (a > b) gathered++;
@@ -44,13 +46,21 @@ for (const k of free.slice(0, 6)) {
 check('X gathers from at least 3 distinct toolless node types', gathered >= 3, log.join(' | '));
 
 // 2b) Tool-gated node is refused without a tool: nothing is added to the pack.
-await goTo(gated[0]);
+// X gathers the nearest node that needs no tool, so pick a gated node with none of those beside it.
+const alone = await page.svc('GameplayApi', (s, g, names) => {
+  const all = s.resources.getNodesNear({ x: 0, y: 0, z: 0 }, 600);
+  const def = (n) => s.resources.getDef(n.defId);
+  const n = all.find((a) => def(a).name === names && all.every((b) => def(b).tool || Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) > 8));
+  return n ? { x: n.position.x, y: n.position.y, z: n.position.z } : null;
+}, gated[0].name);
+check(`found a ${gated[0].name} standing on its own`, !!alone);
+await goTo(alone ?? gated[0]);
 const gb = total(await inv());
-for (let i = 0; i < 3; i++) { await page.keyboard.press('KeyX'); await wait(600); }
+for (let i = 0; i < 3; i++) { await press('KeyX'); await wait(600); }
 check(`${gated[0].name} needs a tool: X without it yields nothing`, total(await inv()) === gb, `${gb} -> ${total(await inv())}`);
 
 // 3) E is the world-examine key and must not crash or desync gathering; X must still work afterwards.
-await page.keyboard.press('KeyE'); await wait(400);
+await press('KeyE'); await wait(400);
 check('flow stays in exploration after pressing E', (await page.svc('flow', (s) => s.state)) === 'exploration');
 check('no uncaught page errors', problems.length === 0, problems.join(' ; '));
 await env.close();
