@@ -351,6 +351,20 @@ export class FrontierGamePanelsModule implements GameModule {
             notify(result.ok ? `${bp.name} construction site placed.` : `Placement failed: ${result.reason.replace(/_/g, ' ')}.`, result.ok); this.render();
           } });
         }
+        // E on a dwelling rests, so upgrades are offered here for finished structures within reach.
+        for (const site of api.construction.getStructuresNear(player.position, 8)) {
+          const target = site.complete ? api.construction.getUpgradeTarget(site.id) : null;
+          if (!target) continue;
+          const from = api.construction.getBlueprint(site.blueprintId)!;
+          const cost = api.construction.upgradeCost(site.id) ?? [];
+          const unlocked = api.construction.listUnlockedBlueprints().some((b) => b.id === target.id);
+          const damaged = site.hp < from.maxHp;
+          const blocked = !unlocked ? 'Research needed' : damaged ? 'Repair first' : !api.inventory.hasAll(cost) ? 'Missing materials' : null;
+          card(root, `Upgrade ${from.name} → ${target.name}`, cost.map((c) => `${api.items.get(c.itemId).name} ×${c.count}`).join(', '), { label: blocked ?? 'Upgrade', disabled: blocked !== null, run: () => {
+            const result = api.construction.upgrade(site.id, api.inventory);
+            notify(result.ok ? `Upgraded to ${target.name}.` : `Cannot upgrade: ${result.reason.replace(/_/g, ' ')}.`, result.ok); this.render();
+          } });
+        }
         const current = api.settlement.getLevelName(); const next = api.settlement.getNextLevelProgress();
         card(root, `Current settlement: ${current}`, next ? `Next: ${next.name} · ${next.requirements.filter((r) => r.met).length}/${next.requirements.length} requirements met` : 'The highest settlement level has been reached.');
         break;

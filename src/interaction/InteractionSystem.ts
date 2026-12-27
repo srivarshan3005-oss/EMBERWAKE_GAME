@@ -13,6 +13,7 @@ export class InteractionSystem implements IInteractionService {
   private readonly providers = new Map<string, InteractableProvider>();
   private readonly scratch: Interactable[] = [];
   private focused: Interactable | null = null;
+  private shownPrompt: string | undefined;
 
   constructor(private readonly hooks: InteractionHooks = {}) {}
 
@@ -63,12 +64,11 @@ export class InteractionSystem implements IInteractionService {
         best = i;
       }
     }
-    if (best?.id !== this.focused?.id) {
-      this.focused = best;
-      this.hooks.onFocusChanged?.(best);
-    } else {
-      this.focused = best;
-    }
+    // The same target can change what it offers (Build → Repair), so the prompt text counts as a change too.
+    const changed = best?.id !== this.focused?.id || best?.prompt !== this.shownPrompt;
+    this.focused = best;
+    this.shownPrompt = best?.prompt;
+    if (changed) this.hooks.onFocusChanged?.(best);
   }
 
   interact(): boolean {

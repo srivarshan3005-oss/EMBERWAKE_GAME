@@ -1,5 +1,5 @@
 import { Phase6WorldToken } from '@/expansion/Phase6WorldModule';
-import { SceneGate } from './sceneGate';
+import { SceneGate, WAITING_NOTICE_SECONDS } from './sceneGate';
 import type { GameContext } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
 import { PLAYER_ID } from '@/civilization/relationships';
@@ -64,6 +64,12 @@ export class RevivalPanel {
       const open = this.btn('Registry', () => this.show(this.tab)); open.style.cssText += ';pointer-events:auto;margin-top:6px;min-height:40px;width:100%';
       this.tracker.appendChild(open);
     }
+    // Shown when a scene has been held back for a while; tapping it is the player's own choice to watch now.
+    this.waiting = el('button', 'position:absolute;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:22;display:none;min-height:44px;padding:6px 14px;border-radius:22px;border:1px solid #ffe9a8;background:rgba(12,16,18,.88);color:#ffe9a8;font-size:12px;pointer-events:auto;cursor:pointer;white-space:nowrap') as HTMLButtonElement;
+    this.waiting.textContent = 'Story event waiting · view';
+    this.waiting.className = 'ew-story-waiting';
+    this.waiting.addEventListener('click', () => { if (!this.opened) this.startCut(); });
+    root.append(this.waiting);
     root.append(this.overlay, this.bar, this.cut, this.tracker);
     window.addEventListener('keydown', this.onKey); window.addEventListener('resize', this.onResize);
     this.applyLayout();
@@ -120,7 +126,7 @@ export class RevivalPanel {
 
   update(dt: number): void {
     const game = this.ctx.services.get(Tokens.Game);
-    if (game.phase !== 'playing') { if (game.phase === 'menu') { this.closeCut(); this.gate.reset(); } if (this.opened) this.close(); this.tracker.style.display = 'none'; this.bar.style.display = 'none'; return; }
+    if (game.phase !== 'playing') { this.waiting.style.display = 'none'; if (game.phase === 'menu') { this.closeCut(); this.gate.reset(); } if (this.opened) this.close(); this.tracker.style.display = 'none'; this.bar.style.display = 'none'; return; }
     const input = this.ctx.services.get(Tokens.Input);
     if (!this.cutOpen && input.wasPressed('revival') && performance.now() - this.lastClose > 250) { if (this.opened) this.close(); else this.show(this.tab); }
     const reviving = this.sys.allStatues().find((s) => s.reviving > 0 && !s.revived);
@@ -132,8 +138,11 @@ export class RevivalPanel {
     const player = this.ctx.services.get(Tokens.Player);
     const calm = this.gate.update(dt, {
       swimming: player.swimming, climbing: (player as { climbing?: boolean }).climbing === true,
-      aboard: this.ctx.services.tryGet(Phase6WorldToken)?.isAboard === true, gatherHeld: input.isDown('interact'),
+      aboard: this.ctx.services.tryGet(Phase6WorldToken)?.isAboard === true, gatherHeld: input.isDown('interact'), uiOpen: !this.cutOpen && player.controlsLocked,
     });
+    const held = this.sys.pendingCutscenes() > 0 && !this.cutOpen && this.sys.clockSeconds() > 10;
+    this.waited = held ? this.waited + dt : 0;
+    this.waiting.style.display = this.waited > WAITING_NOTICE_SECONDS && !this.opened ? 'block' : 'none';
     if (calm && !this.cutOpen && !this.opened && this.sys.pendingCutscenes() > 0 && this.sys.clockSeconds() > 10 && (this.ctx.services.tryGet(Tokens.Match)?.phase ?? 'idle') === 'idle') this.startCut();
     this.timer += 1;
     if (this.timer % 30 === 1) {
@@ -146,7 +155,7 @@ export class RevivalPanel {
   }
 
   // --- cutscene ---
-  private cutId = ''; private cutLines: string[] = []; private cutTitle = ''; private cutIndex = 0;
+  private waiting!: HTMLButtonElement; private waited = 0; private cutId = ''; private cutLines: string[] = []; private cutTitle = ''; private cutIndex = 0;
   private startCut(): void {
     const c = this.sys.peekCutscene(); if (!c) return;
     this.cutId = c.id;
@@ -318,7 +327,7 @@ export class RevivalPanel {
     for (const l of REVIVAL_LORE) this.card(have.has(l.id) ? l.title : '???', have.has(l.id) ? l.text : 'Not yet discovered.');
   }
 
-  dispose(): void { window.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize); this.tracker.remove(); this.overlay.remove(); this.bar.remove(); this.cut.remove(); if (this.opened) this.close(); }
+  dispose(): void { window.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize); this.tracker.remove(); this.overlay.remove(); this.bar.remove(); this.cut.remove(); this.waiting.remove(); if (this.opened) this.close(); }
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, css: string): HTMLElementTagNameMap[K] {

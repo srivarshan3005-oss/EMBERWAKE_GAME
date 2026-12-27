@@ -19,6 +19,17 @@ describe('InteractionSystem', () => {
     s.update(origin, 0);
     expect(onFocusChanged).toHaveBeenCalledTimes(1);
   });
+  it('reports again when the focused target changes its prompt', () => {
+    const onFocusChanged = vi.fn();
+    const s = new InteractionSystem({ onFocusChanged });
+    const site = at('site', 0, -1, { prompt: 'Build hut' });
+    s.register(site);
+    s.update(origin, 0);
+    (site as { prompt: string }).prompt = 'Repair hut';
+    s.update(origin, 0); s.update(origin, 0);
+    expect(onFocusChanged).toHaveBeenCalledTimes(2);
+    expect(onFocusChanged.mock.calls[1]![0].prompt).toBe('Repair hut');
+  });
   it('ignores out-of-range, disabled and behind-the-player targets', () => {
     const s = new InteractionSystem();
     s.register(at('out', 0, -10)); s.register(at('off', 0, -1, { isEnabled: () => false })); s.register(at('behind', 0, 2.5));
