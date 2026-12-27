@@ -42,9 +42,12 @@ check('hint switches to Unhitch', /Unhitch handcart/.test((await hint())?.text ?
 // 3) capacity: fill the pack (setup), then gather with a real key press; the overflow lands in the cart, nothing is duplicated
 await fillPack();
 const packFull = await packTotal(); const loadBefore = (await cart()).load;
-const node = await gp((s) => { for (const r of [40, 90, 160]) for (const n of s.resources.getNodesNear({ x: 0, y: 0, z: 0 }, r)) { const d = s.resources.getDef(n.defId); if (!d.tool && /Berry|Fibrous|Legume|Tuber|Herb/.test(d.name)) return { x: n.position.x, y: n.position.y, z: n.position.z, name: d.name }; } return null; });
+// Keep clear of petrified sleepers: E beside one opens its panel instead of gathering.
+const sleepers = await page.svc('RevivalSystem', (s) => s.allStatues().map((x) => ({ x: x.position.x, z: x.position.z })));
+const node = await gp((s, g, statues) => { for (const r of [40, 90, 160]) for (const n of s.resources.getNodesNear({ x: 0, y: 0, z: 0 }, r)) { const d = s.resources.getDef(n.defId); if (!d.tool && /Berry|Fibrous|Legume|Tuber|Herb/.test(d.name) && statues.every((p) => Math.hypot(p.x - n.position.x, p.z - n.position.z) > 9)) return { x: n.position.x, y: n.position.y, z: n.position.z, name: d.name }; } return null; }, sleepers);
 await page.svc('player', (s, g, a) => s.teleportTo(a.x + 1.2, a.z, a.y + 2), node); await wait(1200);
-for (let i = 0; i < 4; i++) { await press('KeyE'); await wait(500); }
+// Stop as soon as it lands: a used-up patch hands E to whatever else is nearby.
+for (let i = 0; i < 4 && (await cart()).load <= loadBefore; i++) { await press('KeyE'); await wait(700); }
 const loadAfter = (await cart()).load; const packAfter = await packTotal();
 check(`full pack: gathering ${node?.name} with E puts the yield in the cart`, loadAfter > loadBefore, `cart ${loadBefore} -> ${loadAfter}`);
 check('...and the backpack total did not change (no duplication)', packAfter === packFull, `${packFull} -> ${packAfter}`);

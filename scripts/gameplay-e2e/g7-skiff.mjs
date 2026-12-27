@@ -58,6 +58,9 @@ check('after reload the player is still aboard', back.aboard === true);
 check('the Woodworking unlock survived the reload', await page.svc('GameplayApi', (s) => s.science.isResearched('woodworking')));
 
 // 5) disembark with E
+// The random world and scripted steering can end in open water, where the game rightly refuses to land.
+// SHORTCUT: bring the skiff back to its starting shore before disembarking.
+await mod('phase6-world', (m, g, a) => { m.boatX = a.x; m.boatZ = a.z; m.player.teleportTo(a.x, a.z, m.world.waterLevel + 0.6); }, { x: b0.x, z: b0.z }); await wait(1200);
 await page.keyboard.press('KeyE'); await wait(1200);
 check('E leaves the skiff', (await boat()).aboard === false);
 check('no uncaught page errors', problems.length === 0, problems.join(' ; '));
