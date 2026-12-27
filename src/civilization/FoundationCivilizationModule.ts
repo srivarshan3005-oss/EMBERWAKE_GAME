@@ -1,3 +1,4 @@
+import { worldRegionPort } from './worldRegions';
 import type { GameContext, GameModule } from '@/shared/contracts/module';
 import type { Saveable } from '@/shared/contracts/save';
 import { Tokens } from '@/shared/tokens';
@@ -150,6 +151,7 @@ export class FoundationCivilizationModule implements GameModule {
       seed: world.seed,
       dayLengthSeconds: world.clock.dayLengthSeconds,
       regions: regionLayout,
+      wildlifeRegions: worldRegionPort(world),
     });
     this.offs.push(ctx.events.on('world:seedChanged', ({ seed }) => this.worldSystem?.reseed(seed)));
     ctx.services.register(CivilizationWorldToken, this.worldSystem);

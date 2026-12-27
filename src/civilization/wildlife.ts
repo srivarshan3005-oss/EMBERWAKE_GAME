@@ -50,6 +50,8 @@ export interface WildlifeConfig {
 }
 export interface WildlifeSave {
   version: number; day: number; nextId: number; sexToggle?: number; acc: number; rngState: number; animals: Animal[]; carcasses: Carcass[];
+  /** Region layout the positions belong to; absent in older saves. */
+  layout?: number;
   regions: Record<string, RegionState>; status: Record<string, WildlifeStatus>; stats: { births: number; deaths: number; kills: number; predations: number };
 }
 export interface LoadReport { loaded: number; dropped: number }
@@ -140,12 +142,12 @@ export class WildlifeSystem implements WildlifeHooks {
   private randomPoint(region: RegionId, aquatic: boolean): Vec3 {
     const c = this.d.regions.center(region);
     const water = this.d.regions.waterPoints(region);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 16; i++) {
       let x: number, z: number;
       if (aquatic && water.length) { const w = this.rng.pick(water); x = w.x + this.rng.range(-14, 14); z = w.z + this.rng.range(-14, 14); }
       else { const ang = this.rng.range(0, Math.PI * 2), r = Math.sqrt(this.rng.next()) * 150; x = c.x + Math.cos(ang) * r; z = c.z + Math.sin(ang) * r; }
       const p = { x, y: this.d.world.groundHeightAt(x, z), z };
-      if (aquatic || this.d.world.isWalkable(p)) return p;
+      if (aquatic || (this.d.world.isWalkable(p) && this.d.regions.regionAt(x, z) === region)) return p;
     }
     return { x: c.x, y: this.d.world.groundHeightAt(c.x, c.z), z: c.z };
   }
@@ -610,10 +612,32 @@ export class WildlifeSystem implements WildlifeHooks {
     };
   }
 
+  private layout(): number | undefined { return (this.d.regions as { layout?: number }).layout; }
+
+  /** Move wild animals to their region's place in this layout, keeping herds together. Penned stock stays put. */
+  private relocate(): void {
+    const anchors = new Map<string, Vec3>();
+    for (const a of this.animals.values()) {
+      if (a.domesticated || a.state === 'penned') continue;
+      const def = this.sp(a.species);
+      // The species' own habitat wins over wherever the old map said the animal had wandered to.
+      if (!(a.region in def.habitat)) a.region = Object.keys(def.habitat)[0] as RegionId;
+      const aquatic = def.diet === 'aquatic';
+      let at: Vec3;
+      if (a.herdId) {
+        let herd = anchors.get(a.herdId);
+        if (!herd) { herd = this.randomPoint(a.region, aquatic); anchors.set(a.herdId, herd); }
+        at = { x: herd.x + this.rng.range(-8, 8), y: herd.y, z: herd.z + this.rng.range(-8, 8) };
+      } else at = this.randomPoint(a.region, aquatic);
+      a.position = { ...at }; a.home = { ...at }; a.target = null; a.targetId = null; a.state = 'idle';
+    }
+    this.herds.clear(); this.grid.clear();
+  }
+
   // ---- persistence ----------------------------------------------------
   serialize(): WildlifeSave {
     return {
-      version: 1, day: this.day, nextId: this.nextId, sexToggle: this.sexToggle, acc: this.acc, rngState: this.rng.state,
+      version: 1, layout: this.layout(), day: this.day, nextId: this.nextId, sexToggle: this.sexToggle, acc: this.acc, rngState: this.rng.state,
       animals: JSON.parse(JSON.stringify([...this.animals.values()])) as Animal[], carcasses: JSON.parse(JSON.stringify([...this.carcasses.values()])) as Carcass[],
       regions: Object.fromEntries(this.regionState), status: Object.fromEntries(this.status) as Record<string, WildlifeStatus>, stats: { ...this.stats },
     };
@@ -633,6 +657,8 @@ export class WildlifeSystem implements WildlifeHooks {
     for (const r of REGION_IDS) { const saved = s.regions?.[r]; if (saved && finite(saved.vegetation)) this.regionState.set(r, { ...saved }); }
     for (const [k, v] of Object.entries(s.status ?? {})) if (this.species.has(k)) this.status.set(k, v);
     this.day = s.day; this.nextId = s.nextId; this.sexToggle = s.sexToggle ?? 0; this.acc = s.acc; this.rng.state = s.rngState; Object.assign(this.stats, s.stats);
+    // Positions saved under another region layout are moved into the current one (after the RNG state is restored).
+    if (this.layout() !== undefined && s.layout !== this.layout()) this.relocate();
     return { loaded: this.animals.size, dropped };
   }
 }

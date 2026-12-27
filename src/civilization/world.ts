@@ -27,6 +27,8 @@ export interface WorldConfig extends CivilizationConfig {
   settlementRegion?: RegionId;
   /** Claude 1's region/biome adapter. Default: Voronoi RegionLayout. */
   regions?: RegionPort;
+  /** Region lookup for animals when it differs from `regions` (the game passes the walkable world's). */
+  wildlifeRegions?: RegionPort;
   wildlife?: Pick<WildlifeConfig, 'stepSeconds' | 'maxAnimals' | 'penCapacity' | 'species' | 'populate'>;
   /** Disable the random world-event scheduler (scripted scenarios). Reactive events still fire. */
   randomEvents?: boolean;
@@ -96,7 +98,7 @@ export class WorldSystem implements SaveContributor<AnySave> {
     this.query = this.buildQuery();
     this.story = new StorySystem({ regions: this.regions, events: this.tee, day: () => this.civ.day });
     this.wildlife = new WildlifeSystem({
-      world: deps.world, regions: this.regions, stockpile: deps.stockpile, events: this.tee,
+      world: deps.world, regions: cfg.wildlifeRegions ?? this.regions, stockpile: deps.stockpile, events: this.tee,
       penCenter: () => { const g = deps.settlement.gatheringPlace(); return { x: g.x + 14, y: g.y, z: g.z + 14 }; },
       playerPosition: () => deps.player?.position() ?? null,
       tribes: {
