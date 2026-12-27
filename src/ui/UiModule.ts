@@ -200,6 +200,7 @@ export class UiModule implements GameModule {
     el.textContent = message;
     this.toasts.appendChild(el);
     setTimeout(() => el.remove(), 3300);
-    while (this.toasts.childElementCount > 4) this.toasts.firstElementChild?.remove();
+    // A burst of story messages must not wipe out a warning (usually the answer to the player's own key press).
+    while (this.toasts.childElementCount > 4) (this.toasts.querySelector(':scope > :not(.warning)') ?? this.toasts.firstElementChild)?.remove();
   }
 }

@@ -22,7 +22,18 @@ const shore = await world((s, g, a) => { for (const r of [3, 4, 5, 6, 7]) for (l
 check('a dry spot within boarding range of the skiff exists', !!shore, JSON.stringify({ boat: b0, shore }));
 await page.svc('player', (s, g, a) => s.teleportTo(a.x, a.z, a.h + 1), shore); await wait(1200);
 
+// E acts on whatever the prompt names, so turn (as a player would) until it names the skiff.
+const skiffPrompt = async () => {
+  await dismissStory(page);
+  for (let k = 0; k < 9; k++) {
+    const text = await page.evaluate(() => { const e = document.querySelector('.ew-prompt:not(.ew-hint)'); return e && getComputedStyle(e).display !== 'none' ? e.textContent : ''; });
+    if (/skiff/.test(text)) return text;
+    await page.svc('player', (s, g, a) => { s.rig.yaw = a; }, k * 0.8); await wait(600);
+  }
+  return '';
+};
 // 1) research gate
+check('the prompt names the skiff before boarding', /Board the skiff \(needs Woodworking\)/.test(await skiffPrompt()));
 const known = await page.svc('GameplayApi', (s) => s.science.isResearched('woodworking'));
 check('Woodworking is not researched at the start', known === false);
 await page.keyboard.press('KeyE'); await wait(900);
@@ -33,7 +44,7 @@ check('...and explains what to research', /Woodworking/.test(await toast()));
 await page.svc('GameplayApi', (s) => { s.science.completed ? s.science.completed.add('woodworking') : s.science.done?.add('woodworking'); });
 const nowKnown = await page.svc('GameplayApi', (s) => s.science.isResearched('woodworking'));
 check('setup: Woodworking now counts as researched', nowKnown === true);
-await page.keyboard.press('KeyE'); await wait(1000);
+await skiffPrompt(); await page.keyboard.press('KeyE'); await wait(1000);
 check('E with Woodworking boards the skiff', (await boat()).aboard === true);
 
 // 3) steer with real keys; the skiff must stay on water at every sample, and actually move
@@ -61,6 +72,7 @@ check('the Woodworking unlock survived the reload', await page.svc('GameplayApi'
 // The random world and scripted steering can end in open water, where the game rightly refuses to land.
 // SHORTCUT: bring the skiff back to its starting shore before disembarking.
 await mod('phase6-world', (m, g, a) => { m.boatX = a.x; m.boatZ = a.z; m.player.teleportTo(a.x, a.z, m.world.waterLevel + 0.6); }, { x: b0.x, z: b0.z }); await wait(1200);
+check('aboard, the prompt offers to leave', /Leave the skiff/.test(await skiffPrompt()));
 await page.keyboard.press('KeyE'); await wait(1200);
 check('E leaves the skiff', (await boat()).aboard === false);
 check('no uncaught page errors', problems.length === 0, problems.join(' ; '));

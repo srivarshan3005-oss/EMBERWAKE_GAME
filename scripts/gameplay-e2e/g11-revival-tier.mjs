@@ -3,7 +3,8 @@ import { setup, check, wait, newPage, clickContains, skipIntro, dismissStory } f
 // panel damages a building, and E repairs it.
 // REAL INPUT: place (panel click), build (E), examine (E), Revive (button click), siege start (map panel click), repair (E).
 // SHORTCUTS: the revival research chain is marked complete (the research UI is covered by g9), materials and revival
-// fluid are granted, teleports between sites. The tier, villagers and damage come from the running game.
+// fluid are granted, teleports between sites, the civilization day is advanced (sieges unlock after 20 minutes) and the
+// assault is reset before the repair. The tier, villagers and damage come from the running game.
 import { reopenPanel, closePanel, clickCard, panelCards } from './flow.mjs';
 const env = await setup({ withServer: false });
 const page = await newPage(env, 'Tier', { server: false, query: '&quality=low&adaptive=0' });
@@ -73,6 +74,10 @@ check('two revived villagers and real housing raise the civilization tier past S
 
 const buildings = () => gp((s) => s.construction.getAll().map((x) => ({ id: x.id, blueprint: x.blueprintId, hp: x.hp, x: x.position.x, y: x.position.y, z: x.position.z })));
 const intact = await buildings();
+await open('KeyM'); const locked = (await panelCards(page)).find((c) => c.title === 'Siege status'); await closePanel(page);
+check('on the first day the siege button says when it unlocks', JSON.stringify(locked ?? '').includes('first full day'), JSON.stringify(locked));
+// SHORTCUT: sieges unlock after the first full civilization day (20 minutes of play); advance one day instead of waiting.
+await page.svc('CivilizationWorld', (w) => w.advanceDay());
 await open('KeyM'); const siege = await clickCard(page, 'Siege status', 'Start three-wave siege'); await closePanel(page);
 check('a siege starts from the game panel', siege.ok, siege.why);
 let hit;
