@@ -14,6 +14,14 @@ Browser tests on the final game code (pass counts per run): g1 19, g2 33, g3 28,
 - One ranking decides what E acts on (`src/interaction/priority.ts`), tested over every combination. There are no doors.
 - Story scenes wait for a calm moment, show an indicator, and stay saved until watched.
 
+## S3 regions and story - Partial
+- Terrain and resources differ across all seven regions (g13, teleports).
+- Animals exist in all seven (verdant 7 species, ironback 4, silverflow 4, coast 1, sunken 7, mistveil 5, reach 4).
+- BUG, not fixed: `src/civilization/regions.ts` centres do not match the world anchors in `src/shared/regions.ts` (gaps 316-1183 m). Sampled habitat inside the named region: verdant 82%, the other six 0% (seed 1337). So "ironback" animals do not live in Ironback Highlands, and so on. g13 fails on this in five regions.
+- Players cannot hunt or tame: nothing calls `attackAnimal`, `tameAnimal` or collects a carcass.
+- Not checked: hazards, region missions, walking between regions, eight-arc story with save/load.
+- The staged revival test was NOT rerun: it takes about 20 minutes and sandbox commands stop at 300 s.
+
 ## Corrections to earlier claims
 - "research x4" (staged revival run) and "x100" (early g9 runs): the game overwrote `researchSpeedMultiplier` after the first completed research, so only the first one was faster. Tests now lock the property (a 60 s research took 3.7 s at x20).
 - Unshortened research for the revival chain, measured: 383.8 s (listed 380 s).
@@ -27,7 +35,7 @@ Browser tests on the final game code (pass counts per run): g1 19, g2 33, g3 28,
 - Top-left mobile HUD panels appear to overlap at 844x390.
 
 ## Not done
-- [ ] S3 regions/story, S4 saves, S5 multiplayer/mobile, S6 release and report consolidation.
+- [ ] S4 saves, S5 multiplayer/mobile, S6 release and report consolidation.
 - [ ] Co-op t6 (four players): owner to run on a PC.
 
 ## Characters and graphics (earlier steps)

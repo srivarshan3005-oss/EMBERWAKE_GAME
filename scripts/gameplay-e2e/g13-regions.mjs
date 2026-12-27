@@ -19,9 +19,15 @@ for (const [id, [x, z]] of Object.entries(anchors)) {
     for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) { heights.push(w.getHeightAt(p.x + i * 8, p.z + j * 8)); if (w.isWater(p.x + i * 8, p.z + j * 8)) water++; }
     const near = (o) => Math.hypot(o.position.x - p.x, o.position.z - p.z) < 160;
     return { region: w.getRegionAt(p.x, p.z), relief: Math.round(Math.max(...heights) - Math.min(...heights)), waterPct: Math.round(water / heights.length * 100),
-      nodes: [...new Set(gp.resources.getNodesNear(p, 100).map((n) => n.defId))].sort(), wildlife: [...new Set((s('CivilizationWorld')?.wildlife.list() ?? []).filter((a) => a.region === w.getRegionAt(p.x, p.z) && (!a.position || near(a))).map((a) => a.species))].sort() };
+      nodes: [...new Set(gp.resources.getNodesNear(p, 100).map((n) => n.defId))].sort(),
+      wildlife: (() => { const animals = s('CivilizationWorld').wildlife.list(); const mine = animals.filter((a) => a.region === w.getRegionAt(p.x, p.z));
+        const by = {}; for (const a of mine) by[a.species] = (by[a.species] ?? 0) + 1;
+        const d = animals.map((a) => Math.hypot(a.position.x - p.x, a.position.z - p.z));
+        const drawn = window.__emberwake.modules.registered.find((m) => m.id === 'creature-visuals').animals;
+        return { inRegion: by, within160m: d.filter((x) => x < 160).length, nearestM: Math.round(Math.min(...d)), drawn: [...drawn.values()].filter((v) => v.group.visible).length }; })() };
   });
   console.log('REGION', id, JSON.stringify(facts));
+  check(`${id}: live animals are near the anchor`, facts.wildlife.within160m > 0, JSON.stringify(facts.wildlife));
   check(`${id}: the player is in that region and it has resources`, facts.region === id && facts.nodes.length > 0, facts.region);
   seen.push(facts);
 }
