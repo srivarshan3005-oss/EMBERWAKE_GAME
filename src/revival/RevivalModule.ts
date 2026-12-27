@@ -124,7 +124,9 @@ export class RevivalModule implements GameModule {
     this.offs.push(on('wildlife:killed', () => this.system.noteEvent('wildlife:killed')));
     this.offs.push(on('wildlife:domesticated', () => this.system.noteEvent('wildlife:domesticated')));
     this.offs.push(on('crop:harvested', (p) => { const d = p as { yields?: Array<{ itemId: string; count: number }> }; this.system.onCropHarvested(d.yields ?? []); }));
-    this.offs.push(on('wildlife:playerAttack', () => this.system.setDanger('predator', 25)));
+    this.offs.push(on('wildlife:playerAttack', () => { this.system.setDanger('predator', 25); this.panel.gate.noteAttack(); }));
+    this.offs.push(on('resource:gathered', () => this.panel.gate.noteGather()));
+    this.offs.push(on('interaction:performed', () => this.panel.gate.noteGather()));
     this.offs.push(on('environment:hazardStarted', () => this.system.setDanger('storm', 60)));
     this.offs.push(ctx.events.on('world:seedChanged', () => this.system.reseed()));
     this.offs.push(ctx.events.on('save:loaded', () => { this.system.reconcile(); this.system.refreshReport(); }));
@@ -153,7 +155,7 @@ export class RevivalModule implements GameModule {
   update(frame: FrameInfo): void {
     const p = this.ctx.services.get(Tokens.Player).position;
     this.visuals.sync(this.system.allStatues(), p.x, p.z, frame.realDt);
-    this.panel.update();
+    this.panel.update(frame.realDt);
   }
 
   dispose(): void {

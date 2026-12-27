@@ -4,7 +4,7 @@ import { TRIBE_IDS } from '@/civilization/tribes';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
 import { BattleWorldToken } from '@/battleworld/BattleWorldModule';
-import { clampZoom, findClayHint, mapWindow, toCanvas } from './mapView';
+import { clampZoom, clayLabel, findClayHint, mapWindow, toCanvas } from './mapView';
 
 /** Minimap, full map (` or tap) and tracked objective, all read from live game state. */
 export class MapHudModule implements GameModule {
@@ -19,7 +19,7 @@ export class MapHudModule implements GameModule {
   private controls!: HTMLDivElement;
   private readonly cleanup: Array<() => void> = [];
   private wait = 0;
-  private clay: { seed: number; at: { x: number; z: number } | null } | null = null;
+  private clay: { seed: number; at: { x: number; z: number } | null; label: string } | null = null;
 
   init(ctx: GameContext): void {
     this.ctx = ctx;
@@ -135,8 +135,11 @@ export class MapHudModule implements GameModule {
     // Discovered story sites (undiscovered ones stay hidden so exploration still means something).
     for (const site of system.siteViews().filter((x) => x.discovered)) dot(site.position.x, site.position.z, '#6fd6e8', site.name);
     if (this.full) {
-      if (this.clay?.seed !== world.seed) this.clay = { seed: world.seed, at: findClayHint(world.spawnPoint, world) };
-      if (this.clay.at) dot(this.clay.at.x, this.clay.at.z, '#e0906a', 'Clay banks');
+      if (this.clay?.seed !== world.seed) {
+        const hint = findClayHint(world.spawnPoint, world);
+        this.clay = { seed: world.seed, at: hint, label: hint ? clayLabel(world.spawnPoint, hint, world) : '' };
+      }
+      if (this.clay.at) dot(this.clay.at.x, this.clay.at.z, '#e0906a', this.clay.label);
     }
     const [px, py] = at(p.x, p.z);
     g.save(); g.translate(px, py); g.rotate(-player.yaw);

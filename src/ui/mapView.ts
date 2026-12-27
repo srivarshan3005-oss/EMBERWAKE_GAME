@@ -51,3 +51,50 @@ export function findClayHint(
   }
   return null;
 }
+
+/** Water deeper than this makes the player swim (matches the player motor). */
+export const SWIM_DEPTH = 1.1;
+
+/**
+ * True when `to` can be reached from `from` without swimming: a flood fill over a 4 m terrain grid.
+ * Terrain water only (trees and slopes are walked around or climbed); the search stops 400 m outside the two points.
+ */
+export function hasDryRoute(
+  from: { x: number; z: number },
+  to: { x: number; z: number },
+  world: { getHeightAt(x: number, z: number): number; waterLevel: number; halfSize: number },
+): boolean {
+  const cell = 4;
+  const margin = 400;
+  const minX = Math.max(-world.halfSize, Math.min(from.x, to.x) - margin);
+  const minZ = Math.max(-world.halfSize, Math.min(from.z, to.z) - margin);
+  const width = Math.floor((Math.min(world.halfSize, Math.max(from.x, to.x) + margin) - minX) / cell) + 1;
+  const depth = Math.floor((Math.min(world.halfSize, Math.max(from.z, to.z) + margin) - minZ) / cell) + 1;
+  const seen = new Uint8Array(width * depth);
+  const index = (p: { x: number; z: number }): number => Math.round((p.z - minZ) / cell) * width + Math.round((p.x - minX) / cell);
+  const goal = index(to);
+  const open = [index(from)];
+  seen[open[0]!] = 1;
+  while (open.length > 0) {
+    const i = open.pop()!;
+    if (i === goal) return true;
+    const cx = i % width;
+    const cz = (i - cx) / width;
+    for (const [nx, nz] of [[cx + 1, cz], [cx - 1, cz], [cx, cz + 1], [cx, cz - 1]] as const) {
+      const n = nz * width + nx;
+      if (nx < 0 || nz < 0 || nx >= width || nz >= depth || seen[n]) continue;
+      seen[n] = 1;
+      if (world.waterLevel - world.getHeightAt(minX + nx * cell, minZ + nz * cell) <= SWIM_DEPTH) open.push(n);
+    }
+  }
+  return false;
+}
+
+/** The map label for the clay marker. */
+export function clayLabel(
+  from: { x: number; z: number },
+  hint: { x: number; z: number },
+  world: Parameters<typeof hasDryRoute>[2],
+): string {
+  return hasDryRoute(from, hint, world) ? 'Clay banks' : 'Clay banks (swim)';
+}

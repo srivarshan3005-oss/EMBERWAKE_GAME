@@ -1,3 +1,5 @@
+import { Phase6WorldToken } from '@/expansion/Phase6WorldModule';
+import { SceneGate } from './sceneGate';
 import type { GameContext } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
 import { PLAYER_ID } from '@/civilization/relationships';
@@ -113,15 +115,26 @@ export class RevivalPanel {
     this.ctx.services.get(Tokens.Input).setGameplayEnabled(true);
   }
 
-  update(): void {
+  /** Gathering and attack signals are fed in by the module. */
+  readonly gate = new SceneGate();
+
+  update(dt: number): void {
     const game = this.ctx.services.get(Tokens.Game);
-    if (game.phase !== 'playing') { if (this.opened) this.close(); this.tracker.style.display = 'none'; this.bar.style.display = 'none'; return; }
+    if (game.phase !== 'playing') { if (game.phase === 'menu') { this.closeCut(); this.gate.reset(); } if (this.opened) this.close(); this.tracker.style.display = 'none'; this.bar.style.display = 'none'; return; }
     const input = this.ctx.services.get(Tokens.Input);
     if (!this.cutOpen && input.wasPressed('revival') && performance.now() - this.lastClose > 250) { if (this.opened) this.close(); else this.show(this.tab); }
     const reviving = this.sys.allStatues().find((s) => s.reviving > 0 && !s.revived);
     if (reviving) { this.bar.style.display = 'block'; this.barFill.style.width = `${Math.round(reviving.reviving * 100)}%`; } else this.bar.style.display = 'none';
     // Story cutscenes belong to the Survival journey: never lock the player in the middle of an Arena match (they stay queued).
-    if (!this.cutOpen && !this.opened && this.sys.pendingCutscenes() > 0 && this.sys.clockSeconds() > 10 && (this.ctx.services.tryGet(Tokens.Match)?.phase ?? 'idle') === 'idle') this.startCut();
+    // A load or new journey can drop the scene on screen: close it rather than leave input locked.
+    if (this.cutOpen && this.sys.peekCutscene()?.id !== this.cutId) { this.closeCut(); this.gate.reset(); }
+    // Scenes also wait for a calm moment (see SceneGate); until then they stay queued and saved.
+    const player = this.ctx.services.get(Tokens.Player);
+    const calm = this.gate.update(dt, {
+      swimming: player.swimming, climbing: (player as { climbing?: boolean }).climbing === true,
+      aboard: this.ctx.services.tryGet(Phase6WorldToken)?.isAboard === true, gatherHeld: input.isDown('interact'),
+    });
+    if (calm && !this.cutOpen && !this.opened && this.sys.pendingCutscenes() > 0 && this.sys.clockSeconds() > 10 && (this.ctx.services.tryGet(Tokens.Match)?.phase ?? 'idle') === 'idle') this.startCut();
     this.timer += 1;
     if (this.timer % 30 === 1) {
       const g = this.sys.guide();
@@ -133,9 +146,10 @@ export class RevivalPanel {
   }
 
   // --- cutscene ---
-  private cutLines: string[] = []; private cutTitle = ''; private cutIndex = 0;
+  private cutId = ''; private cutLines: string[] = []; private cutTitle = ''; private cutIndex = 0;
   private startCut(): void {
-    const c = this.sys.takeCutscene(); if (!c) return;
+    const c = this.sys.peekCutscene(); if (!c) return;
+    this.cutId = c.id;
     this.cutLines = c.lines; this.cutTitle = c.title; this.cutIndex = 0; this.cutOpen = true;
     this.cut.style.display = 'flex';
     this.ctx.services.get(Tokens.Input).setGameplayEnabled(false);
@@ -152,6 +166,12 @@ export class RevivalPanel {
   private advanceCut(): void {
     this.cutIndex++;
     if (this.cutIndex < this.cutLines.length) { this.drawCut(); return; }
+    this.sys.finishCutscene(this.cutId);
+    this.gate.rest();
+    this.closeCut();
+  }
+  private closeCut(): void {
+    if (!this.cutOpen) return;
     this.cutOpen = false; this.cut.style.display = 'none';
     this.ctx.services.get(Tokens.Player).unlockControls('revival-cutscene');
     this.ctx.services.get(Tokens.Input).setGameplayEnabled(true);

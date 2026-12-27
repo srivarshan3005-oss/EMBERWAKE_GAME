@@ -76,6 +76,8 @@ export interface RevivalSave {
   reputation: number; missions: Record<string, { status: MissionStatus; day: number }>; flags: string[]; lore: string[]; talked: string[];
   samples: number; experiments: string[]; events: Record<string, number>; visited: string[]; conflicts: Conflict[]; outposts: Outpost[];
   lastFestivalDay: number; nextConflictId: number; rngState: number; seenCutscenes: string[]; recruited: number; lastDay: number;
+  /** Scenes queued but not yet watched to the end. Absent in older saves. */
+  pendingScenes?: Cutscene[];
 }
 
 const clamp = (v: number, lo = 0, hi = 100): number => Math.max(lo, Math.min(hi, v));
@@ -142,6 +144,9 @@ export class RevivalSystem {
   danger(): string { return this.inDanger() ? this.dangerKind : ''; }
   takeCutscene(): Cutscene | undefined { return this.cutscenes.shift(); }
   pendingCutscenes(): number { return this.cutscenes.length; }
+  /** The next queued scene, left in the queue (and therefore in the save) until `finishCutscene`. */
+  peekCutscene(): Cutscene | undefined { return this.cutscenes[0]; }
+  finishCutscene(id: string): void { const i = this.cutscenes.findIndex((c) => c.id === id); if (i >= 0) this.cutscenes.splice(i, 1); }
   /** Seconds of simulated play since load/new game (used to hold back story cutscenes until the intro has passed). */
   clockSeconds(): number { return this.clock; }
   visitedRegionList(): string[] { return [...this.visited]; }
@@ -1135,6 +1140,7 @@ export class RevivalSystem {
       experiments: [...this.experiments], events: Object.fromEntries(this.events), visited: [...this.visited], conflicts: this.conflicts.map((c) => ({ ...c })),
       outposts: JSON.parse(JSON.stringify(this.outposts)) as Outpost[], lastFestivalDay: this.lastFestivalDay, nextConflictId: this.nextConflictId,
       rngState: this.rng.state, seenCutscenes: [...this.seenCutscenes], recruited: this.recruited, lastDay: this.lastDay,
+      pendingScenes: this.cutscenes.map((c) => ({ id: c.id, title: c.title, lines: [...c.lines] })),
     };
   }
 
@@ -1189,6 +1195,9 @@ export class RevivalSystem {
     this.lastDay = typeof d.lastDay === 'number' ? d.lastDay : -1;
     if (typeof d.rngState === 'number') this.rng.state = d.rngState;
     for (const c of arr(d.seenCutscenes)) this.seenCutscenes.add(c);
+    for (const c of arr(d.pendingScenes)) {
+      if (c && typeof c.id === 'string' && typeof c.title === 'string' && Array.isArray(c.lines) && c.lines.length > 0 && c.lines.every((l) => typeof l === 'string')) this.cutscenes.push({ id: c.id, title: c.title, lines: [...c.lines] });
+    }
     this.report = this.computeReport();
   }
 
