@@ -10,7 +10,13 @@ const gp = (fn, a) => page.svc('GameplayApi', fn, a);
 const press = async (key) => { await dismissStory(page); await page.keyboard.press(key); };
 const cart = () => mod('transport', (m) => ({ hitched: m.hitched, load: m.load }));
 const packTotal = () => gp((s) => { let n = 0; for (const x of s.inventory.getSlots()) if (x) n += x.count; return n; });
-const fillPack = () => mod('transport', (m, g) => { const gpi = [...g.services.services.entries()].find(([k]) => k.name === 'GameplayApi')[1]; const inv = gpi.inventory; const had = inv.overflow; inv.overflow = null; while (inv.add('stone', 50) === 0) { /* until the pack is full */ } inv.overflow = had; });
+// Shortcut: every slot filled and every partial stack topped up, so anything gathered next can only go to the cart.
+const fillPack = () => gp((s) => {
+  const inv = s.inventory; const had = inv.overflow; inv.overflow = null;
+  while (inv.add('stone', 50) === 0) { /* until no free slot */ }
+  for (const x of [...inv.getSlots()]) if (x) { const max = s.items.get(x.itemId).stackSize; if (x.count < max) inv.add(x.itemId, max - x.count); }
+  inv.overflow = had;
+});
 const emptyStone = () => gp((s) => { s.inventory.remove('stone', s.inventory.count('stone')); });
 const hint = () => page.evaluate(() => { const e = document.querySelector('.ew-hint'); return e && getComputedStyle(e).display !== 'none' ? { key: e.querySelector('b')?.textContent, text: e.textContent } : null; });
 const boot = async (resume) => {
@@ -90,6 +96,7 @@ const c7 = await cart();
 check('the hitch key unhitches the empty cart and returns the item', c7.hitched === false && (await gp((s) => s.inventory.count('handcart'))) === 1);
 check('unhitched: sprint is allowed again', (await page.svc('player', (s) => s.sprintAllowed)) === true);
 await press('Equal'); await wait(500); // the second default key hitches too
+if (!(await cart()).hitched) console.log('HITCH MISS', JSON.stringify(await page.evaluate(() => { const g = window.__emberwake; const sv = (k) => [...g.services.services.entries()].find(([t]) => t.name === k)?.[1]; const i = sv('input'); const f = sv('interaction').getFocused(); return { focus: f && f.prompt, enabled: i.gameplayEnabled, down: [...i.down], locked: sv('player').controlsLocked, swim: sv('player').swimming, scene: [...document.querySelectorAll('div')].some((e) => e.style.display === 'flex' && e.style.zIndex === '40'), carts: sv('GameplayApi').inventory.count('handcart'), toasts: [...document.querySelectorAll('.ew-toast')].map((e) => e.textContent.slice(0, 80)) }; })));
 check('the second default key (=) hitches the cart', (await cart()).hitched === true);
 await fillPack();
 await gp((s) => { s.inventory.add('wood', 40); });
