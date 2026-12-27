@@ -151,7 +151,8 @@ if (mode === 'fresh') {
   log('discovered by walking with W:', state.discoveredByWalking, '| toast mentions it:', /petrified|sleeper|stone/i.test(await toast()));
 }
 
-// Locked: the game rewrites the plain property after every completed research.
+// Locked: the game rewrites the plain property after every completed research. CORRECTION: earlier runs set it unlocked,
+// so their "x4" only sped up the first research. This locked version has not been rerun.
 await gp((s) => { Object.defineProperty(s.science, 'researchSpeedMultiplier', { configurable: true, get: () => 4, set: () => {} }); }); log('SHORTCUT: research speed x4 (this software-rendered sandbox runs the game at ~0.3x real time; research still starts/runs/completes through the real flow)');
 const goStation = async (bpId) => { const b = await gp((s, g, a) => { const x = s.construction.getAll().find((q) => q.blueprintId === a && q.complete); return x && { x: x.position.x, y: x.position.y, z: x.position.z }; }, bpId); if (b) { await tp(b.x + 1.6, b.z, b.y + 2); await wait(1300); } return !!b; };
 /** Fuel the campfire with real E presses (the prompt reads "...fuel...") until it is lit. */
