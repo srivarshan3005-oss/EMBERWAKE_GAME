@@ -20,7 +20,7 @@ const structure = (id: string, hpFraction: number) => (d: number, run: () => voi
 
 const OBJECTS = {
   node: (d: number, run: () => void) => toGameplayInteractable({ id: 'node', kind: 'resource', label: 'Fallen Branches', position: ahead(d), actions: ['gather'] }, () => { run(); return { ok: true }; }, () => {}),
-  sleeper: (d: number, run: () => void) => statueInteractable({ id: 'a', position: ahead(d), reviving: 0 }, 4, run),
+  sleeper: (d: number, run: () => void) => statueInteractable({ id: 'a', position: ahead(d), reviving: 0 }, 4, run, origin),
   campfire: structure('campfire', 1),
   damaged: structure('lean_to', 0.5),
   upgradeable: structure('storage_chest', 1),
@@ -33,7 +33,8 @@ const PROMPT: Record<Name, string | null> = {
   damaged: 'Repair Lean-to Shelter', upgradeable: 'Upgrade Storage Chest', station: null, skiff: 'Board the skiff',
 };
 // The expected ranking, written out independently of the implementation. Same-rank entries go to the nearer one.
-const rank = (name: Name, aimed: boolean): number => (name === 'skiff' ? (aimed ? 4 : 1) : name === 'node' ? 3 : 2);
+// Every sleeper in this table stands within 3 m, so it is "adjacent" and beats gathering.
+const rank = (name: Name, aimed: boolean): number => (name === 'skiff' ? (aimed ? 5 : 1) : name === 'sleeper' ? 4 : name === 'node' ? 3 : 2);
 
 const names: Name[] = [...(Object.keys(OBJECTS) as Name[]), 'skiff'];
 const subsets = Array.from({ length: 2 ** names.length }, (_, mask) => names.filter((__, i) => mask & (1 << i)));
@@ -69,6 +70,20 @@ describe('E target and prompt for every combination of nearby objects', () => {
       }
     });
 
+  it.each([[0.5, 'statue:a'], [2.9, 'statue:a'], [3.6, 'gameplay:node']])('sleeper %s m ahead with a node 0.8 m ahead: E acts on %s', (d, expected) => {
+    const s = new InteractionSystem();
+    s.register(OBJECTS.node(0.8, vi.fn())!);
+    s.register(OBJECTS.sleeper(d, vi.fn())!);
+    s.update(origin, 0);
+    expect(s.getFocused()?.id).toBe(expected);
+  });
+  it('an adjacent sleeper beats a node whichever way you face it, as long as it is not behind you', () => {
+    const s = new InteractionSystem();
+    s.register(OBJECTS.node(0.3, vi.fn())!);
+    s.register(statueInteractable({ id: 'a', position: { x: 2.9, y: 0, z: 0 }, reviving: 0 }, 4, vi.fn(), origin));
+    s.update(origin, 0);
+    expect(s.getFocused()?.id).toBe('statue:a');
+  });
   it('there is no door to interact with, and a crafting station offers nothing on E', () => {
     expect(BLUEPRINT_DEFS.some((b) => /door/i.test(b.id))).toBe(false);
     expect(OBJECTS.station(1.5, vi.fn())).toBeNull();

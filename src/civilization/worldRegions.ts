@@ -1,6 +1,6 @@
 import { REGIONS } from '@/shared/regions';
 import type { RegionPort } from './regions';
-import type { RegionId } from './tribes';
+import { TRIBE_DEFS, type RegionId, type TribeId } from './tribes';
 import type { Vec3 } from './types';
 
 /** The parts of the walkable world this needs. */
@@ -33,7 +33,30 @@ export function worldRegionPort(world: RegionTerrain): RegionPort & { readonly l
     }
     return found;
   };
+  const settled = new Map<string, { x: number; z: number }>();
+  const settle = (id: RegionId, p: { x: number; z: number }): { x: number; z: number } => {
+    const key = `${world.seed}|${id}|${p.x}|${p.z}`;
+    let out = settled.get(key);
+    if (out) return { ...out };
+    const fits = (x: number, z: number): boolean => !world.isWater(x, z) && world.getRegionAt(x, z) === id;
+    // Out from the wanted point first, then from the region's anchor (the coast's anchor is open sea).
+    for (const from of [p, anchor(id)]) {
+      for (let r = 0; r <= 400 && !out; r += 8) {
+        const steps = Math.max(1, Math.ceil((Math.PI * 2 * r) / 12));
+        for (let i = 0; i < steps && !out; i++) {
+          const a = (i / steps) * Math.PI * 2;
+          const x = from.x + Math.cos(a) * r, z = from.z + Math.sin(a) * r;
+          if (fits(x, z)) out = { x, z };
+        }
+      }
+      if (out) break;
+    }
+    out ??= { x: p.x, z: p.z };
+    settled.set(key, out);
+    return { ...out };
+  };
   return {
+    settle,
     layout: WORLD_REGION_LAYOUT,
     center: (id) => { const c = anchor(id); return { x: c.x, y: world.getHeightAt(c.x, c.z), z: c.z }; },
     regionAt: (x, z) => world.getRegionAt(x, z) as RegionId,
@@ -44,4 +67,13 @@ export function worldRegionPort(world: RegionTerrain): RegionPort & { readonly l
       return points.map((p) => ({ ...p }));
     },
   };
+}
+
+/** Tribe homes, each on dry ground inside its own region. */
+export function worldTribeSites(port: RegionPort, world: RegionTerrain): Record<TribeId, Vec3> {
+  return Object.fromEntries(TRIBE_DEFS.map((d) => {
+    const c = port.center(d.region);
+    const at = port.settle!(d.region, { x: c.x + 45, z: c.z - 35 });
+    return [d.id, { x: at.x, y: world.getHeightAt(at.x, at.z), z: at.z }];
+  })) as Record<TribeId, Vec3>;
 }

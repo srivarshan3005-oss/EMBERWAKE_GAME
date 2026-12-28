@@ -12,7 +12,7 @@ await skipIntro(page); await dismissStory(page); await wait(1200);
 
 const node = await gp((s) => {
   const all = s.resources.getNodesNear({ x: 0, y: 0, z: 0 }, 400);
-  const n = all.find((a) => !s.resources.getDef(a.defId).tool && Math.hypot(a.position.x, a.position.z) > 40
+  const n = all.find((a) => !s.resources.getDef(a.defId).tool && s.resources.getDef(a.defId).hits === 1 && Math.hypot(a.position.x, a.position.z) > 40
     && all.every((b) => b === a || Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z) > 8));
   return n ? { x: n.position.x, y: n.position.y, z: n.position.z, name: s.resources.getDef(n.defId).name } : null;
 });
@@ -27,10 +27,10 @@ const state = () => page.evaluate(() => {
 });
 const press = async () => { await page.keyboard.press('KeyE'); await wait(900); };
 
-// Both ahead: the node ranks above the sleeper.
-await moveSleeper(-0.8); await stand(0); await wait(1500); await dismissStory(page); await wait(400);
+// Sleeper farther than 3 m: the node beside you comes first.
+await moveSleeper(-2.2); await stand(0); await wait(1500); await dismissStory(page); await wait(400);
 let before = await state();
-check('both in reach and in view: the prompt names the node', before.prompt.includes(node.name), before.prompt);
+check('node beside you, sleeper farther off: the prompt names the node', before.prompt.includes(node.name), before.prompt);
 await press();
 let after = await state();
 check('E gathers from the node and opens no panel', after.items !== before.items && !after.locked, JSON.stringify({ locked: after.locked }));
@@ -42,5 +42,13 @@ check('turned to the sleeper: the prompt names it', /Examine the petrified human
 await press();
 after = await state();
 check('E examines the sleeper and gathers nothing', after.locked && after.items === before.items, JSON.stringify({ locked: after.locked }));
+// Sleeper within reach and the node beside you: the sleeper wins.
+await page.evaluate(() => window.__emberwake.modules.registered.find((m) => m.panel?.close && m.system?.allStatues).panel.close()); await wait(800); // shortcut: close the sleeper panel
+await moveSleeper(-0.8); await stand(0); await wait(1500); await dismissStory(page); await wait(400);
+before = await state();
+check('both adjacent: the prompt names the sleeper', /Examine the petrified human/.test(before.prompt), before.prompt);
+await press();
+after = await state();
+check('E examines the adjacent sleeper and gathers nothing', after.locked && after.items === before.items, JSON.stringify({ locked: after.locked }));
 check('no page errors', problems.length === 0, problems.join(';'));
 await env.close();

@@ -149,7 +149,8 @@ export class StorySystem {
     const s = this.sites.get(id);
     if (!s) return null;
     const c = this.d.regions.center(s.region);
-    return { x: c.x + s.offset.x, z: c.z + s.offset.z };
+    const wanted = { x: c.x + s.offset.x, z: c.z + s.offset.z };
+    return this.d.regions.settle?.(s.region, wanted) ?? wanted;
   }
   isHidden(id: string): boolean {
     const s = this.sites.get(id);
