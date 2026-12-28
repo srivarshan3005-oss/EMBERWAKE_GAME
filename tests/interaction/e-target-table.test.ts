@@ -84,6 +84,16 @@ describe('E target and prompt for every combination of nearby objects', () => {
     s.update(origin, 0);
     expect(s.getFocused()?.id).toBe('statue:a');
   });
+  it('an unfinished construction site outranks a node and an adjacent sleeper', () => {
+    const s = new InteractionSystem();
+    const bp = blueprint('lean_to');
+    const actions = structureActions(bp, { complete: false, hp: bp.maxHp }, null, false);
+    s.register(OBJECTS.node(0.5, vi.fn())!);
+    s.register(OBJECTS.sleeper(1, vi.fn())!);
+    s.register(toGameplayInteractable({ id: 'site', kind: 'structure', label: bp.name, position: ahead(2), actions }, () => ({ ok: true }), () => {})!);
+    s.update(origin, 0);
+    expect(s.getFocused()?.prompt).toBe('Build Lean-to Shelter');
+  });
   it('there is no door to interact with, and a crafting station offers nothing on E', () => {
     expect(BLUEPRINT_DEFS.some((b) => /door/i.test(b.id))).toBe(false);
     expect(OBJECTS.station(1.5, vi.fn())).toBeNull();

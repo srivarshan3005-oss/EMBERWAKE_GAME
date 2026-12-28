@@ -46,7 +46,7 @@ async function placeAndBuild(id, name) {
   await approach(site, name);
   for (let i = 0; i < 60 && !(await of(id)).find((x) => x.id === site.id)?.complete; i++) { await press('KeyE'); await wait(450); }
   const done = (await of(id)).find((x) => x.id === site.id);
-  check(`built the ${name} with E`, done?.complete === true);
+  check(`built the ${name} with E`, done?.complete === true, done?.complete ? '' : JSON.stringify(await page.evaluate((b) => { const g = window.__emberwake; const sv = (n) => [...g.services.services.entries()].find(([k]) => k.name === n)?.[1]; const f = sv('interaction').getFocused(); return { focus: f && [f.id, f.prompt, f.priority], locked: sv('player').controlsLocked, sleeperToSiteM: +Math.min(...sv('RevivalSystem').allStatues().map((s) => Math.hypot(s.position.x - b.x, s.position.z - b.z))).toFixed(1) }; }, site)));
   return done;
 }
 const report = () => page.svc('RevivalSystem', (s) => { const r = s.getReport(); return { tier: r.tier, tierName: r.tierName, population: r.metrics.population, housing: r.metrics.housing, index: r.index, revived: r.revived }; });
@@ -62,7 +62,7 @@ for (const [n, z] of sleepers.entries()) {
   const button = page.locator('button:visible', { hasText: /^Revive$/ }).and(page.locator(':enabled')).first();
   const ready = (await button.count()) > 0;
   if (ready) await button.click();
-  check(`revival ${n + 1}: E examines the sleeper and the Revive button starts it`, near && ready, ready ? '' : (await page.evaluate(() => document.body.innerText)).slice(0, 600));
+  check(`revival ${n + 1}: E examines the sleeper and the Revive button starts it`, near && ready, ready ? '' : JSON.stringify(await page.evaluate((z) => { const g = window.__emberwake; const sv = (n) => [...g.services.services.entries()].find(([k]) => k.name === n)?.[1]; const f = sv('interaction').getFocused(); const p = sv('player').position; const v = sv('RevivalSystem').getStatue(z.id); const panel = g.modules.registered.find((m) => m.id === 'revival').panel; return { opened: panel.opened, scene: panel.cutOpen, buttons: [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => b.textContent.slice(0, 18) + (b.disabled ? '(off)' : '')).slice(0, 14), focus: f && [f.id, f.prompt, f.priority], sleeperM: +Math.hypot(v.position.x - p.x, v.position.z - p.z).toFixed(1), dy: +(v.position.y - p.y).toFixed(1), locked: sv('player').controlsLocked, fluid: sv('GameplayApi').inventory.count('revival_fluid'), eligible: sv('RevivalSystem').checkRevival?.(z.id)?.eligible }; }, z)));
   if (!ready) break;
   let done = false;
   for (let i = 0; i < 60 && !done; i++) { await wait(1000); await dismissStory(page); done = await page.svc('RevivalSystem', (s, g, id) => s.getStatue(id).revived, z.id); }

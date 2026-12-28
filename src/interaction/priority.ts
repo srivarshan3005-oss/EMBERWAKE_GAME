@@ -21,6 +21,8 @@ export const E_TIER = {
   /** A sleeper farther off: gathering what is beside you comes first. */
   sleeper: 2,
   building: 2,
+  /** A site you placed and have not finished: you are there to build it, whatever grows or sleeps beside it. */
+  buildSite: 3.6,
   /** A boat in reach that you are not looking at: anything else usable comes first. */
   nearBoat: 1,
 } as const;

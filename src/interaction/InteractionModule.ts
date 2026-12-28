@@ -59,7 +59,7 @@ export function toGameplayInteractable(
     position: target.position,
     radius: 3.2,
     prompt: `${action === 'build' ? 'Build' : action.charAt(0).toUpperCase() + action.slice(1)} ${target.label}`,
-    priority: E_TIER.building,
+    priority: action === 'build' ? E_TIER.buildSite : E_TIER.building,
     onInteract: () => {
       const payload = (action === 'plant' ? { type: 'plant', cropId: 'millet' } : { type: action }) as GameplayAction;
       const result = perform(target.id, payload);
