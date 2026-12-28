@@ -1,4 +1,4 @@
-import { CAMP_SANCTUARY_M, worldRegionPort, worldTribeSites } from './worldRegions';
+import { campShelter, worldRegionPort, worldTribeSites } from './worldRegions';
 import type { GameContext, GameModule } from '@/shared/contracts/module';
 import type { Saveable } from '@/shared/contracts/save';
 import { Tokens } from '@/shared/tokens';
@@ -155,7 +155,7 @@ export class FoundationCivilizationModule implements GameModule {
       // The player's settlement is at the start camp.
       settlementRegion: 'verdant_expanse',
       // New and respawned players start here; stripe cats and boar live in the same region.
-      sanctuary: () => ({ x: world.spawnPoint.x, z: world.spawnPoint.z, radius: CAMP_SANCTUARY_M }),
+      sanctuary: () => campShelter(world.spawnPoint, this.worldSystem?.civ.day ?? 0),
     });
     this.offs.push(ctx.events.on('world:seedChanged', ({ seed }) => {
       this.worldSystem?.reseed(seed);

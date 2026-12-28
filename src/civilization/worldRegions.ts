@@ -14,6 +14,17 @@ export interface RegionTerrain {
 /** No animal attacks the player this close to the start camp: covers basic resources (4-19 m) and the three nearest sleepers (36-92 m) on seeds 1337, 42, 2024. */
 export const CAMP_SANCTUARY_M = 110;
 
+/**
+ * New settlers are left alone everywhere for this many civilization days (20 minutes each): the player cannot fight
+ * animals, and the first revival (an estimated 25-45 minutes) needs a 227-345 m trip for clay.
+ */
+export const CAMP_GRACE_DAYS = 3;
+
+/** Where animals leave the player alone: everywhere during the grace days, then only around the start camp. */
+export function campShelter(spawn: { x: number; z: number }, day: number): { x: number; z: number; radius: number } {
+  return { x: spawn.x, z: spawn.z, radius: day < CAMP_GRACE_DAYS ? Infinity : CAMP_SANCTUARY_M };
+}
+
 /** Marks saves whose animals already live in the walkable world's regions. */
 export const WORLD_REGION_LAYOUT = 2;
 

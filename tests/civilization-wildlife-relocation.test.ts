@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WorldService } from '@/world/WorldService';
 import { WildlifeSystem, type WildlifeSave } from '@/civilization/wildlife';
 import { RegionLayout } from '@/civilization/regions';
-import { CAMP_SANCTUARY_M, worldRegionPort } from '@/civilization/worldRegions';
+import { CAMP_GRACE_DAYS, CAMP_SANCTUARY_M, campShelter, worldRegionPort } from '@/civilization/worldRegions';
 import { REGIONS } from '@/shared/regions';
 
 const make = (world: WorldService, port: ConstructorParameters<typeof WildlifeSystem>[0]['regions']) => new WildlifeSystem({
@@ -62,5 +62,13 @@ describe('start camp sanctuary', () => {
     expect(attacks(10)).toBe(0);
     expect(attacks(CAMP_SANCTUARY_M - 5)).toBe(0);
     expect(attacks(400)).toBeGreaterThan(0);
+  });
+});
+
+describe('grace for new settlers', () => {
+  it('covers everywhere for the first days, then only the camp', () => {
+    const spawn = { x: 5, z: 7 };
+    for (let day = 0; day < CAMP_GRACE_DAYS; day++) expect(campShelter(spawn, day).radius).toBe(Infinity);
+    expect(campShelter(spawn, CAMP_GRACE_DAYS)).toEqual({ ...spawn, radius: CAMP_SANCTUARY_M });
   });
 });

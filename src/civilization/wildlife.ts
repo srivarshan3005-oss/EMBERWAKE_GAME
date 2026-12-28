@@ -59,7 +59,8 @@ export interface WildlifeSave {
 export interface LoadReport { loaded: number; dropped: number }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const d2 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
+// Plain square root: Math.hypot is several times slower and this runs for every animal pair on every step.
+const d2 = (a: Vec3, b: Vec3) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
 const CELL = 30;
 const cellKey = (x: number, z: number) => (Math.floor(x / CELL) + 5000) * 10007 + (Math.floor(z / CELL) + 5000);
 const finite = (...n: number[]) => n.every((x) => Number.isFinite(x));
@@ -205,12 +206,16 @@ export class WildlifeSystem implements WildlifeHooks {
   }
 
   private nearby(p: Vec3, r: number, pred: (a: Animal) => boolean): Animal | null {
-    let best: Animal | null = null, bd = r;
+    let best: Animal | null = null, bd = r * r;
     const c0 = Math.floor((p.x - r) / CELL), c1 = Math.floor((p.x + r) / CELL), z0 = Math.floor((p.z - r) / CELL), z1 = Math.floor((p.z + r) / CELL);
     for (let cx = c0; cx <= c1; cx++) for (let cz = z0; cz <= z1; cz++) {
       const cell = this.grid.get((cx + 5000) * 10007 + (cz + 5000));
       if (!cell) continue;
-      for (const o of cell) { const dd = d2(p, o.position); if (dd < bd && o.health > 0 && this.animals.has(o.id) && pred(o)) { bd = dd; best = o; } }
+      for (const o of cell) {
+        // Cheapest rejections first; squared distances order the same way.
+        const dx = p.x - o.position.x, dz = p.z - o.position.z, dd = dx * dx + dz * dz;
+        if (dd < bd && pred(o) && o.health > 0 && this.animals.has(o.id)) { bd = dd; best = o; }
+      }
     }
     return best;
   }
@@ -501,6 +506,10 @@ export class WildlifeSystem implements WildlifeHooks {
   }
 
   private breed(day: number, season: Season): void {
+    // Grown males present today, gathered once (newborns added below are never mature, so this stays exact).
+    const mateKey = (m: Animal): string => `${m.species}|${m.region}|${m.domesticated}`;
+    const mates = new Set<string>();
+    for (const m of this.animals.values()) if (m.sex === 'm' && m.ageDays >= this.sp(m.species).maturityDays) mates.add(mateKey(m));
     for (const a of [...this.animals.values()]) {
       const def = this.sp(a.species);
       if (a.pregnantDue !== null && a.pregnantDue <= day) {
@@ -514,7 +523,7 @@ export class WildlifeSystem implements WildlifeHooks {
         }
       } else if (a.sex === 'f' && a.pregnantDue === null && a.ageDays >= def.maturityDays && day - a.lastBirthDay >= def.birthCooldownDays
         && def.breedSeasons.includes(season) && a.hunger > 50 && (def.diet === 'aquatic' || a.thirst > 30)) {
-        const mate = [...this.animals.values()].some((m) => m.species === a.species && m.sex === 'm' && m.ageDays >= def.maturityDays && m.region === a.region && m.domesticated === a.domesticated);
+        const mate = mates.has(mateKey(a));
         if (mate && this.rng.next() < 0.35) a.pregnantDue = day + def.gestationDays;
       }
     }

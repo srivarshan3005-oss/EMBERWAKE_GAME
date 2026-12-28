@@ -1,7 +1,6 @@
 # EMBERWAKE status (single source of truth; older report files are pending consolidation)
 
-Branch `wip/s2`, software-rendered sandbox: tsc + eslint clean; Vitest 140 files / 1353 tests; server 24/24.
-Browser tests on the final game code (pass counts per run): g1 19, g2 33, g3 28, g4 16, g5 9, g6 3, g12 6; repeated 5/5 each: g7 16, g8 32, g9 20, g10 7, g11 15. Staged revival scripts NOT rerun.
+Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "Latest test run".
 
 ## S1 fixes - Done
 - [x] Story-cutscene test flake, clay distance (20 seeds, 222-362 m straight line) and full-map marker, mobile minimap, distant-villager stand-in.
@@ -16,6 +15,8 @@ Browser tests on the final game code (pass counts per run): g1 19, g2 33, g3 28,
 
 ## S3 regions and story - Partial
 - [x] Civilization layer (wildlife, story visits and sites, world-event discoveries, tribe homes and map markers) uses the walkable world's region centres. Old saves: animals and discoveries move once; earned visit credit is kept; no version change.
+- [x] New-settler grace: no animal attacks anywhere for the first `CAMP_GRACE_DAYS` = 3 civilization days (about 60 minutes of play). This delays all animal danger, including for existing saves younger than day 3; afterwards behaviour is unchanged.
+- [x] Clay trip: headless test on seeds 1337/42/2024 shows no attack during grace even with a stripe cat alongside, and attacks after it. NOT shown by walking in the browser: my route-following script snagged on obstacles (cause not established).
 - [x] Start camp guard: no animal attacks the player within `CAMP_SANCTUARY_M` = 110 m of spawn. Added after stripe cats killed the player repeatedly at the camp (37 attacks, 6 deaths in one test run). Measured on seeds 1337/42/2024: basic resources 4-19 m, three nearest sleepers 36-92 m, clay 227-345 m (NOT covered).
 - E ranking: unfinished build site > sleeper within 3 m > gathering/people > farther sleeper and finished buildings. Examining a sleeper discovers it.
 - Missing: hunting and taming (nothing calls `attackAnimal`/`tameAnimal`); the player cannot fight back.
@@ -57,3 +58,6 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 - Result: requirements all true -> Revive -> registry revived, fluid consumed, population 0 -> 1 ("Ashlin Voss", job hunter/farmer), moves ~18-38 m per minute, body = group with 195 meshes total (123 drawn up close) in the scene within 1 m of the NPC position; after reload (verify, 10/10) the same NPC, body, job and population are present and it keeps moving.
 - Not verified in that run: the HUD "Villagers:" counter (read null at 480x270; checked at 844x390 in S1); the NPC body check inside the same session as the revival (the first lookup was wrong; the body is verified after reload); the first revived NPC's job changed between samples (farmer -> hunter), i.e. job assignment is dynamic, not a fixed assignment.
 - Bugs found by the test: none in the game for revival itself. Test-side: panels close with their Close button (Escape opens the pause menu), campfire must be lit, E-focus can be taken by a neighbouring node.
+
+## Latest test run
+Recorded after the grace change; see the commit for this file. Browser scenarios g1-g10, g12-g14 last passed before that change.
