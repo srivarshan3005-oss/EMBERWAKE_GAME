@@ -67,3 +67,4 @@ Recorded after the grace change; see the commit for this file. Browser scenarios
 - Water: swimming is free; diving (Ctrl) drains 24 s of air, then drowning at 9 health/s; verified with real input (g15). An earlier report saying there was no water hazard was wrong.
 - Clay trip: browser walk on seed 1337 ended about 10 m short at flat, dry, empty ground (cause not established; player alive, not attacked). Animal safety for the whole trip is shown headlessly only.
 - Predator: a stripe cat hits after the grace days and running away ends the attack (g15).
+- Story: the Ember Road (6 stages, endings rekindle/concord/seal/claim) passes a HEADLESS playthrough with save and reload at every stage; objectives are set programmatically, not played. The 12-mission revival line was not run this way. No "eight-arc" structure was found in the code.
