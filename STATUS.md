@@ -61,3 +61,9 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 
 ## Latest test run
 Recorded after the grace change; see the commit for this file. Browser scenarios g1-g10, g12-g14 last passed before that change.
+
+## Verification notes (S3)
+- Wildlife speed-up: identical generation and identical state after 2,000 steps on seeds 1337/42/2024.
+- Water: swimming is free; diving (Ctrl) drains 24 s of air, then drowning at 9 health/s; verified with real input (g15). An earlier report saying there was no water hazard was wrong.
+- Clay trip: browser walk on seed 1337 ended about 10 m short at flat, dry, empty ground (cause not established; player alive, not attacked). Animal safety for the whole trip is shown headlessly only.
+- Predator: a stripe cat hits after the grace days and running away ends the attack (g15).
