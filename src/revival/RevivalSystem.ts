@@ -270,7 +270,7 @@ export class RevivalSystem {
   }
 
   /** Examining a sleeper finds it at once, without waiting for the next proximity scan. */
-  examine(id: string): void { const s = this.statues.get(id); if (s) this.discover(s); }
+  examine(id: string): void { const s = this.statues.get(id); if (s) this.discover(s, 'found'); }
 
   private discover(s: PetrifiedHuman, how: 'found' | 'scouted'): void {
     if (s.discovered) return;
