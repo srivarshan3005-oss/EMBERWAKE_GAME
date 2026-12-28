@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WorldService } from '@/world/WorldService';
 import { WildlifeSystem, type WildlifeSave } from '@/civilization/wildlife';
 import { RegionLayout } from '@/civilization/regions';
-import { worldRegionPort } from '@/civilization/worldRegions';
+import { CAMP_SANCTUARY_M, worldRegionPort } from '@/civilization/worldRegions';
 import { REGIONS } from '@/shared/regions';
 
 const make = (world: WorldService, port: ConstructorParameters<typeof WildlifeSystem>[0]['regions']) => new WildlifeSystem({
@@ -39,5 +39,28 @@ describe.each([1337, 42, 2024])('wildlife regions, seed %i', (seed) => {
     const twice = make(world, worldRegionPort(world));
     twice.deserialize(again);
     expect(twice.list().map((a) => a.position)).toEqual(loaded.list().map((a) => a.position));
+  });
+});
+
+describe('start camp sanctuary', () => {
+  const attacks = (playerX: number): number => {
+    let n = 0;
+    const w = new WildlifeSystem({
+      world: { isWalkable: () => true, groundHeightAt: () => 0 },
+      regions: new RegionLayout(), stockpile: { count: () => 0, remove: () => false, add: () => {} } as never,
+      events: { emit: (name: string) => { if (name === 'wildlife:playerAttack') n++; } } as never,
+      penCenter: () => ({ x: 0, y: 0, z: 0 }), playerPosition: () => ({ x: playerX, y: 0, z: 0 }),
+      sanctuary: () => ({ x: 0, z: 0, radius: CAMP_SANCTUARY_M }),
+    }, { seed: 1, populate: false });
+    const [cat] = w.spawn('stripe_cat', 'verdant_expanse', 1, { adult: true, at: { x: playerX + 1, y: 0, z: 0 } });
+    expect(cat).toBeDefined();
+    for (let i = 0; i < 100; i++) w.update(0.2);
+    return n;
+  };
+  it('animals do not attack inside it, and still do outside', () => {
+    expect(CAMP_SANCTUARY_M).toBeGreaterThanOrEqual(92);
+    expect(attacks(10)).toBe(0);
+    expect(attacks(CAMP_SANCTUARY_M - 5)).toBe(0);
+    expect(attacks(400)).toBeGreaterThan(0);
   });
 });

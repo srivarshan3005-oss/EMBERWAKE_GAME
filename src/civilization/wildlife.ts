@@ -42,6 +42,8 @@ export interface WildlifeDeps {
   events: EventPort;
   penCenter: () => Vec3;
   playerPosition: () => Vec3 | null;
+  /** Ground where no animal attacks the player (the start camp). */
+  sanctuary?: () => { x: number; z: number; radius: number };
   tribes?: WildlifeTribeLink;
 }
 export interface WildlifeConfig {
@@ -246,7 +248,7 @@ export class WildlifeSystem implements WildlifeHooks {
     // Desperate animals only run from threats that are practically on top of them.
     const desperate = a.thirst < 15 || a.hunger < 10;
     if (threat && (!desperate || d2(a.position, threat) < 12)) { a.state = 'flee'; this.flee(a, def, threat, dt); return; }
-    if (adult && def.aggression > 0 && player && d2(a.position, player) < def.aggression * this.stealth && (a.hunger < 85 || def.territory > 0)) { this.attackPlayer(a, def, dt, player); return; }
+    if (adult && def.aggression > 0 && player && !this.sheltered(player) && d2(a.position, player) < def.aggression * this.stealth && (a.hunger < 85 || def.territory > 0)) { this.attackPlayer(a, def, dt, player); return; }
     if (def.prey.length > 0 && a.hunger < (def.diet === 'omnivore' ? 35 : 60) && this.hunt(a, def, dt, adult ? 1 : 0.5)) return;
     if (a.thirst < 45 || (a.state === 'drink' && a.thirst < 85)) { if (this.drink(a, def, dt, dtDays)) return; }
     if (def.diet !== 'carnivore' && a.hunger < 30 && this.graze(a, def, dt, dtDays, this.rs(a.region))) return;
@@ -610,6 +612,11 @@ export class WildlifeSystem implements WildlifeHooks {
       species, vegetation: Object.fromEntries([...this.regionState].map(([r, s]) => [r, +s.vegetation.toFixed(3)])),
       biodiversity: species.length ? alive / species.length : 0, totalAnimals: this.animals.size, domesticated: this.domesticatedCount(),
     };
+  }
+
+  private sheltered(p: { x: number; z: number }): boolean {
+    const s = this.d.sanctuary?.();
+    return !!s && Math.hypot(p.x - s.x, p.z - s.z) < s.radius;
   }
 
   private layout(): number | undefined { return (this.d.regions as { layout?: number }).layout; }

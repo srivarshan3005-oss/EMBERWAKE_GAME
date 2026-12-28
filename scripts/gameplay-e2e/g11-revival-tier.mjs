@@ -52,6 +52,8 @@ async function placeAndBuild(id, name) {
 const report = () => page.svc('RevivalSystem', (s) => { const r = s.getReport(); return { tier: r.tier, tierName: r.tierName, population: r.metrics.population, housing: r.metrics.housing, index: r.index, revived: r.revived }; });
 const start = await report();
 check('the journey starts Stranded', start.tier === 0, JSON.stringify(start));
+// Record what hurts the player, so a death during the run can be explained.
+await page.evaluate(() => { const g = window.__emberwake; const ev = [...g.services.services.entries()].find(([k]) => k.name === 'events')?.[1] ?? g.events; window.__hurt = { attacks: {}, died: [] }; const sv = (n) => [...g.services.services.entries()].find(([k]) => k.name === n)?.[1]; const fromCamp = () => { const p = sv('player').position, c = sv('world').spawnPoint; return Math.round(Math.hypot(p.x - c.x, p.z - c.z)); }; ev.on('wildlife:playerAttack', (a) => { const k = a.species ?? '?'; window.__hurt.attacks[k] = (window.__hurt.attacks[k] ?? 0) + 1; window.__hurt.at = window.__hurt.at ?? []; window.__hurt.at.push(fromCamp()); }); ev.on('player:died', (d) => window.__hurt.died.push(`${d.cause} ${fromCamp()}m`)); });
 await placeAndBuild('revival_basin', 'Revival Basin');
 await placeAndBuild('lean_to', 'Lean-to Shelter');
 const sleepers = await page.svc('RevivalSystem', (s) => s.allStatues().map((x) => ({ id: x.id, x: x.position.x, y: x.position.y, z: x.position.z, d: Math.hypot(x.position.x, x.position.z) })).sort((a, b) => a.d - b.d).slice(0, 2));
@@ -63,7 +65,7 @@ for (const [n, z] of sleepers.entries()) {
   const ready = (await button.count()) > 0;
   if (ready) await button.click();
   check(`revival ${n + 1}: E examines the sleeper and the Revive button starts it`, near && ready, ready ? '' : JSON.stringify(await page.evaluate((z) => { const g = window.__emberwake; const sv = (n) => [...g.services.services.entries()].find(([k]) => k.name === n)?.[1]; const f = sv('interaction').getFocused(); const p = sv('player').position; const v = sv('RevivalSystem').getStatue(z.id); const panel = g.modules.registered.find((m) => m.id === 'revival').panel; return { opened: panel.opened, scene: panel.cutOpen, buttons: [...document.querySelectorAll('button')].filter((b) => b.getClientRects().length).map((b) => b.textContent.slice(0, 18) + (b.disabled ? '(off)' : '')).slice(0, 14), focus: f && [f.id, f.prompt, f.priority], sleeperM: +Math.hypot(v.position.x - p.x, v.position.z - p.z).toFixed(1), dy: +(v.position.y - p.y).toFixed(1), locked: sv('player').controlsLocked, fluid: sv('GameplayApi').inventory.count('revival_fluid'), eligible: sv('RevivalSystem').checkRevival?.(z.id)?.eligible }; }, z)));
-  if (!ready) break;
+  if (!ready) { console.log('HURT', JSON.stringify(await page.evaluate(() => window.__hurt))); break; }
   let done = false;
   for (let i = 0; i < 60 && !done; i++) { await wait(1000); await dismissStory(page); done = await page.svc('RevivalSystem', (s, g, id) => s.getStatue(id).revived, z.id); }
   check(`revival ${n + 1}: the sleeper wakes as a villager`, done);
@@ -94,5 +96,6 @@ if (hit) {
   const after = (await buildings()).find((b) => b.id === hit.id).hp;
   check('E repairs the siege damage', after > before, `${before} -> ${after}`);
 }
+console.log('HURT', JSON.stringify(await page.evaluate(() => window.__hurt)));
 check('no page errors', problems.length === 0, problems.join(';'));
 await env.close();

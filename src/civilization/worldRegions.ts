@@ -11,6 +11,9 @@ export interface RegionTerrain {
   getHeightAt(x: number, z: number): number;
 }
 
+/** No animal attacks the player this close to the start camp: covers basic resources (4-19 m) and the three nearest sleepers (36-92 m) on seeds 1337, 42, 2024. */
+export const CAMP_SANCTUARY_M = 110;
+
 /** Marks saves whose animals already live in the walkable world's regions. */
 export const WORLD_REGION_LAYOUT = 2;
 

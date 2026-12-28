@@ -316,7 +316,7 @@ export class FlowUi {
       this.button('◇  CO-OP · UP TO 4 PLAYERS', () => events.emit('multiplayer:open', {})),
       this.button('⇧  IMPORT WORLD DATA', () => this.importInput.click()),
       this.button('⚙  SYSTEM SETTINGS', () => this.openSettings()),
-      this.button('▤  FIELD MANUAL', () => this.openInfo('HOW TO PLAY', 'Explore the starter region and gather nearby resources. On phones, use the left joystick to move and drag the right side to look. Tap USE to gather/interact; hold RUN or CROUCH; tap JUMP, HIT, HOOK or TETHER for actions. MENU opens Inventory, Crafting, Research, Structures, Block Build, Expeditions and other panels. Save regularly and export backups from the pause menu. The Battle Lobby starts offline matches: last team standing wins.')),
+      this.button('▤  FIELD MANUAL', () => this.openInfo('HOW TO PLAY', 'Explore the starter region and gather nearby resources. Animals will not attack you near your start camp; farther out, stripe cats and boar will, and you cannot fight them yet, so keep your distance or run back. On phones, use the left joystick to move and drag the right side to look. Tap USE to gather/interact; hold RUN or CROUCH; tap JUMP, HIT, HOOK or TETHER for actions. MENU opens Inventory, Crafting, Research, Structures, Block Build, Expeditions and other panels. Save regularly and export backups from the pause menu. The Battle Lobby starts offline matches: last team standing wins.')),
       this.button('✦  CREDITS & INTEL', () => this.openInfo('CREDITS', 'EMBERWAKE is an original, offline-first survival and civilization game. Procedural visuals and simulation are generated locally. Three.js is used for 3D rendering. No tracking, paid services or external game servers are required.')),
     );
     s.append(

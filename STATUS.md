@@ -15,12 +15,13 @@ Browser tests on the final game code (pass counts per run): g1 19, g2 33, g3 28,
 - Story scenes wait for a calm moment, show an indicator, and stay saved until watched.
 
 ## S3 regions and story - Partial
-- Terrain and resources differ across all seven regions (g13, teleports).
-- Animals exist in all seven (verdant 7 species, ironback 4, silverflow 4, coast 1, sunken 7, mistveil 5, reach 4).
-- BUG, not fixed: `src/civilization/regions.ts` centres do not match the world anchors in `src/shared/regions.ts` (gaps 316-1183 m). Sampled habitat inside the named region: verdant 82%, the other six 0% (seed 1337). So "ironback" animals do not live in Ironback Highlands, and so on. g13 fails on this in five regions.
-- Players cannot hunt or tame: nothing calls `attackAnimal`, `tameAnimal` or collects a carcass.
-- Not checked: hazards, region missions, walking between regions, eight-arc story with save/load.
-- The staged revival test was NOT rerun: it takes about 20 minutes and sandbox commands stop at 300 s.
+- [x] Civilization layer (wildlife, story visits and sites, world-event discoveries, tribe homes and map markers) uses the walkable world's region centres. Old saves: animals and discoveries move once; earned visit credit is kept; no version change.
+- [x] Start camp guard: no animal attacks the player within `CAMP_SANCTUARY_M` = 110 m of spawn. Added after stripe cats killed the player repeatedly at the camp (37 attacks, 6 deaths in one test run). Measured on seeds 1337/42/2024: basic resources 4-19 m, three nearest sleepers 36-92 m, clay 227-345 m (NOT covered).
+- E ranking: unfinished build site > sleeper within 3 m > gathering/people > farther sleeper and finished buildings. Examining a sleeper discovers it.
+- Missing: hunting and taming (nothing calls `attackAnimal`/`tameAnimal`); the player cannot fight back.
+- Known: in co-op each client computes animal attacks on its own player (not host-decided).
+- Not checked: hazards, region missions, walking between distant regions, eight-arc story with save/load.
+- Staged revival test not rerun (longer than the sandbox's 300 s command limit).
 
 ## Corrections to earlier claims
 - "research x4" (staged revival run) and "x100" (early g9 runs): the game overwrote `researchSpeedMultiplier` after the first completed research, so only the first one was faster. Tests now lock the property (a 60 s research took 3.7 s at x20).
