@@ -111,7 +111,7 @@ export class RevivalModule implements GameModule {
         for (const s of this.system.allStatues()) {
           if (s.revived) continue;
           if (Math.hypot(s.position.x - origin.x, s.position.z - origin.z) > radius + 1.5) continue;
-          out.push(statueInteractable(s, radius + 1.5, () => this.panel.open('sleepers', s.id), origin));
+          out.push(statueInteractable(s, radius + 1.5, () => { this.system.examine(s.id); this.panel.open('sleepers', s.id); }, origin));
         }
         for (const v of civ.civ.villagers.list()) {
           if (!v.storyId || !ROSTER_BY_ID.has(v.storyId)) continue;

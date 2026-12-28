@@ -33,3 +33,15 @@ describe('queued story scenes are never lost', () => {
     expect(b.sys.pendingCutscenes()).toBe(0);
   });
 });
+
+describe('examining a sleeper', () => {
+  it('finds it at once, only once', () => {
+    const { sys } = setup();
+    const s = sys.allStatues().find((x) => !x.discovered)!;
+    sys.examine(s.id);
+    expect(sys.getStatue(s.id)!.discovered).toBe(true);
+    const n = sys.discoveredCount();
+    sys.examine(s.id);
+    expect(sys.discoveredCount()).toBe(n);
+  });
+});
