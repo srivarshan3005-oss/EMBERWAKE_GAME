@@ -104,5 +104,5 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 
 ## R2.1 multiplayer - Partial
 - Real browser sessions against a local server, same machine: t2 7/7, t4 18/18, t12 9/9, t13 3/3 (animal sync) on this code.
-- OPEN, intermittent: t3 sometimes fails "guest received host chat" and "host ping appears for guest too" (host log has the message, guest never gets it). Also reproduced once in 6 runs on commit 563ebd3 (before the wolf fix), so not introduced by it. More frequent on this code in early runs (5 of 5), then 4 passes; no 5-pass streak. Cause unknown.
+- FIXED: the "host-to-guest drop" was never sent. The chat input took focus in a later task, so fast typing went to the game and the box stayed open, which also blocked the ping. openChat now shows the box and focuses at once (`tests/multiplayer/chat-focus.test.ts`). t3: chat/ping passed 10 of 10; last 5 full runs 14/14. One earlier run failed "guest sees host avatar at host position" (avatar at 0,0); intermittent, cause not investigated.
 - Not synced: skiff/handcart transport, cart contents; animal attacks are computed per client. Two home networks and voice: untested.

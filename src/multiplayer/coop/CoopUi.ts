@@ -148,11 +148,12 @@ export class CoopUi {
     if (!this.api.sessionActive) { this.api.toast('Chat is available inside a co-op session. Press . for the co-op panel.', 'info'); return; }
     if (this.chatIsOpen) return;
     this.chatIsOpen = true;
+    this.chatBox.classList.add('on'); // a hidden container cannot take focus, and update() would only show it next frame
     this.chatForm.classList.add('on');
     this.api.lockUi('coop-chat');
     this.chatFade = performance.now() + 60_000;
     this.refreshChat();
-    setTimeout(() => this.chatInput.focus(), 0);
+    this.chatInput.focus(); // synchronous: keys typed before a deferred focus go to the game instead
   }
   private closeChat(): void {
     if (!this.chatIsOpen) return;
