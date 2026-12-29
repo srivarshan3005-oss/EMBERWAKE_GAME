@@ -5,6 +5,10 @@ Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "
 ## R1.1 clay walk - Done (seed 1337)
 - `g16-clay-walk.mjs`: teleport 12 m from the nearest Clay Bank (302 m from camp), walk in with W: 6/6 dry bearings reached it (1.1-2.2 m); 2 bearings start in water, skipped. No trap found on the final approach. The full route from camp was not walked.
 
+## R1.2 revival line save/reload - Done headless, with injected objectives
+- `tests/revival/line-reload.test.ts`: all 12 main missions complete in order, saved and reloaded into a fresh world before and after each. Discovery, revival, tech, builds and stock use real state; metrics, tier, job, regions, sample, experiment, talk and condition revivals are injected, so their in-game reachability is NOT proven.
+- Latest run: tsc and lint clean, Vitest 144 files / 1390 tests passed (browser tests not rerun).
+
 ## S1 fixes - Done
 - [x] Story-cutscene test flake, clay distance (20 seeds, 222-362 m straight line) and full-map marker, mobile minimap, distant-villager stand-in.
 
