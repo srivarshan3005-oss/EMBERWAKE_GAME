@@ -2,6 +2,9 @@
 
 Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "Latest test run".
 
+## R1.1 clay walk - Done (seed 1337)
+- `g16-clay-walk.mjs`: teleport 12 m from the nearest Clay Bank (302 m from camp), walk in with W: 6/6 dry bearings reached it (1.1-2.2 m); 2 bearings start in water, skipped. No trap found on the final approach. The full route from camp was not walked.
+
 ## S1 fixes - Done
 - [x] Story-cutscene test flake, clay distance (20 seeds, 222-362 m straight line) and full-map marker, mobile minimap, distant-villager stand-in.
 
