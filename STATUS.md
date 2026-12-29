@@ -9,6 +9,13 @@ Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "
 - `tests/revival/line-reload.test.ts`: all 12 main missions complete in order, saved and reloaded into a fresh world before and after each. Discovery, revival, tech, builds and stock use real state; metrics, tier, job, regions, sample, experiment, talk and condition revivals are injected, so their in-game reachability is NOT proven.
 - Latest run: tsc and lint clean, Vitest 144 files / 1390 tests passed (browser tests not rerun).
 
+## R1.3 regions - Partial
+- `g17-region-coverage.mjs` (MODE=mission|predator|water), real W/Ctrl input; teleports, prerequisite missions, 15 of the 16 main_reach discoveries, 3 skipped days and predator hunger are shortcuts.
+- Missions: sunken_plains, endless_coast, ironback_highlands, mistveil_wetlands, forgotten_reach complete; verdant_expanse was covered by g15; silverflow_basin has sleepers but NO region mission.
+- Hazards: predator damage in verdant and mistveil; drowning damage on coast and silverflow.
+- NOT covered: sunken_plains, ironback_highlands, forgotten_reach (only the ash wolf was tested).
+- Likely game bug (from code, 0 damage in browser): ash wolf skittish 18 = aggression 18, and the flee check runs first, so it flees instead of attacking unless starving or parched. Not fixed.
+
 ## S1 fixes - Done
 - [x] Story-cutscene test flake, clay distance (20 seeds, 222-362 m straight line) and full-map marker, mobile minimap, distant-villager stand-in.
 
