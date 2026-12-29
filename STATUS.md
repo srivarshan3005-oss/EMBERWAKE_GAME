@@ -17,7 +17,9 @@ Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "
 ## R1.4 reruns - Partial
 - g1-g14 on the fixed code: 231 checks passed, 0 failed. g8: 5 consecutive passes; the old `=` hitch failure did not recur and stays unexplained.
 - Vitest 145 files / 1392 tests, tsc, lint, build OK.
-- NOT run: staged revival test.
+- Staged revival, first full run: all ingredients crafted, sleeper revived, and NPC verified after reload. One FAIL at the revive stage (HUD counter read null) was a test matcher bug (the counter is one line of a multi-line element); fixed, and the verify stage then read hud=1. The revive stage was not rerun.
+- OPEN, possible save bug: in a second fresh run, manual save returned false 4 times at the end of stage 1 (6 techs done, campfire site); on resume research was 0. The first run also logged `saved: false` at stage 1 but kept progress. Cause unknown.
+- NOT run: g10 skiff real-research stage.
 
 ## R1.2 revival line save/reload - Done headless, with injected objectives
 - `tests/revival/line-reload.test.ts`: all 12 main missions complete in order, saved and reloaded into a fresh world before and after each. Discovery, revival, tech, builds and stock use real state; metrics, tier, job, regions, sample, experiment, talk and condition revivals are injected, so their in-game reachability is NOT proven.
