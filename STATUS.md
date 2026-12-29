@@ -9,6 +9,20 @@ Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "
 - `tests/revival/line-reload.test.ts`: all 12 main missions complete in order, saved and reloaded into a fresh world before and after each. Discovery, revival, tech, builds and stock use real state; metrics, tier, job, regions, sample, experiment, talk and condition revivals are injected, so their in-game reachability is NOT proven.
 - Latest run: tsc and lint clean, Vitest 144 files / 1390 tests passed (browser tests not rerun).
 
+## R1.3 regions - Partial (only gap: no Silverflow mission)
+- Missions by walking: 5 regions in g17, verdant in g15; silverflow_basin has sleepers but NO region mission. Shortcuts: teleports, prerequisites, 15 preset discoveries for main_reach.
+- Hazards: predator damage in verdant, mistveil, sunken, ironback, reach (adult predator, forced hungry, 3 days skipped); drowning on coast and silverflow.
+- Fixed: ash wolves fled at the same range they should attack (`tests/civilization/wolf-attack.test.ts` fails without the fix). Effect: hungry wolves now damage players after the grace days.
+
+## R1.4 reruns - Partial
+- g1-g14 on the fixed code: 231 checks passed, 0 failed. g8: 5 consecutive passes; the old `=` hitch failure did not recur and stays unexplained.
+- Vitest 145 files / 1392 tests, tsc, lint, build OK.
+- NOT run: staged revival test.
+
+## R1.2 revival line save/reload - Done headless, with injected objectives
+- `tests/revival/line-reload.test.ts`: all 12 main missions complete in order, saved and reloaded into a fresh world before and after each. Discovery, revival, tech, builds and stock use real state; metrics, tier, job, regions, sample, experiment, talk and condition revivals are injected, so their in-game reachability is NOT proven.
+- Latest run: tsc and lint clean, Vitest 144 files / 1390 tests passed (browser tests not rerun).
+
 ## R1.3 regions - Partial
 - `g17-region-coverage.mjs` (MODE=mission|predator|water), real W/Ctrl input; teleports, prerequisite missions, 15 of the 16 main_reach discoveries, 3 skipped days and predator hunger are shortcuts.
 - Missions: sunken_plains, endless_coast, ironback_highlands, mistveil_wetlands, forgotten_reach complete; verdant_expanse was covered by g15; silverflow_basin has sleepers but NO region mission.
