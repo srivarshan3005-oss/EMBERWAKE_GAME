@@ -14,6 +14,7 @@ const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padS
 const state = mode === 'fresh' ? {} : loadState(STATE);
 const { ctx, page, errors } = await openSession({ dir: DIR, fresh: mode === 'fresh', base });
 const gp = (fn, a) => page.svc('GameplayApi', fn, a);
+await page.svc('GameplayApi', (s, g) => { window.__deaths = []; const ev = g.events ?? [...g.services.services.entries()].find(([k]) => k.name === 'events')?.[1]; ev?.on('player:died', (e) => window.__deaths.push({ cause: e.cause, at: Math.round(performance.now() / 1000) })); });
 const inv = (id) => gp((s, g, a) => s.inventory.count(a), id);
 const pos = () => page.svc('player', (s) => ({ x: s.position.x, z: s.position.z }));
 const tp = (x, z, y) => page.svc('player', (s, g, a) => s.teleportTo(a.x, a.z, a.y ?? s.position.y + 30), { x, z, y });
@@ -209,6 +210,7 @@ while (left() > 25) {
   log('ALL INGREDIENTS READY'); state.ready = true; break;
 }
 await closeAnyPanel();
+log('DIAG', JSON.stringify({ deaths: await page.evaluate(() => window.__deaths), suspended: await page.svc('save', (s) => s.suspended), vitals: await gp((s) => s.vitals.state) }));
 let ok = false; for (let i = 0; i < 4 && !ok; i++) { ok = await page.svc('save', (s) => s.save(undefined, 'manual')); if (!ok) await wait(1500); }
 state.lastStageAt = Date.now(); saveState(STATE, state);
 const snapshot = await gp((s) => ({ completed: s.science.getCompletedTechs().length, active: s.science.getActiveResearch()?.techId ?? null, structures: s.construction.getAll().map((x) => `${x.blueprintId}${x.complete ? '' : '(site)'}`), inv: Object.fromEntries(['wood', 'stone', 'rope', 'clay', 'charcoal', 'healing_herb', 'revival_fluid'].map((i) => [i, s.inventory.count(i)])) }));

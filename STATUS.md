@@ -2,6 +2,19 @@
 
 Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "Latest test run".
 
+## Current summary (read this first; sections below are history and may be older)
+| Item | State |
+|---|---|
+| Gathering, research, building, siege, transport, hazards | Done for what g1-g14 cover (231 checks) |
+| Revival real flow | Partial: passed once (one matcher fix, stage not rerun); g10 not run |
+| Revival line save/reload | Partial: passes headless with injected objectives |
+| Regions | Partial: no Silverflow mission |
+| Intermittent save=false; `=` hitch failure | Open, not reproduced |
+| Two-client multiplayer, mobile (R2), release (R3) | Not done this round |
+| Hunting, taming, eight-arc story | Missing |
+
+Baseline: tsc and lint clean, Vitest 145 files / 1392 tests, build OK (server result in Latest test run).
+
 ## R1.1 clay walk - Done (seed 1337)
 - `g16-clay-walk.mjs`: teleport 12 m from the nearest Clay Bank (302 m from camp), walk in with W: 6/6 dry bearings reached it (1.1-2.2 m); 2 bearings start in water, skipped. No trap found on the final approach. The full route from camp was not walked.
 
@@ -18,19 +31,8 @@ Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "
 - g1-g14 on the fixed code: 231 checks passed, 0 failed. g8: 5 consecutive passes; the old `=` hitch failure did not recur and stays unexplained.
 - Vitest 145 files / 1392 tests, tsc, lint, build OK.
 - Staged revival, first full run: all ingredients crafted, sleeper revived, and NPC verified after reload. One FAIL at the revive stage (HUD counter read null) was a test matcher bug (the counter is one line of a multi-line element); fixed, and the verify stage then read hud=1. The revive stage was not rerun.
-- OPEN, possible save bug: in a second fresh run, manual save returned false 4 times at the end of stage 1 (6 techs done, campfire site); on resume research was 0. The first run also logged `saved: false` at stage 1 but kept progress. Cause unknown.
+- OPEN, intermittent: in a second fresh run, manual save returned false 4 times at the end of stage 1 (6 techs done, campfire site); on resume research was 0. The first run also logged `saved: false` at stage 1 but kept progress. Two more fresh runs with death/suspend logging saved normally (no deaths, not suspended), so not reproduced. Code: save returns false only when suspended (death, battle royale) or a storage write throws. A death is a guess, not shown. Health ended at 60-64 in the logged runs; damage source not logged.
 - NOT run: g10 skiff real-research stage.
-
-## R1.2 revival line save/reload - Done headless, with injected objectives
-- `tests/revival/line-reload.test.ts`: all 12 main missions complete in order, saved and reloaded into a fresh world before and after each. Discovery, revival, tech, builds and stock use real state; metrics, tier, job, regions, sample, experiment, talk and condition revivals are injected, so their in-game reachability is NOT proven.
-- Latest run: tsc and lint clean, Vitest 144 files / 1390 tests passed (browser tests not rerun).
-
-## R1.3 regions - Partial
-- `g17-region-coverage.mjs` (MODE=mission|predator|water), real W/Ctrl input; teleports, prerequisite missions, 15 of the 16 main_reach discoveries, 3 skipped days and predator hunger are shortcuts.
-- Missions: sunken_plains, endless_coast, ironback_highlands, mistveil_wetlands, forgotten_reach complete; verdant_expanse was covered by g15; silverflow_basin has sleepers but NO region mission.
-- Hazards: predator damage in verdant and mistveil; drowning damage on coast and silverflow.
-- NOT covered: sunken_plains, ironback_highlands, forgotten_reach (only the ash wolf was tested).
-- Likely game bug (from code, 0 damage in browser): ash wolf skittish 18 = aggression 18, and the flee check runs first, so it flees instead of attacking unless starving or parched. Not fixed.
 
 ## S1 fixes - Done
 - [x] Story-cutscene test flake, clay distance (20 seeds, 222-362 m straight line) and full-map marker, mobile minimap, distant-villager stand-in.
@@ -89,12 +91,13 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 - Not verified in that run: the HUD "Villagers:" counter (read null at 480x270; checked at 844x390 in S1); the NPC body check inside the same session as the revival (the first lookup was wrong; the body is verified after reload); the first revived NPC's job changed between samples (farmer -> hunter), i.e. job assignment is dynamic, not a fixed assignment.
 - Bugs found by the test: none in the game for revival itself. Test-side: panels close with their Close button (Escape opens the pause menu), campfire must be lit, E-focus can be taken by a neighbouring node.
 
-## Latest test run
-Recorded after the grace change; see the commit for this file. Browser scenarios g1-g10, g12-g14 last passed before that change.
-
 ## Verification notes (S3)
 - Wildlife speed-up: identical generation and identical state after 2,000 steps on seeds 1337/42/2024.
 - Water: swimming is free; diving (Ctrl) drains 24 s of air, then drowning at 9 health/s; verified with real input (g15). An earlier report saying there was no water hazard was wrong.
 - Clay trip: browser walk on seed 1337 ended about 10 m short at flat, dry, empty ground (cause not established; player alive, not attacked). Animal safety for the whole trip is shown headlessly only.
 - Predator: a stripe cat hits after the grace days and running away ends the attack (g15).
 - Story: the Ember Road (6 stages, endings rekindle/concord/seal/claim) passes a HEADLESS playthrough with save and reload at every stage; objectives are set programmatically, not played. The 12-mission revival line was not run this way. No "eight-arc" structure was found in the code.
+
+## Latest test run
+- Vitest 1392/1392; g1-g14 231/231 checks.
+- server tests: # pass 24 # fail 0
