@@ -264,7 +264,9 @@ export class WildlifeSystem implements WildlifeHooks {
   }
 
   private findThreat(a: Animal, def: SpeciesDef, player: Vec3 | null): Vec3 | null {
-    if (def.skittish > 0 && player && d2(a.position, player) < def.skittish * this.stealth) return player;
+    // An animal that is about to attack the player must not treat them as a threat, or it flees at the range it should strike from.
+    const hunts = a.ageDays >= def.maturityDays && def.aggression > 0 && !!player && !this.sheltered(player) && (a.hunger < 85 || def.territory > 0);
+    if (!hunts && def.skittish > 0 && player && d2(a.position, player) < def.skittish * this.stealth) return player;
     const preds = this.predatorsOf.get(def.id);
     if (!preds) return null;
     const p = this.nearby(a.position, def.sense, (o) => preds.has(o.species) && o.hunger < 75 && !o.domesticated);

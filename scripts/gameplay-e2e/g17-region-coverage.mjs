@@ -34,7 +34,7 @@ if (MODE === 'mission') {
 } else if (MODE === 'predator') {
   await page.svc('CivilizationWorld', (w) => { for (let i = 0; i < 3; i++) w.advanceDay(); });
   for (const region of ['verdant_expanse', 'mistveil_wetlands', 'sunken_plains', 'ironback_highlands', 'forgotten_reach']) {
-    const find = () => page.svc('CivilizationWorld', (w, g, r) => { const c = w.wildlife.list().find((a) => a.region === r && ['stripe_cat', 'ash_wolf', 'ember_bear', 'tuskboar'].includes(a.species) && Math.hypot(a.position.x, a.position.z) > 130); if (c) c.hunger = 50; return c ? { x: c.position.x, z: c.position.z, id: c.id, sp: c.species } : null; }, region);
+    const find = () => page.svc('CivilizationWorld', (w, g, r) => { const c = w.wildlife.list().find((a) => a.region === r && a.ageDays >= 16 && ['stripe_cat', 'ash_wolf', 'ember_bear', 'tuskboar'].includes(a.species) && Math.hypot(a.position.x, a.position.z) > 130); if (c) c.hunger = 50; return c ? { x: c.position.x, z: c.position.z, id: c.id, sp: c.species } : null; }, region);
     const cat = await find();
     if (!cat) { check(`${region}: predator attacks`, false, 'no predator in region'); continue; }
     await page.svc('GameplayApi', (s) => { s.vitals.state.health = 100; });
