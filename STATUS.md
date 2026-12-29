@@ -101,3 +101,8 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 ## Latest test run
 - Vitest 1392/1392; g1-g14 231/231 checks.
 - server tests: # pass 24 # fail 0
+
+## R2.1 multiplayer - Partial
+- Real browser sessions against a local server, same machine: t2 7/7, t4 18/18, t12 9/9, t13 3/3 (animal sync) on this code.
+- OPEN, intermittent: t3 sometimes fails "guest received host chat" and "host ping appears for guest too" (host log has the message, guest never gets it). Also reproduced once in 6 runs on commit 563ebd3 (before the wolf fix), so not introduced by it. More frequent on this code in early runs (5 of 5), then 4 passes; no 5-pass streak. Cause unknown.
+- Not synced: skiff/handcart transport, cart contents; animal attacks are computed per client. Two home networks and voice: untested.
