@@ -54,13 +54,13 @@ export class MapHudModule implements GameModule {
     this.box.append(this.canvas, this.controls, this.info);
     this.box.hidden = true;
     const style = document.createElement('style');
-    style.textContent = `.ew-map{position:absolute;top:calc(92px + env(safe-area-inset-top,0px));right:12px;width:148px;z-index:21;pointer-events:auto;color:#f1ead8;font-size:12px;text-shadow:0 1px 2px #000}
+    style.textContent = `.ew-map{position:absolute;top:calc(100px + env(safe-area-inset-top,0px));right:12px;width:148px;z-index:21;pointer-events:auto;color:#f1ead8;font-size:12px;text-shadow:0 1px 2px #000}
 .ew-map canvas{width:100%;aspect-ratio:1;border:2px solid #c9b990;border-radius:50%;background:#172b2c;cursor:pointer;display:block}
 .ew-map div{margin-top:6px;white-space:pre-line;text-align:right}
 .ew-map.full{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width:min(90vw,72vh);z-index:40}
 .ew-map-zoom{display:flex;gap:8px;justify-content:center;margin-top:6px}.ew-map-zoom button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid #c9b990;background:rgba(23,43,44,.9);color:#f1ead8;font:700 16px system-ui;cursor:pointer;touch-action:manipulation}.ew-map-zoom[hidden]{display:none}
 .ew-map.full canvas{border-radius:8px;touch-action:none}.ew-map.full div{text-align:center}
-@media(max-width:760px),(max-height:500px){.ew-map:not(.full){width:80px;top:calc(88px + env(safe-area-inset-top,0px))}.ew-map:not(.full) div{font-size:10px;width:160px;margin-left:-80px}}
+@media(max-width:760px),(max-height:500px){.ew-map:not(.full){width:80px;top:calc(98px + env(safe-area-inset-top,0px))}.ew-map:not(.full) div{font-size:10px;width:160px;margin-left:-80px}}
 @media(max-height:500px){.ew-map.full{width:min(90vw,52vh)}.ew-map.full div{font-size:10px}}`;
     ctx.services.get(Tokens.Ui).root.append(style, this.box);
   }

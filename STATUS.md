@@ -106,3 +106,9 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 - Real browser sessions against a local server, same machine: t2 7/7, t4 18/18, t12 9/9, t13 3/3 (animal sync) on this code.
 - FIXED: the "host-to-guest drop" was never sent. The chat input took focus in a later task, so fast typing went to the game and the box stayed open, which also blocked the ping. openChat now shows the box and focuses at once (`tests/multiplayer/chat-focus.test.ts`). t3: chat/ping passed 10 of 10; last 5 full runs 14/14. One earlier run failed "guest sees host avatar at host position" (avatar at 0,0); intermittent, cause not investigated.
 - Not synced: skiff/handcart transport, cart contents; animal attacks are computed per client. Two home networks and voice: untested.
+
+## R2.3 mobile - Partial (emulated only; physical phone not tested)
+- mobile-smoke.py 62/62 (844x390, 412x915). mobile-audit.mjs (debug off) at 844x390 and 390x844: no visible button under 44 px, no overlapping buttons, none off-screen (buttons only; other HUD text not measured). Manifest and service worker present; menu loads offline.
+- Fixed: Survival HUD buttons 38-42 px, MATCH 36 px, menu title under the Field Map card at 844x390, story chip overlap; minimap moved down.
+- No URL "join by link" exists on this branch, in its history, or in GitHub main at 88418d2; joining uses a room code or pasted invitation text.
+- Needs a phone: real safe areas/notch, install prompt, joystick feel, performance.
