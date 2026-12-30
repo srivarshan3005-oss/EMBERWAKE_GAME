@@ -120,3 +120,8 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 
 ## t3 host avatar position - not reproduced
 - 10 runs: the avatar matched the host position in all of them. 3 of the first 5 failed "host ping appears for guest too" while my position log added 3 s before that check (likely marker expiry, not verified); runs 6-10 without it were 14/14. The one earlier avatar failure (0,0) stays unexplained. Test unchanged.
+
+## g10 and Silverflow
+- g10 (skiff real research): NOT RUN. Its prerequisite staged run stalled: two resumes ended with the same inventory (wood 4, stone 3), 6 techs and an unbuilt campfire. Cause unknown (test strategy or game).
+- Seen once during that run: RESUME OPERATION stayed disabled for about 60 s although an autosave existed; a retry worked and a later probe showed it enabled. Open, not explained.
+- Silverflow region mission: MISSING (not added).
