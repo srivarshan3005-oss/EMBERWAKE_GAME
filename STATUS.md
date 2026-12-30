@@ -125,3 +125,8 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 - g10 (skiff real research): NOT RUN. Its prerequisite staged run stalled: two resumes ended with the same inventory (wood 4, stone 3), 6 techs and an unbuilt campfire. Cause unknown (test strategy or game).
 - Seen once during that run: RESUME OPERATION stayed disabled for about 60 s although an autosave existed; a retry worked and a later probe showed it enabled. Open, not explained.
 - Silverflow region mission: MISSING (not added).
+
+## R3 release preparation
+- `release/v0.8.0` = GitHub main 88418d2 (identical to this work's first commit) plus the work replayed on top; no conflicts, fast-forward. Old reports moved to docs/history/.
+- On this branch: integrity, tsc, lint, build OK; Vitest 1395; server 24; g1-g14 231 checks (g11 rerun after a time cut-off); t2/t3/t4/t12/t13 51; mobile smoke 62/62.
+- Not run: g10 skiff stage, full staged revival, t6 four-player, physical devices, two networks. CI on GitHub and the live URL are unverified until pushed and merged.
