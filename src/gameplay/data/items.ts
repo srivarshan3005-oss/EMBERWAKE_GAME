@@ -1,4 +1,5 @@
 import type { ItemDef } from '../inventory/items';
+import { CLOTHING_ITEM_DEFS } from './ext/clothingExt';
 import { EXT_ITEM_DEFS } from './ext/itemsExt';
 
 const res = (id: string, name: string, stackSize = 50, extra: Partial<ItemDef> = {}): ItemDef => ({
@@ -111,4 +112,4 @@ const BASE_ITEM_DEFS: readonly ItemDef[] = [
   { id: 'refined_revival_fluid', name: 'Refined Restoration Fluid', category: 'medicine', stackSize: 10 },
 ];
 
-export const ITEM_DEFS: readonly ItemDef[] = [...BASE_ITEM_DEFS, ...EXT_ITEM_DEFS];
+export const ITEM_DEFS: readonly ItemDef[] = [...BASE_ITEM_DEFS, ...EXT_ITEM_DEFS, ...CLOTHING_ITEM_DEFS];

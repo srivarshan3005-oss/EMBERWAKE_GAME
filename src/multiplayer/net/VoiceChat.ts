@@ -98,6 +98,9 @@ export class VoiceChat extends Emitter<VoiceEvents> {
   private localSpeakingUntil = 0;
   private lastReported = '';
   private readonly peers = new Map<string, VoicePeer>();
+  /** Last self-reported state per remote player; survives peer re-creation and packets that arrive before the peer exists. */
+  private readonly remoteStates = new Map<string, { mic: VoiceMic; channel: VoiceChannel }>();
+  private lastHeartbeat = 0;
   private disposed = false;
 
   constructor(private readonly o: VoiceOptions) {
@@ -237,8 +240,8 @@ export class VoiceChat extends Emitter<VoiceEvents> {
     this.changed();
   }
 
-  disconnectPeer(id: string): void { this.closePeer(id, true); this.changed(); }
-  disconnectAll(): void { for (const id of [...this.peers.keys()]) this.closePeer(id, true); this.changed(); }
+  disconnectPeer(id: string): void { this.closePeer(id, true); this.remoteStates.delete(id); this.changed(); }
+  disconnectAll(): void { for (const id of [...this.peers.keys()]) this.closePeer(id, true); this.remoteStates.clear(); this.changed(); }
 
   private makePeer(id: string, initiator: boolean, linkId: string): VoicePeer {
     const Impl = this.o.PeerConnectionImpl ?? RTCPeerConnection;
@@ -258,6 +261,8 @@ export class VoiceChat extends Emitter<VoiceEvents> {
       peer.sender = transceiver.sender;
       if (this.track) void transceiver.sender.replaceTrack(this.track);
     }
+    const known = this.remoteStates.get(id);
+    if (known) { peer.mic = known.mic; peer.channel = known.channel; }
     pc.ontrack = (event) => {
       const stream = event.streams[0] ?? new MediaStream([event.track]);
       audio.srcObject = stream;
@@ -371,6 +376,7 @@ export class VoiceChat extends Emitter<VoiceEvents> {
 
   /** Remote player's self-reported voice state (via the session layer). */
   setRemoteState(id: string, mic: VoiceMic, channel: VoiceChannel, speaking: boolean): void {
+    this.remoteStates.set(id, { mic, channel });
     const p = this.peers.get(id);
     if (!p) return;
     p.mic = mic; p.channel = channel;
@@ -421,6 +427,8 @@ export class VoiceChat extends Emitter<VoiceEvents> {
   /** Call every frame with a real-time clock in ms. Updates proximity volume and speaking indicators. */
   update(nowMs: number): void {
     if (this.disposed) return;
+    // Heartbeat: re-announce local state every 3 s so a dropped or early packet self-heals.
+    if (nowMs - this.lastHeartbeat > 3000) { this.lastHeartbeat = nowMs; this.announceAgain(); this.reportLocal(false); }
     let dirty = false;
     // Local speaking (only while actually transmitting).
     if (this.localAnalyser) {
@@ -431,6 +439,8 @@ export class VoiceChat extends Emitter<VoiceEvents> {
     if (speaking !== this.localSpeaking) { this.localSpeaking = speaking; dirty = true; }
     const local = this.o.getLocalPosition();
     for (const p of this.peers.values()) {
+      // The AudioContext may not exist yet when the remote track arrives; retry until it does so speaking indicators work on both sides.
+      if (!p.analyser && p.audio?.srcObject instanceof MediaStream) this.attachRemoteAnalyser(p, p.audio.srcObject);
       if (p.analyser) {
         if (this.level(p.analyser, p.analyserData) > SPEAK_THRESHOLD) p.speakingUntil = nowMs + 250;
         const s = nowMs < p.speakingUntil && p.mic === 'live';

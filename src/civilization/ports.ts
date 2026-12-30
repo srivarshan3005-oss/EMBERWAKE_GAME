@@ -105,6 +105,11 @@ export interface CivilizationEvents {
   'quest:completed': { id: string; title: string; outcome: string };
   'quest:failed': { id: string; title: string; reason: string };
   'quest:reward': { id: string; item: string; qty: number };
+  // ---- Narrative layer (Claude Team 5) ----
+  'narrative:talked': { id: string; story: string };
+  'narrative:encounter': { id: string };
+  'narrative:milestone': { story: string; level: string };
+  'narrative:companionChanged': { story: string; on: boolean };
   /** Inbound signals other teams may emit through `world.signal()`. */
   'science:discovered': { id: string };
   'construction:completed': { kind: string };

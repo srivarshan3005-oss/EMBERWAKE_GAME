@@ -9,10 +9,12 @@ await guest.keyboard.press('Quote'); await guest.waitForFunction(() => window.__
 let v = await vstate(guest);
 check('X enables the microphone (permission granted, live)', v.mic === 'live' && v.perm === 'granted', JSON.stringify(v));
 check('HUD mic button shows live', /live/.test(await hudMic(guest)), await hudMic(guest));
-await host.keyboard.press('Quote'); await wait(6000);
+await host.keyboard.press('Quote');
+await host.waitForFunction(() => window.__emberwake.modules.registered.find((x) => x.id === 'multiplayer').voice.mic === 'live', null, { timeout: 15000 }).catch(() => {}); await wait(6000);
+const ownMic = [(await vstate(host)).mic, (await vstate(guest)).mic];
 const hv = await vstate(host), gv = await vstate(guest);
 check('voice link connected between host and guest through the game session', hv.links[0]?.[0] === 'connected' && gv.links[0]?.[0] === 'connected', JSON.stringify([hv.links, gv.links]));
-check('each side sees the other\'s mic as live', hv.links[0][1] === 'live' && gv.links[0][1] === 'live');
+check('each side sees the other\'s mic as live', hv.links[0][1] === 'live' && gv.links[0][1] === 'live', JSON.stringify({ ownMic, hostSees: hv.links, guestSees: gv.links }));
 let speaking = false; for (let i = 0; i < 50 && !speaking; i++) { await wait(300); speaking = (await vstate(host)).links[0]?.[2] === true || (await mp(host, (s) => s.players().some((p) => !p.self && p.speaking))); }
 check('remote speaking indicator fires (fake mic tone) and game audio ducks', speaking === true);
 await guest.keyboard.press('Quote'); await wait(600);
@@ -31,7 +33,7 @@ await modOf(guest, (m) => m.voice.setChannel('party'));
 // voice denied path inside the game: new page w/o mic permission
 const noperm = await env.browser.newContext({ permissions: [], viewport: { width: 1000, height: 700 } });
 const np = await noperm.newPage(); await np.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError')); });
-await np.goto(`${env.base}/?debug=1`); await np.waitForFunction(() => window.__emberwake?.services.services.size > 20);
+await np.goto(`${env.base}/?debug=1`); await np.waitForFunction(() => window.__emberwake?.services.services.size > 20, null, { timeout: 90000 });
 const denied = await np.evaluate(async () => { const m = window.__emberwake.modules.registered.find((x) => x.id === 'multiplayer'); const ok = await m.voice.enableMic(); return [ok, m.voice.permission, m.voice.error]; });
 check('mic denied: game keeps working and reports the reason', denied[0] === false && denied[1] === 'denied' && /denied/i.test(denied[2]), JSON.stringify(denied));
 
@@ -63,9 +65,12 @@ await host.goto('about:blank'); await wait(3500);
 check('guest is told the session ended and keeps playing (phase playing)', (await guest.svc('game', (s) => s.phase)) === 'playing' && (await mp(guest, (s) => s.state)) !== 'connected');
 const crafted = await guest.svc('GameplayApi', (s) => { s.inventory.add('plant_fiber', 6); return s.crafting.enqueue('rope'); });
 check('offline fallback: crafting runs locally again (proxy removed)', crafted.ok === true && crafted.queueId >= 0, JSON.stringify(crafted));
-const pos0 = await guest.svc('player', (s) => [s.position.x, s.position.z]); await guest.keyboard.down('KeyD'); await wait(1200); await guest.keyboard.up('KeyD');
-const pos1 = await guest.svc('player', (s) => [s.position.x, s.position.z]);
-check('offline fallback: movement still works', Math.hypot(pos1[0] - pos0[0], pos1[1] - pos0[1]) > 0.3);
+const pos0 = await guest.svc('player', (s) => [s.position.x, s.position.z]); await guest.keyboard.down('KeyD');
+let pos1 = pos0; for (let i = 0; i < 12 && Math.hypot(pos1[0] - pos0[0], pos1[1] - pos0[1]) <= 0.3; i++) { await wait(500); pos1 = await guest.svc('player', (s) => [s.position.x, s.position.z]); }
+await guest.keyboard.up('KeyD');
+const moveInfo = await guest.evaluate(() => ({ focus: document.hasFocus(), active: document.activeElement?.tagName, overlays: [...document.querySelectorAll('.ew-modal, .ew-overlay, [role=dialog]')].filter((e) => e.offsetParent).map((e) => e.className).slice(0, 3) }));
+const moveLocked = await guest.svc('player', (s) => s.controlsLocked);
+check('offline fallback: movement still works', Math.hypot(pos1[0] - pos0[0], pos1[1] - pos0[1]) > 0.3, JSON.stringify({ moved: Math.hypot(pos1[0] - pos0[0], pos1[1] - pos0[1]), locked: moveLocked, ...moveInfo }));
 const saved = await guest.svc('save', async (s) => { await s.save(undefined, 'manual'); return true; });
 check('offline fallback: saving still works', saved === true);
 await modOf(guest, (m) => m.leave()); await wait(300);

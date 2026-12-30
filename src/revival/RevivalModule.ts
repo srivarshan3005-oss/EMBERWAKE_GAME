@@ -1,9 +1,12 @@
+import { E_TIER } from '@/interaction/priority';
+import { statueInteractable } from './statueInteractable';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
 import type { Saveable } from '@/shared/contracts/save';
 import type { Interactable, InteractableProvider } from '@/shared/contracts/interaction';
 import { Tokens } from '@/shared/tokens';
 import { createToken } from '@/core/ServiceRegistry';
-import { GameplayApiToken } from '@/gameplay/FoundationGameplayModule';
+import { GameplayActorToken, GameplayApiToken } from '@/gameplay/FoundationGameplayModule';
+import { PlayerPresenceToken } from './presence';
 import { TECH_DEFS } from '@/gameplay/data/tech';
 import { CivilizationWorldToken, SettlementStockpileToken } from '@/civilization/FoundationCivilizationModule';
 import type { WorldSystem } from '@/civilization/world';
@@ -58,7 +61,9 @@ export class RevivalModule implements GameModule {
       regionAt: (x, z) => world.getRegionAt(x, z),
       day: () => world.clock.day,
       hour: () => world.clock.hour,
-      playerPosition: () => ({ ...player.position }),
+      // In co-op the host runs a guest's request on the guest's behalf: proximity rules must use the guest's position, not the host's.
+      playerPosition: () => ctx.services.tryGet(GameplayActorToken)?.current() ?? { ...player.position },
+      attendees: () => [{ ...player.position }, ...(ctx.services.tryGet(PlayerPresenceToken)?.remotePositions() ?? [])],
       villagers: civ.civ.villagers,
       inventory: api.inventory,
       stockpile: stock,
@@ -106,12 +111,12 @@ export class RevivalModule implements GameModule {
         for (const s of this.system.allStatues()) {
           if (s.revived) continue;
           if (Math.hypot(s.position.x - origin.x, s.position.z - origin.z) > radius + 1.5) continue;
-          out.push({ id: `statue:${s.id}`, position: s.position, radius: radius + 1.5, prompt: s.reviving > 0 ? 'The sleeper is waking…' : 'Examine the petrified human', priority: 2, onInteract: () => this.panel.open('sleepers', s.id) });
+          out.push(statueInteractable(s, radius + 1.5, () => { this.system.examine(s.id); this.panel.open('sleepers', s.id); }, origin));
         }
         for (const v of civ.civ.villagers.list()) {
           if (!v.storyId || !ROSTER_BY_ID.has(v.storyId)) continue;
           if (Math.hypot(v.position.x - origin.x, v.position.z - origin.z) > radius + 1) continue;
-          out.push({ id: `person:${v.id}`, position: v.position, radius: radius + 1, prompt: `Talk to ${v.name}`, priority: 3, onInteract: () => this.panel.open('people', v.storyId) });
+          out.push({ id: `person:${v.id}`, position: v.position, radius: radius + 1, prompt: `Talk to ${v.name}`, priority: E_TIER.person, onInteract: () => this.panel.open('people', v.storyId) });
         }
       },
     };
@@ -121,7 +126,9 @@ export class RevivalModule implements GameModule {
     this.offs.push(on('wildlife:killed', () => this.system.noteEvent('wildlife:killed')));
     this.offs.push(on('wildlife:domesticated', () => this.system.noteEvent('wildlife:domesticated')));
     this.offs.push(on('crop:harvested', (p) => { const d = p as { yields?: Array<{ itemId: string; count: number }> }; this.system.onCropHarvested(d.yields ?? []); }));
-    this.offs.push(on('wildlife:playerAttack', () => this.system.setDanger('predator', 25)));
+    this.offs.push(on('wildlife:playerAttack', () => { this.system.setDanger('predator', 25); this.panel.gate.noteAttack(); }));
+    this.offs.push(on('resource:gathered', () => this.panel.gate.noteGather()));
+    this.offs.push(on('interaction:performed', () => this.panel.gate.noteGather()));
     this.offs.push(on('environment:hazardStarted', () => this.system.setDanger('storm', 60)));
     this.offs.push(ctx.events.on('world:seedChanged', () => this.system.reseed()));
     this.offs.push(ctx.events.on('save:loaded', () => { this.system.reconcile(); this.system.refreshReport(); }));
@@ -150,7 +157,7 @@ export class RevivalModule implements GameModule {
   update(frame: FrameInfo): void {
     const p = this.ctx.services.get(Tokens.Player).position;
     this.visuals.sync(this.system.allStatues(), p.x, p.z, frame.realDt);
-    this.panel.update();
+    this.panel.update(frame.realDt);
   }
 
   dispose(): void {

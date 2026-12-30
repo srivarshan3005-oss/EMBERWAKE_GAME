@@ -2,10 +2,22 @@
 
 ## Runtime asset inventory
 
-- No separately bundled 3D model, texture, image or audio asset files were identified in the supplied project.
-- Procedural visuals are authored in the TypeScript source.
-- The `public/` directory contains `.nojekyll` only.
-- No third-party asset pack is claimed as included.
+Bundled third-party files (all under `public/models/characters/`, opt-in via `?body=glb`, not used by default):
+
+| File(s) | Name | Author | Licence | Source checked | Date |
+|---|---|---|---|---|---|
+| `mannequin_medium.glb` | KayKit Mannequin_Medium (rigged, skinned neutral humanoid) | Kay Lousberg (www.kaylousberg.com) | CC0 1.0 | Licence text of "KayKit : Character Animations (1.1)" is kept in `LICENSE-KayKit-CC0.txt` (copied from the pack). Files were obtained from the GitHub mirror `NoLimitNexus/game-models` (`tools/reference/` and `library/animations/`), because only GitHub and npm are reachable from the build sandbox. | 2026-12-21 |
+| `anim_general.glb`, `anim_movement_basic.glb`, `anim_movement_advanced.glb`, `anim_tools.glb`, `anim_simulation.glb` | KayKit Character Animations, Rig_Medium clips | Kay Lousberg | CC0 1.0 | same as above | 2026-12-21 |
+
+| Build-time only, not shipped: glTF-Transform CLI (MIT), meshoptimizer (MIT) | used to produce the compressed model files | | | | 2026-12-21 |
+
+Original uncompressed models stay in `public/models/characters/original/` as a load fallback (not precached).
+
+**Owner action:** the author's own page (kaylousberg.itch.io, "KayKit - Character Animations") could not be opened from the sandbox. Confirm the CC0 statement there once. The mirror's other files (its own body kit under `library/ours`, no licence file) were deliberately NOT used.
+
+Credit (optional under CC0): "Kay Lousberg, www.kaylousberg.com".
+
+Everything else is procedural (authored in TypeScript): no other model, texture, image or audio file is bundled.
 
 ## External asset sources researched only
 
@@ -210,3 +222,9 @@ The following is a metadata inventory from `package-lock.json`; it is not a lega
 - The committed lockfile was retained; package versions were not blindly upgraded.
 - `node_modules/` is excluded from the release ZIP.
 - A clean install (`npm ci`) and full notice review are still required before final third-party redistribution.
+
+## Claude Team 2 character work
+
+- No external asset files were added. All character geometry is generated in code from primitive shapes.
+- The skin and fabric bump maps are generated at runtime from deterministic noise in `src/character/proceduralTextures.ts` (64 x 64, in memory, never written to disk). They are original to this project.
+- The named-character looks (Kairo, Mira, Doran, Sena, Taven) are original palette/proportion combinations in `src/character/presets.ts`.

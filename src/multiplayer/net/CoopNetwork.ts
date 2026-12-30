@@ -5,6 +5,7 @@ import {
 import { PeerLink, type LinkSignal, type LinkState } from './PeerLink';
 import { DEFAULT_STUN, loadCustomIceServers, mergeIceServers } from './ServerConfig';
 import type { RoomView, SignalingClient } from './SignalingClient';
+import type { LookWire } from '@/character/appearanceWire';
 
 export type PeerState = 'connecting' | 'ready' | 'reconnecting';
 export type PeerTransport = 'webrtc' | 'relay' | 'none';
@@ -21,6 +22,8 @@ export interface NetPeer {
   rttMs: number | null;
   helloed: boolean;
   voiceCapable: boolean;
+  /** Customised character look announced in the peer's hello (absent for older peers). */
+  look?: LookWire | undefined;
   detail: string;
   lastRx: number;
   link: PeerLink | null;
@@ -43,7 +46,7 @@ export interface CoopNetworkHandlers {
 }
 
 export interface CoopNetworkOptions {
-  getIdentity(): { name: string; color: number };
+  getIdentity(): { name: string; color: number; look?: LookWire | null };
   getSeed(): number;
   getSignaling(): SignalingClient | null;
   voiceSupported?: boolean;
@@ -350,7 +353,13 @@ export class CoopNetwork {
     this.send(peer, {
       v: 1, t: 'hello', peerId: this.localId, name: id.name.slice(0, 18) || 'Wayfarer', outfitColor: id.color,
       seed: this.o.getSeed(), coop: 1, voice: this.o.voiceSupported === true,
+      ...(id.look ? { look: id.look } : {}),
     });
+  }
+
+  /** Announces the current identity (name, colour, look) again to every connected peer, e.g. after the look changes. */
+  refreshIdentity(): void {
+    for (const peer of this.list()) if (peer.helloed && (peer.state === 'ready' || peer.state === 'reconnecting')) this.sendHello(peer);
   }
 
   // ---------- Inbound ----------
@@ -374,7 +383,7 @@ export class CoopNetwork {
           if (clash) { this.removePeer(peer, 'Duplicate peer id.'); return; }
           peer.id = packet.peerId;
         }
-        peer.name = packet.name; peer.color = packet.outfitColor; peer.voiceCapable = packet.voice === true;
+        peer.name = packet.name; peer.color = packet.outfitColor; peer.voiceCapable = packet.voice === true; peer.look = packet.look;
         if (via === 'relay' && !peer.relay) this.activateRelay(peer);
         const first = !peer.helloed;
         peer.helloed = true;

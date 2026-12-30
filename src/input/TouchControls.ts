@@ -24,6 +24,7 @@ const ACTIONS: readonly TouchBinding[] = [
   { code: 'Touch:crouch', label: 'CROUCH', description: 'Crouch while held', mode: 'hold' },
   { code: 'Touch:sprint', label: 'RUN', description: 'Sprint while held', mode: 'hold' },
   { code: 'Touch:view', label: 'VIEW', description: 'Change camera view', mode: 'tap' },
+  { code: 'Touch:cart', label: 'CART', description: 'Hitch, unload or unhitch the handcart', mode: 'tap' },
 ];
 
 const ICON_FOR: Readonly<Record<string, string>> = { JUMP: 'jump', USE: 'use', HIT: 'fire', HOOK: 'hook', TETHER: 'tether', CROUCH: 'crouch', RUN: 'run', VIEW: 'view' };

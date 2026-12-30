@@ -1,4 +1,4 @@
-import { setup, newPage, check, wait, clickText, clickContains, phase, errors, openCoop } from './lib.mjs';
+import { setup, newPage, check, wait, clickText, clickContains, phase, errors, openCoop, skipIntro, dismissStory } from './lib.mjs';
 const env = await setup({ withServer: false });
 const p = await newPage(env, 'solo', { server: false });
 check('Arena lobby is the first screen', (await p.svc('flow', (s) => s.state)) === 'lobby' && await p.locator('.ar-lobby').isVisible());
@@ -12,6 +12,7 @@ await wait(1500);
 await clickText(p, 'SKIP INTRO'); await p.keyboard.press('KeyF');
 await p.waitForFunction(() => [...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'game')?.[1]?.phase === 'playing', null, { timeout: 20000 }).catch(() => {});
 check('phase=playing after new journey', (await phase(p)) === 'playing', await phase(p));
+await skipIntro(p); await dismissStory(p); await wait(800);
 const pos0 = await p.svc('player', (s) => [s.position.x, s.position.y, s.position.z]);
 await p.keyboard.down('KeyW'); await wait(1200); await p.keyboard.up('KeyW');
 const pos1 = await p.svc('player', (s) => [s.position.x, s.position.y, s.position.z]);

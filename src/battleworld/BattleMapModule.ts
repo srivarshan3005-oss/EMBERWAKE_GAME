@@ -67,6 +67,7 @@ export class BattleMapModule implements GameModule {
   private downAt = { x: 0, y: 0, t: 0 };
   private hover: { x: number; y: number } | null = null;
   private readonly offs: Array<() => void> = [];
+  private matchOnly: HTMLElement[] = [];
   private onKey: ((e: KeyboardEvent) => void) | null = null;
   private onResize: (() => void) | null = null;
 
@@ -75,7 +76,7 @@ export class BattleMapModule implements GameModule {
     this.bw = ctx.services.get(BattleWorldToken);
     const terrain = (ctx.services.get(Tokens.World) as unknown as { terrain: TerrainSampler }).terrain;
     this.base = new BaseMap(terrain, this.bw.layout);
-    ctx.services.get(Tokens.Input).bind('worldMap', ['KeyY']);
+    ctx.services.get(Tokens.Input).bind('worldMap', ['Backquote']);
 
     const root = ctx.services.get(Tokens.Ui).root;
     const mk = <K extends keyof HTMLElementTagNameMap>(tag: K, css: string, parent?: HTMLElement): HTMLElementTagNameMap[K] => {
@@ -99,16 +100,19 @@ export class BattleMapModule implements GameModule {
     }, { passive: false });
     this.caption = mk('div', 'max-width:190px;text-align:right;font:600 11px/1.35 system-ui;text-shadow:0 1px 4px #000,0 0 8px #000;color:#f3e9d8;pointer-events:none', this.box);
     const row = mk('div', 'display:flex;gap:5px;pointer-events:auto', this.box);
-    const small = (label: string, title: string, run: () => void): void => {
-      const b = mk('button', 'min-width:38px;height:36px;border-radius:9px;border:1px solid rgba(255,174,102,.7);background:rgba(14,17,22,.78);color:#fff;font:800 12px system-ui;cursor:pointer;touch-action:manipulation;padding:0 8px', row);
+    const small = (label: string, title: string, run: () => void): HTMLButtonElement => {
+      const b = mk('button', 'min-width:44px;height:44px;border-radius:9px;border:1px solid rgba(255,174,102,.7);background:rgba(14,17,22,.78);color:#fff;font:800 12px system-ui;cursor:pointer;touch-action:manipulation;padding:0 8px', row);
       b.textContent = label;
       b.title = title;
       b.setAttribute('aria-label', title);
       b.addEventListener('click', run);
+      return b;
     };
-    small('−', 'Zoom minimap out', () => (this.miniRadius = Math.min(MINI_RADII.length - 1, this.miniRadius + 1)));
-    small('+', 'Zoom minimap in', () => (this.miniRadius = Math.max(0, this.miniRadius - 1)));
-    small('MAP', 'Open world map (U)', () => this.setOpen(true));
+    const minus = small('−', 'Zoom minimap out', () => (this.miniRadius = Math.min(MINI_RADII.length - 1, this.miniRadius + 1)));
+    const plus = small('+', 'Zoom minimap in', () => (this.miniRadius = Math.max(0, this.miniRadius - 1)));
+    const mapBtn = small('MAP', 'Open world map (`)', () => this.setOpen(true));
+    // The arena minimap and its controls belong to a running match; outside one the survival map HUD owns this corner.
+    this.matchOnly = [this.mini, this.caption, minus, plus, mapBtn];
     small('MATCH', 'Battle royale (Y)', () => this.bw.openMatchPanel());
 
     // Full map overlay
@@ -118,7 +122,7 @@ export class BattleMapModule implements GameModule {
     const title = mk('div', 'font:800 14px system-ui;letter-spacing:.14em;color:#ffb27a;text-shadow:0 1px 6px #000;flex:1', bar);
     title.textContent = 'WORLD MAP';
     const bt = (label: string, run: () => void): void => {
-      const b = mk('button', 'min-height:40px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,174,102,.75);background:rgba(14,17,22,.85);color:#fff;font:700 12px system-ui;cursor:pointer;pointer-events:auto;touch-action:manipulation', bar);
+      const b = mk('button', 'min-height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,174,102,.75);background:rgba(14,17,22,.85);color:#fff;font:700 12px system-ui;cursor:pointer;pointer-events:auto;touch-action:manipulation', bar);
       b.textContent = label;
       b.addEventListener('click', run);
     };
@@ -129,7 +133,7 @@ export class BattleMapModule implements GameModule {
     this.bindFullMap();
 
     this.onKey = (e: KeyboardEvent) => {
-      if (this.open && (e.code === 'Escape' || e.code === 'KeyY' || e.code === 'KeyM')) {
+      if (this.open && (e.code === 'Escape' || e.code === 'Backquote' || e.code === 'KeyM')) {
         e.preventDefault();
         e.stopPropagation();
         this.setOpen(false);
@@ -252,7 +256,10 @@ export class BattleMapModule implements GameModule {
     this.base.step(phase === 'playing' ? 3 : 7);
     if (phase !== 'playing') return;
     const player = this.ctx.services.get(Tokens.Player);
-    if (!this.open && this.ctx.services.get(Tokens.Input).wasPressed('worldMap')) this.setOpen(true);
+    const inMatch = this.bw.matchActive;
+    for (const el of this.matchOnly) el.style.display = inMatch ? '' : 'none';
+    if (this.open && !inMatch) this.setOpen(false);
+    if (!this.open && inMatch && this.ctx.services.get(Tokens.Input).wasPressed('worldMap')) this.setOpen(true);
     this.miniTimer -= frame.realDt;
     if (this.miniTimer <= 0) {
       this.miniTimer = 0.05;

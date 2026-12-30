@@ -21,6 +21,10 @@ export const REGION_DEFS: readonly RegionDef[] = [
 
 /** Owned by Claude 1 in the real game; this default layout is a Voronoi split by region centre. */
 export interface RegionPort {
+  /** Set by a port that agrees with the walkable world; saves record it so positions are moved once. */
+  readonly layout?: number;
+  /** The nearest sensible (dry, in-region) spot to a wanted point. */
+  settle?(region: RegionId, p: { x: number; z: number }): { x: number; z: number };
   regionAt(x: number, z: number): RegionId;
   waterPoints(region: RegionId): Vec3[];
   center(region: RegionId): Vec3;

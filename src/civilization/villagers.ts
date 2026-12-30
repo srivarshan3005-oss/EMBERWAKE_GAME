@@ -168,10 +168,27 @@ export class VillagerManager implements SaveContributor<VillagerSave> {
     for (const v of this.list()) this.updateVillager(v, dt);
   }
 
+  /**
+   * Optional narrative override (companions following the player, daily schedules). Returns a place to be, or null for
+   * normal behaviour. Survival always wins: a starving or exhausted villager ignores it and looks after themselves.
+   */
+  setDirective(fn: ((v: Villager) => { target: Vec3; reach: number; ignoreSleep?: boolean } | null) | undefined): void { this.directive = fn; }
+  private directive: ((v: Villager) => { target: Vec3; reach: number; ignoreSleep?: boolean } | null) | undefined;
+
   private updateVillager(v: Villager, dt: number): void {
     const sleeping = v.activity?.type === 'sleep' && v.activity.elapsed > 0;
     for (const need of tickNeeds(v, dt, sleeping, this.ctx.needDecay)) this.ctx.events.emit('villager:needCritical', { id: v.id, need });
     v.socialCooldown = Math.max(0, v.socialCooldown - dt);
+
+    const dir = this.directive?.(v);
+    if (dir && v.needs.hunger > CRITICAL_THRESHOLD && v.needs.rest > CRITICAL_THRESHOLD && (!sleeping || dir.ignoreSleep)) {
+      if (v.activity?.data?.directive !== 1) v.activity = null;
+      const near = Math.hypot(dir.target.x - v.position.x, dir.target.z - v.position.z) <= dir.reach;
+      if (!near) this.moveToward(v, dir.target, dt);
+      v.activity = { type: 'idle', target: { ...dir.target }, duration: 1, elapsed: 0, data: { directive: 1 } };
+      return;
+    }
+    if (v.activity?.data?.directive === 1) v.activity = null;
 
     if (v.activity && this.shouldInterrupt(v, v.activity)) v.activity = null;
     if (!v.activity) v.activity = this.chooseActivity(v);

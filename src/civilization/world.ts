@@ -27,6 +27,7 @@ export interface WorldConfig extends CivilizationConfig {
   settlementRegion?: RegionId;
   /** Claude 1's region/biome adapter. Default: Voronoi RegionLayout. */
   regions?: RegionPort;
+  sanctuary?: () => { x: number; z: number; radius: number };
   wildlife?: Pick<WildlifeConfig, 'stepSeconds' | 'maxAnimals' | 'penCapacity' | 'species' | 'populate'>;
   /** Disable the random world-event scheduler (scripted scenarios). Reactive events still fire. */
   randomEvents?: boolean;
@@ -99,6 +100,7 @@ export class WorldSystem implements SaveContributor<AnySave> {
       world: deps.world, regions: this.regions, stockpile: deps.stockpile, events: this.tee,
       penCenter: () => { const g = deps.settlement.gatheringPlace(); return { x: g.x + 14, y: g.y, z: g.z + 14 }; },
       playerPosition: () => deps.player?.position() ?? null,
+      sanctuary: cfg.sanctuary,
       tribes: {
         tribesIn: (r) => TRIBE_DEFS.filter((t) => t.region === r).map((t) => t.id),
         addStock: (t, item, qty) => this.civ.economy.add(t, item, qty),
@@ -166,6 +168,11 @@ export class WorldSystem implements SaveContributor<AnySave> {
         break;
       }
       case 'reintroduce': if (SPECIES_BY_ID.has(e.species)) this.wildlife.spawn(e.species, e.region as RegionId, e.count, { source: 'reintroduction' }); break;
+      case 'bond': {
+        const v = civ.villagers.list().find((x) => x.storyId === e.story);
+        if (v) { const b = civ.villagers.relationships.adjust(PLAYER_ID, v.id, e.affinity, e.trust); this.tee.emit('relationship:changed', { a: PLAYER_ID, b: v.id, affinity: b.affinity, trust: b.trust }); }
+        break;
+      }
       case 'treatOutbreak': {
         const target = this.events.activeEvents().filter((x) => x.kind === 'disease').sort((a, b) => Number(b.data.settlement === true) - Number(a.data.settlement === true))[0];
         if (target) this.events.treatOutbreak(target.id, e.doses);
@@ -272,6 +279,30 @@ export class WorldSystem implements SaveContributor<AnySave> {
   claimDiscovery(id: string, sink: (item: string, qty: number) => void = this.sinkToStock) { return this.events.claimDiscovery(id, sink); }
   treatOutbreak(id: string, doses: number) { return this.events.treatOutbreak(id, doses); }
   giftVillager(id: string, item: string, qty = 1): boolean { return this.civ.villagers.giftVillager(id, item, qty); }
+  /** Settlement landmarks used by NPC schedules. `watch` sits on the settlement edge for night-watch posts. */
+  place(kind: 'hearth' | 'storage' | 'watch'): Vec3 {
+    const h = this.deps.settlement.gatheringPlace();
+    if (kind === 'storage') return { ...this.deps.settlement.storageLocation() };
+    if (kind === 'watch') return { x: h.x + 16, y: h.y, z: h.z - 12 };
+    return { ...h };
+  }
+  /** Nearest walkable ground to `p` (tries a ring of offsets). Used to place companions that fall behind. */
+  walkableNear(p: Vec3): Vec3 {
+    const w = this.deps.world;
+    for (const [dx, dz] of [[0, 0], [2, 2], [-2, 2], [2, -2], [-2, -2], [4, 0], [-4, 0], [0, 4], [0, -4]] as const) {
+      const c = { x: p.x + dx, y: w.groundHeightAt(p.x + dx, p.z + dz), z: p.z + dz };
+      if (w.isWalkable(c)) return c;
+    }
+    return { x: p.x, y: w.groundHeightAt(p.x, p.z), z: p.z };
+  }
+  /** Read-only world view used by narrative systems (dialogue conditions, encounters). */
+  get view(): WorldQuery { return this.query; }
+  /** Applies a quest-style effect outside a quest (dialogue choices, encounters). `source` tags reward events. */
+  applyEffect(e: Effect, source: string): void {
+    this.apply(e, { id: source, defId: source, status: 'active', stageId: null, progress: {}, startedDay: null, stageStartDay: null, awaitingChoice: false, choices: [], outcome: null, endedDay: null, availableDay: this.civ.day });
+    this.quests.refresh();
+    this.quests.evaluate();
+  }
   acceptQuest(id: string): boolean { return this.quests.accept(id); }
   abandonQuest(id: string): boolean { return this.quests.abandon(id); }
   chooseQuest(id: string, choice: string) { return this.quests.choose(id, choice); }

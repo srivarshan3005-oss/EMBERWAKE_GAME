@@ -1,11 +1,14 @@
 import * as THREE from 'three';
-import { PlayerAvatar } from '@/player/PlayerAvatar';
+import { REMOTE_EXPRESSION_HOLD, expressionFromSnapshotWire } from '@/character/face';
+import { decodeLook } from '@/character/appearanceWire';
+import type { LookWire } from '@/character/appearanceWire';
 import type { RemoteSnapshot } from './DuoProtocol';
+import { createAvatar } from '@/character/avatarFactory';
 
 /** Visual-only peer representation. It never owns or mutates the local player controller. */
 export class RemotePlayerAvatar {
   readonly group = new THREE.Group();
-  private readonly avatar = new PlayerAvatar();
+  private readonly avatar = createAvatar();
   private readonly label: THREE.Sprite;
   private readonly labelTexture: THREE.CanvasTexture;
   private target: RemoteSnapshot | null = null;
@@ -42,14 +45,32 @@ export class RemotePlayerAvatar {
     this.group.visible = false;
   }
 
+  /**
+   * Applies the customised look a peer announced. An invalid or missing look leaves the default look in place and
+   * the outfit colour is kept as announced, so peers that predate look sync are drawn exactly as before.
+   */
+  setLook(look: LookWire | null, name: string, outfitColor: number): void {
+    const appearance = look ? decodeLook(look, name) : null;
+    if (appearance) this.avatar.setAppearance(appearance);
+    else this.avatar.setOutfitColor(outfitColor);
+  }
+
   setSnapshot(snapshot: RemoteSnapshot): void {
     if (!this.target) this.group.position.set(snapshot.x, snapshot.y, snapshot.z);
     this.target = snapshot;
+    // A received expression is held briefly and refreshed by every snapshot that repeats it, so a sender that
+    // goes neutral (and therefore stops sending the field) is shown neutral again without any extra message.
+    const expression = expressionFromSnapshotWire(snapshot.ex, snapshot.ex2);
+    if (expression) this.avatar.setExpression(expression, 1, REMOTE_EXPRESSION_HOLD);
   }
 
-  update(dt: number): void {
+  /** `cameraPosition` (optional) selects the character level of detail from the viewing distance. */
+  update(dt: number, cameraPosition?: THREE.Vector3): void {
     const target = this.target;
     if (!target) return;
+    // Far players are simplified, and beyond the cull distance the body is hidden and not animated at all.
+    let culled = false;
+    if (cameraPosition) { culled = this.avatar.updateLod(this.group.position.distanceTo(cameraPosition)).culled; this.avatar.group.visible = !culled; }
     const alpha = 1 - Math.exp(-Math.max(0, dt) * 13);
     this.group.position.x = THREE.MathUtils.lerp(this.group.position.x, target.x, alpha);
     this.group.position.y = THREE.MathUtils.lerp(this.group.position.y, target.y, alpha);
@@ -57,7 +78,7 @@ export class RemotePlayerAvatar {
     const yawDelta = Math.atan2(Math.sin(target.yaw - this.group.rotation.y), Math.cos(target.yaw - this.group.rotation.y));
     this.group.rotation.y += yawDelta * alpha;
     this.currentSpeed = THREE.MathUtils.lerp(this.currentSpeed, target.speed, alpha);
-    this.avatar.animate(dt, this.currentSpeed, target.grounded, target.crouched);
+    if (!culled) this.avatar.animate(dt, this.currentSpeed, target.grounded, target.crouched);
   }
 
   dispose(): void {

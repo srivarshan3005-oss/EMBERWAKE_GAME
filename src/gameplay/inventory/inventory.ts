@@ -11,6 +11,8 @@ export type InventoryChangeListener = (itemId: string, delta: number, total: num
 /** Slot-based inventory. Used for the player, storage chests, and any future container. */
 export class Inventory {
   private slots: (ItemStack | null)[];
+  /** Optional second container (a hitched handcart) that receives whatever does not fit here. Not counted by count()/has(). */
+  overflow: Inventory | null = null;
 
   constructor(
     readonly ownerId: string,
@@ -97,6 +99,7 @@ export class Inventory {
     }
     const added = count - remaining;
     if (added > 0) this.onChange?.(itemId, added, this.count(itemId));
+    if (remaining > 0 && this.overflow) remaining = this.overflow.add(itemId, remaining, durability);
     return remaining;
   }
 
@@ -122,6 +125,87 @@ export class Inventory {
     if (!this.hasAll(specs)) return false;
     for (const [itemId, n] of aggregate(specs)) this.remove(itemId, n);
     return true;
+  }
+
+  /**
+   * Moves the stack in `from` onto slot `to`: merges same-item stacks up to the stack limit, swaps with a
+   * different item, or moves into an empty slot. Never creates or destroys items. Returns false on invalid slots.
+   */
+  moveSlot(from: number, to: number): boolean {
+    if (!this.validSlot(from) || !this.validSlot(to) || from === to) return false;
+    const a = this.slots[from];
+    const b = this.slots[to];
+    if (!a) return false;
+    if (!b) {
+      this.slots[to] = a;
+      this.slots[from] = null;
+      return true;
+    }
+    const max = this.registry.get(a.itemId).stackSize;
+    if (a.itemId === b.itemId && max > 1) {
+      const take = Math.min(max - b.count, a.count);
+      b.count += take;
+      a.count -= take;
+      if (a.count === 0) this.slots[from] = null;
+      return take > 0;
+    }
+    this.slots[from] = b;
+    this.slots[to] = a;
+    return true;
+  }
+
+  /** Splits `count` items off a stack into the first empty slot. Tools (stack size 1) cannot be split. */
+  splitStack(slot: number, count: number): boolean {
+    if (!this.validSlot(slot) || !Number.isInteger(count) || count < 1) return false;
+    const s = this.slots[slot];
+    if (!s || count >= s.count) return false;
+    const empty = this.slots.findIndex((x) => x === null);
+    if (empty < 0) return false;
+    s.count -= count;
+    this.slots[empty] = { itemId: s.itemId, count };
+    return true;
+  }
+
+  /**
+   * Tidies the backpack: merges partial stacks, then orders by category and name. Tool wear is preserved
+   * (single-item stacks are never merged). Conserves every item; slots beyond the used ones become empty.
+   */
+  sort(): void {
+    const order = ['tool', 'clothing', 'medicine', 'food', 'seed', 'fuel', 'material', 'resource'];
+    const stacks: ItemStack[] = [];
+    const merged = new Map<string, number>();
+    for (const s of this.slots) {
+      if (!s) continue;
+      const max = this.registry.get(s.itemId).stackSize;
+      if (max === 1 || s.durability !== undefined) { stacks.push({ ...s }); continue; }
+      merged.set(s.itemId, (merged.get(s.itemId) ?? 0) + s.count);
+    }
+    for (const [itemId, total] of merged) {
+      const max = this.registry.get(itemId).stackSize;
+      for (let left = total; left > 0; left -= max) stacks.push({ itemId, count: Math.min(max, left) });
+    }
+    const rank = (id: string): number => { const i = order.indexOf(this.registry.get(id).category); return i < 0 ? order.length : i; };
+    stacks.sort((a, b) => rank(a.itemId) - rank(b.itemId) || this.registry.get(a.itemId).name.localeCompare(this.registry.get(b.itemId).name) || b.count - a.count);
+    for (let i = 0; i < this.slots.length; i++) this.slots[i] = stacks[i] ?? null;
+  }
+
+  /** Removes and returns the whole stack in a slot (keeps tool wear), or null if empty/invalid. */
+  takeSlot(slot: number): ItemStack | null {
+    if (!this.validSlot(slot)) return null;
+    const s = this.slots[slot];
+    if (!s) return null;
+    this.slots[slot] = null;
+    this.onChange?.(s.itemId, -s.count, this.count(s.itemId));
+    return s;
+  }
+
+  /** Permanently destroys `count` of an item (atomic: false and no change if not enough are held). */
+  discard(itemId: string, count: number): boolean {
+    return this.remove(itemId, count);
+  }
+
+  private validSlot(i: number): boolean {
+    return Number.isInteger(i) && i >= 0 && i < this.slots.length;
   }
 
   /** Highest-tier usable tool of a kind (ties: the most worn one is used first). */
@@ -206,6 +290,7 @@ export class Inventory {
   private cloneSilent(): Inventory {
     const copy = new Inventory(this.ownerId, this.slotCount, this.registry);
     copy.slots = this.slots.map((s) => (s ? { ...s } : null));
+    copy.overflow = this.overflow ? this.overflow.cloneSilent() : null;
     return copy;
   }
 }

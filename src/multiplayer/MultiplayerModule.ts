@@ -5,18 +5,26 @@ import { CivilizationWorldToken, SettlementStockpileToken } from '@/civilization
 import { FrontierBuildToken, type VoxelKind } from '@/expansion/FrontierBuildModule';
 import { WorldStreamingToken } from '@/world/WorldModule';
 import type { WorldService } from '@/world/WorldService';
+import { PlayerAvatarToken } from '@/player/PlayerModule';
 import type { PlayerController } from '@/player/PlayerModule';
+import { expressionToLegacyWire, expressionToWire } from '@/character/face';
+import { CharacterApiToken } from '@/character/CharacterModule';
+import { encodeLook, lookKey } from '@/character/appearanceWire';
+import type { LookWire } from '@/character/appearanceWire';
 import { REGIONS } from '@/shared/regions';
 import type { FrameInfo, GameContext, GameModule } from '@/shared/contracts/module';
 import type { GamePhase, Vec3 } from '@/shared/types';
 import { Tokens } from '@/shared/tokens';
+import { PlayerPresenceToken } from '@/revival/presence';
 import { CoopAudioToken, type CoopAudioService, type CueName } from './coop/CoopAudio';
 import { CommsToken, type CommsService } from '@/comms/CommsModule';
+import { NarrativeToken } from '@/narrative/token';
+import type { DialogueViewWire } from './DuoProtocol';
 import { cleanText, type CommsMessage } from '@/comms/types';
 import { RemotePlayerAvatar } from './RemotePlayerAvatar';
 import { MultiplayerToken } from './MultiplayerContract';
 import {
-  MAX_CHAT_TEXT, MAX_SHARED_STATE_CHUNKS, isActionPositionNearSnapshot,
+  LEGACY_MAX_EXPRESSION_CODE, MAX_CHAT_TEXT, MAX_SHARED_STATE_CHUNKS, isActionPositionNearSnapshot,
   type DuoConnectionState, type DuoPacket, type DuoRole, type MarkerKind, type MarkerWire, type RemoteSnapshot,
   type RosterEntry, type SharedAction, type VoiceChannel, type VoiceMic,
 } from './DuoProtocol';
@@ -29,6 +37,7 @@ import { VoiceChat, type VoiceSignal } from './net/VoiceChat';
 import type { ChatLine, CoopApi, PlayerRow } from './coop/CoopApi';
 import { CoopMissionBoard, type CoopMission, type MissionMetric, type MissionWire } from './coop/CoopMissions';
 import { installGuestProxies } from './coop/GuestProxies';
+import { isInventoryAction, runInventoryAction } from './coop/InventoryActions';
 import { ScienceProgressToken } from '@/science/ScienceProgressModule';
 import { RevivalToken } from '@/revival/RevivalModule';
 import { MARKER_LABEL, MarkerRenderer, MarkerStore, isMarkerKind } from './coop/Markers';
@@ -72,7 +81,7 @@ interface SharedWorldSnapshot {
  * are one shared world. Per-player sections (vitals, appearance, settings) are deliberately never replicated, and a
  * guest only ever applies ids from this whitelist.
  */
-const SHARED_SECTION_IDS = ['science-progress', 'revival'] as const;
+const SHARED_SECTION_IDS = ['science-progress', 'revival', 'narrative'] as const;
 
 interface PendingTransfer {
   readonly revision: number;
@@ -86,6 +95,8 @@ interface Remote {
   id: string;
   name: string;
   color: number;
+  /** Customised look announced by this player (null for older peers: default look in their outfit colour). */
+  look: LookWire | null;
   avatar: RemotePlayerAvatar | null;
   snapshot: RemoteSnapshot | null;
   snapshotAt: number;
@@ -138,6 +149,8 @@ export class MultiplayerModule implements GameModule, CoopApi {
   private uninstallGuest: (() => void) | null = null;
   private sequence = 0;
   private snapshotAccumulator = 0;
+  private lastLookCheck = 0;
+  private announcedLook = '';
   private sharedAccumulator = 0;
   private sharedDirty = false;
   private sharedRevision = 0;
@@ -182,7 +195,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     this.forceRelayValue = safeLocalStorage('emberwake.coop.forceRelay') === '1';
 
     this.net = new CoopNetwork({
-      getIdentity: () => ({ name: this.profileName, color: readOutfitColor() }),
+      getIdentity: () => ({ name: this.profileName, color: this.localOutfitColor(), look: this.localLook() }),
       getSeed: () => (ctx.services.get(Tokens.World) as WorldService).seed,
       getSignaling: () => this.signaling,
       voiceSupported: typeof RTCPeerConnection !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia),
@@ -191,7 +204,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     this.net.handlers = {
       onStatus: (status, detail) => this.onNetStatus(status, detail),
       onPeerReady: (peer) => this.onPeerReady(peer),
-      onPeerUpdate: () => this.changed(),
+      onPeerUpdate: (peer) => this.onPeerUpdate(peer),
       onPeerGone: (peer, reason) => this.onPeerGone(peer, reason),
       onPacket: (peer, packet) => this.onPacket(peer, packet),
       onRoom: () => this.changed(),
@@ -219,6 +232,14 @@ export class MultiplayerModule implements GameModule, CoopApi {
     const renderSync = this.markerStore.onChange;
     this.markerStore.onChange = () => { renderSync?.(); this.changed(); };
 
+    // Lets shared systems (revival ceremonies) see which connected players are present, without knowing about networking.
+    ctx.services.register(PlayerPresenceToken, {
+      remotePositions: () => {
+        const now = performance.now(); const out: Array<{ x: number; y: number; z: number }> = [];
+        for (const r of this.remotes.values()) if (r.snapshot && now - r.snapshotAt <= 5_000) out.push({ x: r.snapshot.x, y: r.snapshot.y, z: r.snapshot.z });
+        return out;
+      },
+    });
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     ctx.services.register(MultiplayerToken, {
@@ -263,7 +284,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     const shareEvents = [
       'inventory:changed', 'item:consumed', 'resource:gathered', 'resource:depleted',
       'craft:completed', 'structure:placed', 'structure:workProgress', 'structure:completed', 'structure:demolished',
-      'structure:damaged', 'station:lit', 'crop:planted', 'crop:harvested', 'crop:withered',
+      'structure:damaged', 'structure:repaired', 'structure:upgraded', 'station:lit', 'crop:planted', 'crop:harvested', 'crop:withered',
       'research:started', 'research:completed', 'discovery:made', 'experiment:completed',
       'era:advanced', 'settlement:leveled', 'villager:spawned', 'villager:jobChanged',
       'villager:skillLevelUp', 'villager:delivered', 'villager:gifted', 'relationship:changed',
@@ -557,12 +578,16 @@ export class MultiplayerModule implements GameModule, CoopApi {
     this.changed();
   }
 
-  private remoteFor(peer: { id: string; name: string; color: number }): Remote {
+  private remoteFor(peer: { id: string; name: string; color: number; look?: LookWire | undefined }): Remote {
     let r = this.remotes.get(peer.id);
     if (!r) {
-      r = { id: peer.id, name: peer.name, color: peer.color, avatar: null, snapshot: null, snapshotAt: 0, lastSeq: -1, mic: 'off', speaking: false, channel: 'party', actionWindow: [], chatWindow: [], markerWindow: [] };
+      r = { id: peer.id, name: peer.name, color: peer.color, look: peer.look ?? null, avatar: null, snapshot: null, snapshotAt: 0, lastSeq: -1, mic: 'off', speaking: false, channel: 'party', actionWindow: [], chatWindow: [], markerWindow: [] };
       this.remotes.set(peer.id, r);
-    } else { r.name = peer.name; r.color = peer.color; }
+    } else {
+      r.name = peer.name; r.color = peer.color;
+      // A peer that never announced a look keeps whatever it had; an announced look replaces it and reaches a live avatar.
+      if (peer.look && lookKey(peer.look) !== lookKey(r.look)) { r.look = peer.look; r.avatar?.setLook(r.look, r.name, r.color); }
+    }
     return r;
   }
 
@@ -577,6 +602,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
       this.sharedDirty = this.phase === 'playing';
       this.missionRevSent = -1;
       this.net.sendTo(peer.id, { v: 1, t: 'markers-sync', markers: this.markerStore.list() });
+      this.sendEquipmentTo(peer.id);
       this.rosterKey = '';
       this.syncProxies();
       if (peer.voiceCapable) this.voice.connectPeer(peer.id);
@@ -600,6 +626,9 @@ export class MultiplayerModule implements GameModule, CoopApi {
     this.ctx.events.emit('coop:peerLeft', { id: peer.id, name: peer.name, reason });
     this.comms()?.post({ kind: 'system', title: 'Player left', text: `${peer.name} left the session.`, priority: 'normal' }, { broadcast: false });
     if (this.net.role === 'host') {
+      // Clothing a guest was wearing goes back to the shared pack (anything that does not fit stays held in trust).
+      this.ctx.services.get(GameplayApiToken).peerEquipment.release(peer.id);
+      this.markSharedStateDirty();
       this.remotes.delete(peer.id);
       this.net.broadcast({ v: 1, t: 'comm', msg: this.systemMessage(`${peer.name} left the session.`) }, peer.id);
       this.rosterKey = '';
@@ -625,18 +654,18 @@ export class MultiplayerModule implements GameModule, CoopApi {
         r.snapshotAt = performance.now();
         this.showAvatar(r)?.setSnapshot(packet);
         if (host) {
-          const { seq, x, y, z, yaw, speed, grounded, sprinting, crouched } = packet;
-          this.net.broadcast({ v: 1, t: 'psnap', pid: peer.id, seq, x, y, z, yaw, speed, grounded, sprinting, crouched }, peer.id);
+          const { seq, x, y, z, yaw, speed, grounded, sprinting, crouched, ex, ex2 } = packet;
+          this.net.broadcast({ v: 1, t: 'psnap', pid: peer.id, seq, x, y, z, yaw, speed, grounded, sprinting, crouched, ...(ex ? { ex } : {}), ...(ex2 ? { ex2 } : {}) }, peer.id);
         }
         break;
       }
       case 'psnap': {
         if (host || packet.pid === this.net.localId) return;
         const known = this.roster.find((e) => e.id === packet.pid);
-        const r = this.remoteFor({ id: packet.pid, name: known?.name ?? 'Wayfarer', color: known?.color ?? 0x46534d });
+        const r = this.remoteFor({ id: packet.pid, name: known?.name ?? 'Wayfarer', color: known?.color ?? 0x46534d, look: known?.look });
         if (packet.seq <= r.lastSeq) return;
         r.lastSeq = packet.seq;
-        const snap: RemoteSnapshot = { x: packet.x, y: packet.y, z: packet.z, yaw: packet.yaw, speed: packet.speed, grounded: packet.grounded, sprinting: packet.sprinting, crouched: packet.crouched };
+        const snap: RemoteSnapshot = { x: packet.x, y: packet.y, z: packet.z, yaw: packet.yaw, speed: packet.speed, grounded: packet.grounded, sprinting: packet.sprinting, crouched: packet.crouched, ...(packet.ex ? { ex: packet.ex } : {}), ...(packet.ex2 ? { ex2: packet.ex2 } : {}) };
         r.snapshot = snap;
         r.snapshotAt = performance.now();
         this.showAvatar(r)?.setSnapshot(snap);
@@ -650,9 +679,17 @@ export class MultiplayerModule implements GameModule, CoopApi {
         }
         break;
       case 'shared-state-chunk': if (!host) this.receiveSharedChunk(packet); break;
+      case 'consumed':
+        if (!host && peer.role === 'host') this.ctx.services.get(GameplayApiToken).applyConsumedEffect(packet.itemId);
+        break;
+      case 'equipment':
+        // Only the host may tell a guest what it is wearing.
+        if (!host && peer.role === 'host') this.ctx.services.get(GameplayApiToken).equipment.restore({ worn: packet.worn });
+        break;
       case 'roster': if (!host && peer.role === 'host') this.applyRoster(packet.players); break;
       case 'chat': this.onChatPacket(peer, packet); break;
       case 'comm': if (!host && peer.role === 'host') this.comms()?.receive(packet.msg); break;
+      case 'dialogue-view': if (!host && peer.role === 'host') this.ctx.services.tryGet(NarrativeToken)?.showRemoteView(packet.view); break;
       case 'marker': this.onMarkerPacket(peer, packet); break;
       case 'markers-sync': if (!host && peer.role === 'host') this.markerStore.replaceAll(packet.markers); break;
       case 'missions': if (!host && peer.role === 'host') { this.remoteMissions = packet.missions; this.changed(); } break;
@@ -671,14 +708,15 @@ export class MultiplayerModule implements GameModule, CoopApi {
 
   // ---------- Roster ----------
   private selfRow(): RosterEntry {
-    return { id: this.net.localId, name: this.profileName, color: readOutfitColor(), role: this.net.role ?? 'host', rtt: null, mic: this.voice.mic, speaking: this.voice.localSpeaking && this.voice.transmitting, link: 'local' };
+    const look = this.localLook();
+    return { id: this.net.localId, name: this.profileName, color: this.localOutfitColor(), role: this.net.role ?? 'host', rtt: null, mic: this.voice.mic, speaking: this.voice.localSpeaking && this.voice.transmitting, link: 'local', ...(look ? { look } : {}) };
   }
 
   private buildRoster(): RosterEntry[] {
     const rows: RosterEntry[] = [this.selfRow()];
     for (const p of this.net.ready()) {
       const r = this.remotes.get(p.id);
-      rows.push({ id: p.id, name: p.name, color: p.color, role: p.role, rtt: p.rttMs, mic: r?.mic ?? 'off', speaking: r?.speaking ?? false, link: p.transport === 'none' ? 'none' : p.transport });
+      rows.push({ id: p.id, name: p.name, color: p.color, role: p.role, rtt: p.rttMs, mic: r?.mic ?? 'off', speaking: r?.speaking ?? false, link: p.transport === 'none' ? 'none' : p.transport, ...(p.look ? { look: p.look } : {}) });
     }
     return rows.slice(0, 8);
   }
@@ -716,7 +754,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
   private guestFallbackRoster(): RosterEntry[] {
     const rows: RosterEntry[] = [this.selfRow()];
     const h = this.net.hostPeer();
-    if (h?.helloed) rows.push({ id: h.id, name: h.name, color: h.color, role: 'host', rtt: h.rttMs, mic: 'off', speaking: false, link: h.transport === 'none' ? 'none' : h.transport });
+    if (h?.helloed) rows.push({ id: h.id, name: h.name, color: h.color, role: 'host', rtt: h.rttMs, mic: 'off', speaking: false, link: h.transport === 'none' ? 'none' : h.transport, ...(h.look ? { look: h.look } : {}) });
     return rows;
   }
 
@@ -877,6 +915,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     if (this.phase !== 'playing') return null;
     if (!r.avatar) {
       r.avatar = new RemotePlayerAvatar(r.name, r.color);
+      if (r.look) r.avatar.setLook(r.look, r.name, r.color);
       this.ctx.render.scene.add(r.avatar.group);
       if (r.snapshot) r.avatar.setSnapshot(r.snapshot);
       r.avatar.group.visible = true;
@@ -915,6 +954,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     try {
       const outcome = this.runAction(packet.targetId, action, at, gameplay, snap.yaw);
       reply(outcome.ok, outcome.detail);
+      if (outcome.view !== undefined) this.net.sendTo(peer.id, { v: 1, t: 'dialogue-view', requestId: packet.requestId, view: outcome.view });
       if (outcome.ok) this.markSharedStateDirty();
     } catch (error) {
       reply(false, errorMessage(error));
@@ -923,9 +963,17 @@ export class MultiplayerModule implements GameModule, CoopApi {
     }
   }
 
-  private runAction(targetId: string, action: SharedAction, at: Vec3, gameplay: GameplayApi, yaw: number): { ok: boolean; detail: string } {
+  private runAction(targetId: string, action: SharedAction, at: Vec3, gameplay: GameplayApi, yaw: number): { ok: boolean; detail: string; view?: DialogueViewWire | null } {
     const actor = this.ctx.services.tryGet(GameplayActorToken);
     const as = <T,>(fn: () => T): T => (actor ? actor.run(at, fn) : fn());
+    if (isInventoryAction(action)) {
+      const peerId = this.currentActor;
+      if (!peerId) return { ok: false, detail: 'unknown requester' };
+      const out = runInventoryAction(gameplay, peerId, targetId, action, as);
+      if (out.equipmentChanged) this.sendEquipmentTo(peerId);
+      if (out.consumedItemId) this.net.sendTo(peerId, { v: 1, t: 'consumed', itemId: out.consumedItemId });
+      return { ok: out.ok, detail: out.detail };
+    }
     switch (action.type) {
       case 'craft': {
         const r = as(() => gameplay.crafting.enqueue(action.recipeId));
@@ -965,6 +1013,12 @@ export class MultiplayerModule implements GameModule, CoopApi {
         if (result === true || rec?.ok === true) return { ok: true, detail: `${action.method.replace(/([A-Z])/g, ' $1').toLowerCase()} done` };
         return { ok: false, detail: String(rec?.reason ?? rec?.text ?? 'blocked').replace(/_/g, ' ') };
       }
+      case 'narrative': {
+        const narrative = this.ctx.services.tryGet(NarrativeToken);
+        if (!narrative) return { ok: false, detail: 'story systems are unavailable on the host' };
+        const r = narrative.system.handleRemote(this.currentActor ?? this.net.localId, { op: action.op, id: action.id, arg: action.arg }, at);
+        return r.view !== undefined ? { ok: r.ok, detail: r.detail.slice(0, 150), view: r.view } : { ok: r.ok, detail: r.detail.slice(0, 150) };
+      }
       case 'talk': {
         const applied = this.comms()?.applyTalk(action.npcId) ?? false;
         return { ok: true, detail: applied ? 'friendship grew' : 'they remember you' };
@@ -974,6 +1028,12 @@ export class MultiplayerModule implements GameModule, CoopApi {
         return result.ok ? { ok: true, detail: result.detail ?? 'completed' } : { ok: false, detail: result.reason };
       }
     }
+  }
+
+  /** Sends a guest only their own worn clothing (never broadcast; other players never see it). */
+  private sendEquipmentTo(peerId: string): void {
+    const gameplay = this.ctx.services.get(GameplayApiToken);
+    this.net.sendTo(peerId, { v: 1, t: 'equipment', worn: { ...gameplay.peerEquipment.worn(peerId) } });
   }
 
   private requestAction(targetId: string, action: SharedAction, actorPosition: Vec3): boolean {
@@ -1130,6 +1190,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     this.net.tick();
     const now = performance.now();
 
+    this.pollLocalLook(now);
     if (this.sessionActive) {
       if (playing && this.connectedPeers() > 0) {
         this.snapshotAccumulator += frame.realDt;
@@ -1144,7 +1205,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
           this.missionRevSent = this.missionBoard.rev; this.missionSentAt = now;
           this.net.broadcast({ v: 1, t: 'missions', rev: this.missionBoard.rev, missions: this.missionBoard.toWire() });
         }
-        const key = this.buildRoster().map((r) => `${r.id}|${r.mic}|${r.speaking}|${r.link}|${Math.round((r.rtt ?? 0) / 25)}`).join(';');
+        const key = this.buildRoster().map((r) => `${r.id}|${r.mic}|${r.speaking}|${r.link}|${Math.round((r.rtt ?? 0) / 25)}|${lookKey(r.look)}`).join(';');
         if ((key !== this.rosterKey && now - this.lastRosterAt > 250) || now - this.lastRosterAt > ROSTER_INTERVAL_MS) {
           this.rosterKey = key; this.lastRosterAt = now;
           if (this.net.ready().length > 0) this.net.broadcast({ v: 1, t: 'roster', hostId: this.net.localId, players: this.buildRoster() });
@@ -1176,7 +1237,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     this.markerRenderer?.update(camera.position, frame.time);
     for (const r of this.remotes.values()) {
       if (r.avatar) r.avatar.group.visible = playing;
-      r.avatar?.update(frame.realDt);
+      r.avatar?.update(frame.realDt, camera.position);
     }
     this.ui.update();
   }
@@ -1189,12 +1250,51 @@ export class MultiplayerModule implements GameModule, CoopApi {
 
   private connectedPeers(): number { return this.net.ready().length; }
 
+  /** The local player's customised look on the wire, or null when the character system is not running. */
+  private localLook(): LookWire | null {
+    const appearance = this.ctx.services.tryGet(CharacterApiToken)?.appearance;
+    return appearance ? encodeLook(appearance) : null;
+  }
+
+  /** Outfit colour announced to peers: the customised one when available, otherwise the lobby selection. */
+  private localOutfitColor(): number {
+    return this.ctx.services.tryGet(CharacterApiToken)?.appearance.outfitColor ?? readOutfitColor();
+  }
+
+  /** A peer re-announced itself (hello): refresh its name, colour and look, on the host also for the other guests. */
+  private onPeerUpdate(peer: NetPeer): void {
+    const r = this.remotes.get(peer.id);
+    if (r && peer.helloed) {
+      const changed = lookKey(peer.look) !== lookKey(r.look) || peer.color !== r.color || peer.name !== r.name;
+      this.remoteFor(peer);
+      if (changed) this.rosterKey = '';
+    }
+    this.changed();
+  }
+
+  /** Sends the local look again when the player customises the character during a session (checked a few times a second). */
+  private pollLocalLook(now: number): void {
+    if (now - this.lastLookCheck < 400) return;
+    this.lastLookCheck = now;
+    const key = lookKey(this.localLook());
+    if (key === this.announcedLook) return;
+    this.announcedLook = key;
+    if (this.sessionActive) { this.net.refreshIdentity(); this.rosterKey = ''; }
+  }
+
   private sendLocalSnapshot(): void {
     const player = this.ctx.services.get(Tokens.Player) as PlayerController;
     const s = player.getSnapshot();
+    const active = this.ctx.services.tryGet(PlayerAvatarToken)?.activeExpression ?? 'neutral';
+    const expression = expressionToLegacyWire(active); // always within the original codes, so older peers never drop the snapshot
+    const exact = expressionToWire(active);
     const packet: DuoPacket = {
       v: 1, t: 'snapshot', seq: ++this.sequence, x: s.position.x, y: s.position.y, z: s.position.z, yaw: s.yaw,
       speed: Math.hypot(s.velocity.x, s.velocity.z), grounded: s.grounded, sprinting: s.sprinting, crouched: player.motor.crouched,
+      // Only a non-neutral expression is sent (neutral costs zero bytes); receivers fall back to neutral on their own.
+      ...(expression ? { ex: expression } : {}),
+      // Expressions added after the first release also carry their exact code for peers that understand it.
+      ...(exact > LEGACY_MAX_EXPRESSION_CODE ? { ex2: exact } : {}),
     };
     if (this.net.role === 'host') this.net.broadcast(packet); else this.net.sendToHost(packet);
   }

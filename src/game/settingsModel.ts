@@ -1,14 +1,20 @@
 import { DEFAULT_BINDINGS } from '@/input/InputState';
 
 /** Pure settings model for graphics, controls and accessibility. No DOM, no renderer: fully unit-testable. */
-export type GraphicsPreset = 'auto' | 'low' | 'medium' | 'high' | 'custom';
+export type GraphicsPreset = 'auto' | 'low' | 'medium' | 'high' | 'ultra' | 'cinematic' | 'custom';
 export type Level3 = 'low' | 'medium' | 'high';
+/** Presets that carry concrete values (everything except auto/custom). */
+export type ConcretePreset = Level3 | 'ultra' | 'cinematic';
+/** Requested drawing-buffer height. 0 = device native x render scale. 2160 asks for a genuine 3840x2160 buffer. */
+export type TargetHeight = 0 | 1080 | 1440 | 2160;
+export const TARGET_HEIGHTS: readonly TargetHeight[] = [0, 1080, 1440, 2160];
+const PRESET_NAMES: readonly GraphicsPreset[] = ['auto', 'low', 'medium', 'high', 'ultra', 'cinematic', 'custom'];
 
 export interface GraphicsSettings {
   preset: GraphicsPreset;
   /** Chunk radius streamed around the player (2..8). */
   renderDistance: number;
-  /** Multiplier on the device pixel ratio (0.5..1.5). */
+  /** Multiplier on the device pixel ratio (0.5..2). */
   renderScale: number;
   /** 0 = uncapped. */
   frameCap: 0 | 30 | 45 | 60 | 90 | 120;
@@ -17,6 +23,8 @@ export interface GraphicsSettings {
   particles: Level3;
   environment: Level3;
   mobileMode: boolean;
+  /** Requested drawing-buffer height; the controller reports what the device actually granted. */
+  targetHeight: TargetHeight;
 }
 
 export interface ControlSettings {
@@ -45,10 +53,12 @@ export interface AllSettings { graphics: GraphicsSettings; controls: ControlSett
 export const SETTINGS_KEY = 'emberwake.settings.v2';
 const LEGACY_KEY = 'emberwake.settings.v1';
 
-export const GRAPHICS_PRESETS: Record<Level3, Omit<GraphicsSettings, 'preset' | 'mobileMode'>> = {
-  low: { renderDistance: 3, renderScale: 0.8, frameCap: 30, adaptiveResolution: true, shadows: false, particles: 'low', environment: 'low' },
-  medium: { renderDistance: 5, renderScale: 1, frameCap: 60, adaptiveResolution: true, shadows: false, particles: 'medium', environment: 'medium' },
-  high: { renderDistance: 6, renderScale: 1.15, frameCap: 0, adaptiveResolution: false, shadows: true, particles: 'high', environment: 'high' },
+export const GRAPHICS_PRESETS: Record<ConcretePreset, Omit<GraphicsSettings, 'preset' | 'mobileMode'>> = {
+  low: { renderDistance: 3, renderScale: 0.8, frameCap: 30, adaptiveResolution: true, shadows: false, particles: 'low', environment: 'low', targetHeight: 0 },
+  medium: { renderDistance: 5, renderScale: 1, frameCap: 60, adaptiveResolution: true, shadows: false, particles: 'medium', environment: 'medium', targetHeight: 0 },
+  high: { renderDistance: 6, renderScale: 1.15, frameCap: 0, adaptiveResolution: false, shadows: true, particles: 'high', environment: 'high', targetHeight: 0 },
+  ultra: { renderDistance: 7, renderScale: 1.25, frameCap: 0, adaptiveResolution: true, shadows: true, particles: 'high', environment: 'high', targetHeight: 1440 },
+  cinematic: { renderDistance: 8, renderScale: 1.5, frameCap: 0, adaptiveResolution: true, shadows: true, particles: 'high', environment: 'high', targetHeight: 2160 },
 };
 
 export const DEFAULT_GRAPHICS: GraphicsSettings = { preset: 'auto', ...GRAPHICS_PRESETS.medium, mobileMode: false };
@@ -64,7 +74,7 @@ export const REMAPPABLE: ReadonlyArray<{ action: string; label: string }> = [
   { action: 'build', label: 'Build' }, { action: 'research', label: 'Science / research' },
   { action: 'civilization', label: 'Civilization' }, { action: 'revival', label: 'Humanity Registry' },
   { action: 'journal', label: 'Missions / journal' }, { action: 'worldMap', label: 'Full map' },
-  { action: 'toggleView', label: 'Change camera view' }, { action: 'pause', label: 'Pause / menu' },
+  { action: 'toggleView', label: 'Change camera view' }, { action: 'cart', label: 'Hitch / unload / unhitch handcart' }, { action: 'pause', label: 'Pause / menu' },
   { action: 'coopPanel', label: 'Co-op panel' }, { action: 'comms', label: 'Communication log' },
   { action: 'coopPing', label: 'Co-op ping' }, { action: 'coopTalk', label: 'Push-to-talk' }, { action: 'coopChat', label: 'Co-op chat' },
 ];
@@ -87,21 +97,22 @@ const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object'
 
 export function sanitizeGraphics(raw: unknown): GraphicsSettings {
   const r = rec(raw);
-  const preset: GraphicsPreset = r['preset'] === 'auto' || r['preset'] === 'low' || r['preset'] === 'medium' || r['preset'] === 'high' || r['preset'] === 'custom' ? r['preset'] : 'auto';
+  const preset: GraphicsPreset = PRESET_NAMES.includes(r['preset'] as GraphicsPreset) ? (r['preset'] as GraphicsPreset) : 'auto';
+  const target: TargetHeight = TARGET_HEIGHTS.includes(r['targetHeight'] as TargetHeight) ? (r['targetHeight'] as TargetHeight) : 0;
   const cap = [0, 30, 45, 60, 90, 120].includes(r['frameCap'] as number) ? (r['frameCap'] as GraphicsSettings['frameCap']) : DEFAULT_GRAPHICS.frameCap;
   return {
     preset, renderDistance: Math.round(num(r['renderDistance'], 2, 8, DEFAULT_GRAPHICS.renderDistance)),
-    renderScale: Math.round(num(r['renderScale'], 0.5, 1.5, DEFAULT_GRAPHICS.renderScale) * 20) / 20,
+    renderScale: Math.round(num(r['renderScale'], 0.5, 2, DEFAULT_GRAPHICS.renderScale) * 20) / 20,
     frameCap: cap, adaptiveResolution: bool(r['adaptiveResolution'], DEFAULT_GRAPHICS.adaptiveResolution),
     shadows: bool(r['shadows'], DEFAULT_GRAPHICS.shadows), particles: lvl(r['particles'], DEFAULT_GRAPHICS.particles),
-    environment: lvl(r['environment'], DEFAULT_GRAPHICS.environment), mobileMode: bool(r['mobileMode'], false),
+    environment: lvl(r['environment'], DEFAULT_GRAPHICS.environment), mobileMode: bool(r['mobileMode'], false), targetHeight: target,
   };
 }
 
 /** Selecting a concrete preset overwrites the individual values; 'auto' is resolved against the device by the controller. */
 export function withPreset(current: GraphicsSettings, preset: GraphicsPreset, autoLevel: Level3): GraphicsSettings {
   if (preset === 'custom') return { ...current, preset };
-  const level = preset === 'auto' ? autoLevel : preset;
+  const level: ConcretePreset = preset === 'auto' ? autoLevel : preset;
   return { ...current, ...GRAPHICS_PRESETS[level], preset };
 }
 

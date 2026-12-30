@@ -1,0 +1,847 @@
+{
+ "vm": {
+  "version": 3,
+  "nextId": 2,
+  "rngState": 1767624623,
+  "assignTimer": 0,
+  "villagers": [
+   {
+    "id": "villager_1",
+    "name": "Ashlin Voss",
+    "position": {
+     "x": -38.14205167815464,
+     "y": 0,
+     "z": -12.985857990122344
+    },
+    "needs": {
+     "hunger": 38,
+     "rest": 55,
+     "social": 55,
+     "health": 62
+    },
+    "skills": {
+     "gathering": 100,
+     "farming": 400,
+     "building": 39,
+     "medicine": 27,
+     "trading": 20,
+     "hunting": 16,
+     "husbandry": 18,
+     "crafting": 9
+    },
+    "traits": [
+     "diligent",
+     "curious"
+    ],
+    "job": "farmer",
+    "jobLocked": false,
+    "activity": null,
+    "carry": null,
+    "socialCooldown": 0,
+    "blockedTime": 0,
+    "community": "woken",
+    "storyId": "ashlin_voss"
+   }
+  ],
+  "bonds": [
+   {
+    "a": "player",
+    "b": "villager_1",
+    "affinity": 8,
+    "trust": 5
+   }
+  ]
+ },
+ "commit": "88418d2da1000a74eee2ad361c4763a8204c2d2f",
+ "revival": {
+  "version": 1,
+  "generatedSeed": 42,
+  "statues": [
+   {
+    "id": "sleeper_ashlin_voss",
+    "characterId": "ashlin_voss",
+    "position": {
+     "x": -39.942051678154634,
+     "y": 0,
+     "z": -12.985857990122344
+    },
+    "region": "verdant_expanse",
+    "discovery": "open_field",
+    "condition": "sound",
+    "sampled": false,
+    "discovered": true,
+    "mended": true,
+    "reviving": 1,
+    "revived": true,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_brennick_hale",
+    "characterId": "brennick_hale",
+    "position": {
+     "x": 49.63746816349172,
+     "y": 0,
+     "z": 52.15478649480167
+    },
+    "region": "verdant_expanse",
+    "discovery": "grove",
+    "condition": "sound",
+    "sampled": false,
+    "discovered": true,
+    "mended": true,
+    "reviving": 0.501,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_ysolde_marrow",
+    "characterId": "ysolde_marrow",
+    "position": {
+     "x": -93.64295874784742,
+     "y": 0,
+     "z": 40.43508720095642
+    },
+    "region": "verdant_expanse",
+    "discovery": "open_field",
+    "condition": "sound",
+    "sampled": false,
+    "discovered": true,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_tomas_ibarra",
+    "characterId": "tomas_ibarra",
+    "position": {
+     "x": -765.0924398098141,
+     "y": 0,
+     "z": 257.87213737145066
+    },
+    "region": "sunken_plains",
+    "discovery": "open_field",
+    "condition": "sound",
+    "sampled": true,
+    "discovered": true,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_neve_kestrel",
+    "characterId": "neve_kestrel",
+    "position": {
+     "x": 552.8334925696254,
+     "y": 0,
+     "z": 345.10786577593535
+    },
+    "region": "silverflow_basin",
+    "discovery": "ruin",
+    "condition": "weathered",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_ilvane_rook",
+    "characterId": "ilvane_rook",
+    "position": {
+     "x": -522.0100016333163,
+     "y": 0,
+     "z": -415.6223460845649
+    },
+    "region": "ironback_highlands",
+    "discovery": "cave",
+    "condition": "weathered",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_odessa_quill",
+    "characterId": "odessa_quill",
+    "position": {
+     "x": 122.06601904239506,
+     "y": 0,
+     "z": -843.3463073475286
+    },
+    "region": "forgotten_reach",
+    "discovery": "vault",
+    "condition": "weathered",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_marek_dunmore",
+    "characterId": "marek_dunmore",
+    "position": {
+     "x": -651.2144142296165,
+     "y": 0,
+     "z": -398.7043125834316
+    },
+    "region": "ironback_highlands",
+    "discovery": "cave",
+    "condition": "cracked",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_sunniva_tarn",
+    "characterId": "sunniva_tarn",
+    "position": {
+     "x": 700.0008392846212,
+     "y": 0,
+     "z": -463.1212318316102
+    },
+    "region": "mistveil_wetlands",
+    "discovery": "grove",
+    "condition": "cracked",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_kiran_dasgupta",
+    "characterId": "kiran_dasgupta",
+    "position": {
+     "x": -44.63864830322564,
+     "y": 0,
+     "z": 795.2918047457933
+    },
+    "region": "endless_coast",
+    "discovery": "shoreline",
+    "condition": "weathered",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_lorcan_fell",
+    "characterId": "lorcan_fell",
+    "position": {
+     "x": -87.02702654991299,
+     "y": 0,
+     "z": 762.3471909342334
+    },
+    "region": "endless_coast",
+    "discovery": "wreck",
+    "condition": "sound",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_anwen_pryce",
+    "characterId": "anwen_pryce",
+    "position": {
+     "x": -669.8845728766173,
+     "y": 0,
+     "z": 365.5297863902524
+    },
+    "region": "sunken_plains",
+    "discovery": "open_field",
+    "condition": "sound",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_rosalind_achebe",
+    "characterId": "rosalind_achebe",
+    "position": {
+     "x": 491.57111587002873,
+     "y": 0,
+     "z": 188.507717452012
+    },
+    "region": "silverflow_basin",
+    "discovery": "open_field",
+    "condition": "sound",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_vidar_lund",
+    "characterId": "vidar_lund",
+    "position": {
+     "x": -571.7500990256667,
+     "y": 0,
+     "z": -375.33795678056777
+    },
+    "region": "ironback_highlands",
+    "discovery": "summit",
+    "condition": "weathered",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_linh_tran",
+    "characterId": "linh_tran",
+    "position": {
+     "x": 640.4265208169818,
+     "y": 0,
+     "z": -487.2755404561758
+    },
+    "region": "mistveil_wetlands",
+    "discovery": "grove",
+    "condition": "weathered",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_cassian_orlov",
+    "characterId": "cassian_orlov",
+    "position": {
+     "x": -109.21399129088968,
+     "y": 0,
+     "z": -870.3675113525242
+    },
+    "region": "forgotten_reach",
+    "discovery": "ruin",
+    "condition": "cracked",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_bettina_hollis",
+    "characterId": "bettina_hollis",
+    "position": {
+     "x": -43.43090553302318,
+     "y": 0,
+     "z": 25.73245195671916
+    },
+    "region": "verdant_expanse",
+    "discovery": "ruin",
+    "condition": "sound",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_dagny_strand",
+    "characterId": "dagny_strand",
+    "position": {
+     "x": 611.0467364313081,
+     "y": 0,
+     "z": -541.821744502522
+    },
+    "region": "mistveil_wetlands",
+    "discovery": "shoreline",
+    "condition": "sound",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_emeka_obi",
+    "characterId": "emeka_obi",
+    "position": {
+     "x": 600.8989383745939,
+     "y": 0,
+     "z": 303.1615365296602
+    },
+    "region": "silverflow_basin",
+    "discovery": "open_field",
+    "condition": "weathered",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_saffi_karam",
+    "characterId": "saffi_karam",
+    "position": {
+     "x": -656.8941692821681,
+     "y": 0,
+     "z": 169.69602649565786
+    },
+    "region": "sunken_plains",
+    "discovery": "ruin",
+    "condition": "sound",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_wystan_pike",
+    "characterId": "wystan_pike",
+    "position": {
+     "x": 177.91336533613503,
+     "y": 0,
+     "z": -877.3433312680572
+    },
+    "region": "forgotten_reach",
+    "discovery": "vault",
+    "condition": "cracked",
+    "sampled": false,
+    "discovered": false,
+    "mended": true,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_thessaly_brandt",
+    "characterId": "thessaly_brandt",
+    "position": {
+     "x": -545.6057514762506,
+     "y": 0,
+     "z": -451.1701213475317
+    },
+    "region": "ironback_highlands",
+    "discovery": "summit",
+    "condition": "fragmentary",
+    "sampled": false,
+    "discovered": false,
+    "mended": false,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_ruben_castellan",
+    "characterId": "ruben_castellan",
+    "position": {
+     "x": 8.094506640918553,
+     "y": 0,
+     "z": 866.1259588459507
+    },
+    "region": "endless_coast",
+    "discovery": "wreck",
+    "condition": "fragmentary",
+    "sampled": false,
+    "discovered": false,
+    "mended": false,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   },
+   {
+    "id": "sleeper_idris_valmont",
+    "characterId": "idris_valmont",
+    "position": {
+     "x": 90.53050611168146,
+     "y": 0,
+     "z": -726.6852267691866
+    },
+    "region": "forgotten_reach",
+    "discovery": "vault",
+    "condition": "fragmentary",
+    "sampled": false,
+    "discovered": false,
+    "mended": false,
+    "reviving": 0,
+    "revived": false,
+    "discoveredDay": null
+   }
+  ],
+  "revived": [
+   {
+    "characterId": "ashlin_voss",
+    "villagerId": "villager_1",
+    "day": 1,
+    "statueId": "sleeper_ashlin_voss"
+   }
+  ],
+  "people": [
+   {
+    "characterId": "ashlin_voss",
+    "villagerId": "villager_1",
+    "expert": {
+     "science": 3,
+     "medicine": 0,
+     "agriculture": 5,
+     "construction": 0,
+     "engineering": 0,
+     "cooking": 0,
+     "crafting": 0,
+     "gathering": 3,
+     "hunting": 0,
+     "exploration": 0,
+     "manufacturing": 0,
+     "teaching": 0,
+     "leadership": 0
+    },
+    "expertXp": {
+     "science": 120,
+     "medicine": 0,
+     "agriculture": 480,
+     "construction": 0,
+     "engineering": 0,
+     "cooking": 0,
+     "crafting": 0,
+     "gathering": 120,
+     "hunting": 0,
+     "exploration": 0,
+     "manufacturing": 0,
+     "teaching": 0,
+     "leadership": 0
+    },
+    "activityLabel": "Deciding",
+    "mood": 57.226870572934565,
+    "equipment": [
+     {
+      "itemId": "millet_seed",
+      "qty": 6
+     },
+     {
+      "itemId": "herb_seed",
+      "qty": 3
+     }
+    ],
+    "knowledgeShared": false,
+    "personalState": "locked",
+    "talkedDay": -1,
+    "lastTaughtDay": -1,
+    "role": "Senior Farmer"
+   }
+  ],
+  "reputation": 3,
+  "missions": {
+   "main_sleepers": {
+    "status": "completed",
+    "day": 1
+   },
+   "main_stone_skin": {
+    "status": "active",
+    "day": 1
+   },
+   "exp_survey_plains": {
+    "status": "active",
+    "day": 1
+   }
+  },
+  "flags": [],
+  "lore": [
+   "the_stilling"
+  ],
+  "talked": [],
+  "samples": 0,
+  "experiments": [],
+  "events": {},
+  "visited": [
+   "verdant_expanse"
+  ],
+  "conflicts": [],
+  "outposts": [],
+  "lastFestivalDay": -99,
+  "nextConflictId": 1,
+  "rngState": 24263,
+  "seenCutscenes": [
+   "ms_main_sleepers",
+   "me_main_sleepers"
+  ],
+  "recruited": 0,
+  "lastDay": 1
+ },
+ "hub": {
+  "studied": [],
+  "compounds": [],
+  "refinements": [],
+  "built": [],
+  "proven": [],
+  "completedAges": [],
+  "objectives": [],
+  "log": {
+   "entries": [
+    {
+     "id": 1,
+     "day": 1,
+     "kind": "research",
+     "title": "Researched Fire Control",
+     "text": "Reliable fire-making and charcoal burning. Unlocks: Charcoal."
+    },
+    {
+     "id": 2,
+     "day": 1,
+     "kind": "research",
+     "title": "Researched Foraging Lore",
+     "text": "Which plants heal and which harm. Unlocks: Herbal Poultice."
+    },
+    {
+     "id": 3,
+     "day": 1,
+     "kind": "note",
+     "title": "Field note",
+     "text": "Baseline note."
+    }
+   ],
+   "nextId": 4
+  },
+  "power": {
+   "charge": []
+  },
+  "production": {
+   "jobs": [],
+   "passive": []
+  },
+  "revival": {
+   "seed": 5,
+   "resolveCount": 0,
+   "sites": [
+    {
+     "id": "sleeper_1",
+     "name": "Wynne Ashdown",
+     "x": -32,
+     "z": -195,
+     "region": "verdant_expanse",
+     "specialty": "scholar",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_2",
+     "name": "Brask Quarry",
+     "x": 739,
+     "z": -99,
+     "region": "verdant_expanse",
+     "specialty": "engineer",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_3",
+     "name": "Rosamund Holloway",
+     "x": -250,
+     "z": 621,
+     "region": "verdant_expanse",
+     "specialty": "scout",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_4",
+     "name": "Lucan Wren",
+     "x": -571,
+     "z": -175,
+     "region": "verdant_expanse",
+     "specialty": "artisan",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_5",
+     "name": "Rook Sable",
+     "x": 73,
+     "z": -603,
+     "region": "verdant_expanse",
+     "specialty": "physician",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_6",
+     "name": "Calder Greaves",
+     "x": 428,
+     "z": 427,
+     "region": "verdant_expanse",
+     "specialty": "farmer",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_7",
+     "name": "Ameth Alder",
+     "x": -36,
+     "z": 803,
+     "region": "verdant_expanse",
+     "specialty": "farmer",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_8",
+     "name": "Thessaly Marlowe",
+     "x": 202,
+     "z": -255,
+     "region": "verdant_expanse",
+     "specialty": "artisan",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_9",
+     "name": "Tamsa Sable",
+     "x": 603,
+     "z": -138,
+     "region": "verdant_expanse",
+     "specialty": "engineer",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_10",
+     "name": "Odrel Holloway",
+     "x": 225,
+     "z": 535,
+     "region": "verdant_expanse",
+     "specialty": "scholar",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_11",
+     "name": "Fenwick Lark",
+     "x": 393,
+     "z": -198,
+     "region": "verdant_expanse",
+     "specialty": "scholar",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_12",
+     "name": "Gorran Holloway",
+     "x": 240,
+     "z": 763,
+     "region": "verdant_expanse",
+     "specialty": "artisan",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_13",
+     "name": "Joren Ashdown",
+     "x": -559,
+     "z": 399,
+     "region": "verdant_expanse",
+     "specialty": "physician",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_14",
+     "name": "Valen Vance",
+     "x": 259,
+     "z": -530,
+     "region": "verdant_expanse",
+     "specialty": "scout",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_15",
+     "name": "Hadrik Marlowe",
+     "x": -675,
+     "z": -501,
+     "region": "verdant_expanse",
+     "specialty": "physician",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_16",
+     "name": "Petra Fenn",
+     "x": -111,
+     "z": 259,
+     "region": "verdant_expanse",
+     "specialty": "scout",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_17",
+     "name": "Tobran Fenn",
+     "x": 328,
+     "z": -364,
+     "region": "verdant_expanse",
+     "specialty": "farmer",
+     "state": "dormant",
+     "attempts": 0
+    },
+    {
+     "id": "sleeper_18",
+     "name": "Edda Alder",
+     "x": -404,
+     "z": -232,
+     "region": "verdant_expanse",
+     "specialty": "engineer",
+     "state": "dormant",
+     "attempts": 0
+    }
+   ],
+   "procedures": [],
+   "cooldowns": []
+  },
+  "stats": {
+   "manualsRead": 0,
+   "cyclesRun": 0,
+   "revivalsAttempted": 0
+  },
+  "insightDay": -1,
+  "archive": {
+   "day": -1,
+   "total": 0,
+   "perItem": []
+  }
+ },
+ "science": {
+  "knowledge": 40,
+  "completed": [
+   "fire_control",
+   "foraging_lore"
+  ],
+  "active": null,
+  "discoveries": [],
+  "experimentRuns": []
+ },
+ "awake": [
+  "ashlin_voss"
+ ],
+ "midCeremony": "brennick_hale"
+}

@@ -44,7 +44,7 @@ export const ARENA_CSS = `
 .ar-start:active{transform:scale(.97)}
 .ar-bl{position:absolute;left:max(10px,env(safe-area-inset-left,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));display:flex;gap:7px;z-index:3}
 .ar-bl .ar-chipbtn{border-radius:10px}
-@media(max-width:720px) and (orientation:landscape){.ar-mode{min-width:112px;padding:6px 8px}.ar-start{min-width:128px}.ar-bl .ar-chipbtn{padding:8px 9px;font-size:10px;min-height:44px}.ar-bl{gap:5px}}
+@media(max-width:720px) and (orientation:landscape){.ar-mode{min-width:112px;max-width:124px;padding:6px 8px}.ar-mode small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ar-start{min-width:128px}.ar-bl .ar-chipbtn{padding:8px 9px;font-size:10px;min-height:44px}.ar-bl{gap:5px;flex-wrap:wrap;max-width:calc(100vw - 280px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px))}}
 /* portrait phones: stack the bottom controls instead of overlapping them */
 @media(orientation:portrait){
 .ar-title{display:none}

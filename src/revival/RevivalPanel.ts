@@ -1,3 +1,5 @@
+import { Phase6WorldToken } from '@/expansion/Phase6WorldModule';
+import { SceneGate, WAITING_NOTICE_SECONDS } from './sceneGate';
 import type { GameContext } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
 import { PLAYER_ID } from '@/civilization/relationships';
@@ -62,6 +64,12 @@ export class RevivalPanel {
       const open = this.btn('Registry', () => this.show(this.tab)); open.style.cssText += ';pointer-events:auto;margin-top:6px;min-height:40px;width:100%';
       this.tracker.appendChild(open);
     }
+    // Shown when a scene has been held back for a while; tapping it is the player's own choice to watch now.
+    this.waiting = el('button', 'position:absolute;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:22;display:none;min-height:44px;padding:6px 14px;border-radius:22px;border:1px solid #ffe9a8;background:rgba(12,16,18,.88);color:#ffe9a8;font-size:12px;pointer-events:auto;cursor:pointer;white-space:nowrap') as HTMLButtonElement;
+    this.waiting.textContent = 'Story event waiting · view';
+    this.waiting.className = 'ew-story-waiting';
+    this.waiting.addEventListener('click', () => { if (!this.opened) this.startCut(); });
+    root.append(this.waiting);
     root.append(this.overlay, this.bar, this.cut, this.tracker);
     window.addEventListener('keydown', this.onKey); window.addEventListener('resize', this.onResize);
     this.applyLayout();
@@ -113,15 +121,29 @@ export class RevivalPanel {
     this.ctx.services.get(Tokens.Input).setGameplayEnabled(true);
   }
 
-  update(): void {
+  /** Gathering and attack signals are fed in by the module. */
+  readonly gate = new SceneGate();
+
+  update(dt: number): void {
     const game = this.ctx.services.get(Tokens.Game);
-    if (game.phase !== 'playing') { if (this.opened) this.close(); this.tracker.style.display = 'none'; this.bar.style.display = 'none'; return; }
+    if (game.phase !== 'playing') { this.waiting.style.display = 'none'; if (game.phase === 'menu') { this.closeCut(); this.gate.reset(); } if (this.opened) this.close(); this.tracker.style.display = 'none'; this.bar.style.display = 'none'; return; }
     const input = this.ctx.services.get(Tokens.Input);
     if (!this.cutOpen && input.wasPressed('revival') && performance.now() - this.lastClose > 250) { if (this.opened) this.close(); else this.show(this.tab); }
     const reviving = this.sys.allStatues().find((s) => s.reviving > 0 && !s.revived);
     if (reviving) { this.bar.style.display = 'block'; this.barFill.style.width = `${Math.round(reviving.reviving * 100)}%`; } else this.bar.style.display = 'none';
     // Story cutscenes belong to the Survival journey: never lock the player in the middle of an Arena match (they stay queued).
-    if (!this.cutOpen && !this.opened && this.sys.pendingCutscenes() > 0 && this.sys.clockSeconds() > 10 && (this.ctx.services.tryGet(Tokens.Match)?.phase ?? 'idle') === 'idle') this.startCut();
+    // A load or new journey can drop the scene on screen: close it rather than leave input locked.
+    if (this.cutOpen && this.sys.peekCutscene()?.id !== this.cutId) { this.closeCut(); this.gate.reset(); }
+    // Scenes also wait for a calm moment (see SceneGate); until then they stay queued and saved.
+    const player = this.ctx.services.get(Tokens.Player);
+    const calm = this.gate.update(dt, {
+      swimming: player.swimming, climbing: (player as { climbing?: boolean }).climbing === true,
+      aboard: this.ctx.services.tryGet(Phase6WorldToken)?.isAboard === true, gatherHeld: input.isDown('interact'), uiOpen: !this.cutOpen && player.controlsLocked,
+    });
+    const held = this.sys.pendingCutscenes() > 0 && !this.cutOpen && this.sys.clockSeconds() > 10;
+    this.waited = held ? this.waited + dt : 0;
+    this.waiting.style.display = this.waited > WAITING_NOTICE_SECONDS && !this.opened ? 'block' : 'none';
+    if (calm && !this.cutOpen && !this.opened && this.sys.pendingCutscenes() > 0 && this.sys.clockSeconds() > 10 && (this.ctx.services.tryGet(Tokens.Match)?.phase ?? 'idle') === 'idle') this.startCut();
     this.timer += 1;
     if (this.timer % 30 === 1) {
       const g = this.sys.guide();
@@ -133,9 +155,10 @@ export class RevivalPanel {
   }
 
   // --- cutscene ---
-  private cutLines: string[] = []; private cutTitle = ''; private cutIndex = 0;
+  private waiting!: HTMLButtonElement; private waited = 0; private cutId = ''; private cutLines: string[] = []; private cutTitle = ''; private cutIndex = 0;
   private startCut(): void {
-    const c = this.sys.takeCutscene(); if (!c) return;
+    const c = this.sys.peekCutscene(); if (!c) return;
+    this.cutId = c.id;
     this.cutLines = c.lines; this.cutTitle = c.title; this.cutIndex = 0; this.cutOpen = true;
     this.cut.style.display = 'flex';
     this.ctx.services.get(Tokens.Input).setGameplayEnabled(false);
@@ -152,6 +175,12 @@ export class RevivalPanel {
   private advanceCut(): void {
     this.cutIndex++;
     if (this.cutIndex < this.cutLines.length) { this.drawCut(); return; }
+    this.sys.finishCutscene(this.cutId);
+    this.gate.rest();
+    this.closeCut();
+  }
+  private closeCut(): void {
+    if (!this.cutOpen) return;
     this.cutOpen = false; this.cut.style.display = 'none';
     this.ctx.services.get(Tokens.Player).unlockControls('revival-cutscene');
     this.ctx.services.get(Tokens.Input).setGameplayEnabled(true);
@@ -200,7 +229,10 @@ export class RevivalPanel {
       const body = `${REGION_NAMES[s.region] ?? s.region} · ${s.discovery.replace('_', ' ')} · ${d} units away\nCondition: ${s.condition}. ${this.sys.conditionText(s.condition)}\n${c?.discoveryHint ?? ''}\n${reqs}${adv ? `\n${adv}` : ''}`;
       const acts: HTMLElement[] = [];
       const near = d <= REVIVE_RANGE;
-      if (s.reviving > 0) acts.push(this.btn(`Waking… ${Math.round(s.reviving * 100)}%`, () => undefined, true));
+      if (s.reviving > 0) {
+        acts.push(this.btn(`Waking… ${Math.round(s.reviving * 100)}%${this.sys.ceremonySupported(s.id) ? '' : ' (paused: nobody near)'}`, () => undefined, true));
+        acts.push(this.btn('Cancel ceremony', () => { const r = this.sys.cancelRevival(s.id); this.say(r.ok ? 'Ceremony cancelled. Your fluid is returned.' : r.reason ?? 'Not possible.'); }));
+      }
       else {
         acts.push(this.btn('Take sample', () => this.say(this.sys.takeSample(s.id) ? 'Sample collected.' : near ? 'No sample possible (already taken?).' : 'Move closer to the sleeper.'), s.sampled || !near));
         if (s.condition === 'fragmentary' && !s.mended) acts.push(this.btn('Mend statue', () => this.say(this.sys.mend(s.id) ? 'The statue is mended.' : 'Needs restorative chemistry, cement ×2, clay ×3 and proximity.'), !this.sys.canMend(s.id)));
@@ -295,7 +327,7 @@ export class RevivalPanel {
     for (const l of REVIVAL_LORE) this.card(have.has(l.id) ? l.title : '???', have.has(l.id) ? l.text : 'Not yet discovered.');
   }
 
-  dispose(): void { window.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize); this.tracker.remove(); this.overlay.remove(); this.bar.remove(); this.cut.remove(); if (this.opened) this.close(); }
+  dispose(): void { window.removeEventListener('keydown', this.onKey); window.removeEventListener('resize', this.onResize); this.tracker.remove(); this.overlay.remove(); this.bar.remove(); this.cut.remove(); this.waiting.remove(); if (this.opened) this.close(); }
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, css: string): HTMLElementTagNameMap[K] {

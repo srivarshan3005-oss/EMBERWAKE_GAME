@@ -1,3 +1,4 @@
+import { E_TIER } from '@/interaction/priority';
 import * as THREE from 'three';
 import { createToken } from '@/core/ServiceRegistry';
 import type { FrameInfo, GameContext, GameModule } from '@/shared/contracts/module';
@@ -14,11 +15,12 @@ import { ropeReleaseVelocity, stepRopeSwing, type RopeSwingState } from '@/expan
 import { GameplayApiToken } from '@/gameplay/FoundationGameplayModule';
 import type { GameplayApi } from '@/gameplay/GameplayModule';
 import { buildIslandPatches } from '@/expansion/Phase6Archipelago';
+import { skiffAccess } from '@/expansion/transport';
 
 interface GrappleAnchor { readonly id: string; readonly x: number; readonly z: number; readonly y: number; readonly islandId: string }
 interface GrappleFlight { readonly anchor: GrappleAnchor; state: RopeSwingState }
 interface IslandPort { readonly id: string; readonly islandId: string; readonly name: string; readonly x: number; readonly z: number; readonly shoreX: number; readonly shoreZ: number; readonly angle: number; readonly pierLength: number }
-interface Phase6Save { version: 1; boat: { x: number; z: number; yaw: number }; dockedPortId?: string | null }
+interface Phase6Save { version: 1; boat: { x: number; z: number; yaw: number }; dockedPortId?: string | null; aboard?: boolean }
 
 export interface Phase6WorldService {
   readonly boatPosition: Readonly<{ x: number; z: number }>;
@@ -36,12 +38,20 @@ const BIOME_COLOURS: Record<IslandRecord['biome'], number> = {
 };
 const BOAT_DECK_Y = 1.12;
 const BOAT_INTERACT_RANGE = 7.5;
+
+/** What E offers for the skiff, or null when it is out of reach. Aboard, leaving outranks anything on the shore. */
+export function skiffOffer(s: { aboard: boolean; boatDistance: number; nearPort: boolean; unlocked: boolean; facing: boolean }): { prompt: string; priority: number } | null {
+  if (s.aboard) return { prompt: 'Leave the skiff', priority: E_TIER.leaveSkiff };
+  if (s.boatDistance > BOAT_INTERACT_RANGE && !s.nearPort) return null;
+  const aimed = s.facing && s.boatDistance <= BOAT_INTERACT_RANGE;
+  return { prompt: s.unlocked ? 'Board the skiff' : 'Board the skiff (needs Woodworking)', priority: aimed ? E_TIER.aimedBoat : E_TIER.nearBoat };
+}
 const GRAPPLE_RANGE = 38;
 
 /** Phase 6/7 world-space archipelago, skiff, generated harbors and constrained grapple traversal. */
 export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldService {
   readonly id = 'phase6-world';
-  readonly dependsOn = ['world', 'player', 'input', 'game', 'save', 'exploration', 'phase5-adventure', 'gameplay'] as const;
+  readonly dependsOn = ['world', 'player', 'input', 'game', 'save', 'exploration', 'phase5-adventure', 'gameplay', 'interaction'] as const;
   readonly saveId = 'phase6-world';
   readonly saveVersion = 1;
   private ctx!: GameContext;
@@ -105,6 +115,20 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
     ctx.render.scene.add(this.islandRoot, this.boatRoot, this.rope);
     this.rope.visible = false;
     ctx.services.register(Phase6WorldToken, this);
+    // Boarding goes through the interaction system so one E press does exactly one thing: the one the prompt names.
+    this.offs.push(ctx.services.get(Tokens.Interaction).registerProvider({
+      id: 'skiff',
+      collect: (origin, _radius, out) => {
+        const offer = skiffOffer({
+          aboard: this.aboard, boatDistance: Math.hypot(origin.x - this.boatX, origin.z - this.boatZ),
+          // Same heading convention as the interaction system: yaw 0 looks toward -Z.
+          facing: (-(this.boatX - origin.x) * Math.sin(this.player.lookYaw) - (this.boatZ - origin.z) * Math.cos(this.player.lookYaw)) > 0.6 * Math.hypot(origin.x - this.boatX, origin.z - this.boatZ),
+          nearPort: !!this.findPortNear(origin.x, origin.z, 28), unlocked: skiffAccess((id) => this.gameplay.science.isResearched(id)).ok,
+        });
+        // Placed on the player: boarding does not depend on which way you face.
+        if (offer) out.push({ id: 'skiff', position: { x: origin.x, y: origin.y, z: origin.z }, radius: 1, prompt: offer.prompt, priority: offer.priority, onInteract: () => this.toggleBoarding() });
+      },
+    }));
     ctx.services.get(Tokens.Save).register(this);
     this.offs.push(ctx.events.on('world:seedChanged', ({ seed }) => this.rebuildArchipelago(seed)));
     this.offs.push(ctx.events.on('game:phaseChanged', ({ to }) => {
@@ -117,15 +141,18 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
 
   fixedUpdate(dt: number): void {
     if (this.ctx.services.get(Tokens.Game).phase !== 'playing') return;
-    const input = this.ctx.services.get(Tokens.Input);
-    if (input.wasPressed('interact')) this.toggleBoarding();
-    if (input.wasPressed('grapple') && !this.aboard) { if (this.grapple) this.releaseGrapple(); else this.beginGrapple(); }
-    if (this.grapple && input.wasPressed('jump')) this.releaseGrapple();
+    // Key edges (interact/grapple/jump) are handled once per rendered frame in update(): wasPressed() stays true for the
+    // whole frame and fixedUpdate can run several ticks per frame on slow devices, which would toggle boarding repeatedly.
     if (this.grapple) this.advanceGrapple(dt);
     if (this.aboard) this.advanceBoat(dt);
   }
 
   update(frame: FrameInfo): void {
+    if (this.ctx.services.get(Tokens.Game).phase === 'playing') {
+      const input = this.ctx.services.get(Tokens.Input);
+      if (input.wasPressed('grapple') && !this.aboard) { if (this.grapple) this.releaseGrapple(); else this.beginGrapple(); }
+      if (this.grapple && input.wasPressed('jump')) this.releaseGrapple();
+    }
     if (this.ctx.services.get(Tokens.Game).phase !== 'playing') {
       this.rope.visible = false;
       return;
@@ -333,7 +360,7 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
     if (this.aboard) {
       const shore = this.findShoreLanding();
       if (!shore) {
-        this.ctx.events.emit('ui:toast', { message: 'Sail closer to an island harbor before leaving the skiff.', kind: 'info' });
+        this.ctx.events.emit('ui:toast', { message: 'Sail closer to an island harbor before leaving the skiff.', kind: 'warning' });
         return;
       }
       this.aboard = false;
@@ -343,6 +370,9 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
       this.ctx.events.emit('ui:toast', { message: port ? `Docked at ${port.name}. The harbor can transfer known cargo to your backpack.` : 'You stepped ashore. The skiff is ready when you return.', kind: 'success' });
       return;
     }
+    const access = skiffAccess((id) => this.gameplay.science.isResearched(id));
+    if (!access.ok) { this.ctx.events.emit('ui:toast', { message: access.message, kind: 'warning' }); return; }
+    if (this.gameplay.inventory.overflow) { this.ctx.events.emit('ui:toast', { message: 'Unload and unhitch the handcart before boarding the skiff.', kind: 'warning' }); return; }
     const nearbyPort = this.findPortNear(this.player.position.x, this.player.position.z, 28);
     const boatDistance = Math.hypot(this.player.position.x - this.boatX, this.player.position.z - this.boatZ);
     if (boatDistance > BOAT_INTERACT_RANGE && !nearbyPort) {
@@ -506,7 +536,7 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
     this.rope.visible = true;
   }
 
-  serialize(): Phase6Save { return { version: 1, boat: { x: this.boatX, z: this.boatZ, yaw: this.boatYaw }, dockedPortId: this.dockedId }; }
+  serialize(): Phase6Save { return { version: 1, boat: { x: this.boatX, z: this.boatZ, yaw: this.boatYaw }, dockedPortId: this.dockedId, aboard: this.aboard }; }
   deserialize(raw: unknown, version = 1): void {
     if (!raw || typeof raw !== 'object' || version !== 1) throw new Error('Unsupported Phase 6 world save.');
     const data = raw as Partial<Phase6Save>;
@@ -520,7 +550,7 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
       const safe = this.findWaterNear(this.boatX, this.boatZ);
       this.boatX = safe.x; this.boatZ = safe.z;
     }
-    this.aboard = false;
+    this.aboard = data.aboard === true; // advanceBoat re-seats the player on the deck every tick
     this.boatSpeed = 0;
     this.grapple = null;
     this.dockedId = typeof data.dockedPortId === 'string' && this.ports.some((port) => port.id === data.dockedPortId) &&

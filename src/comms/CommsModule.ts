@@ -6,6 +6,7 @@ import type { FrameInfo, GameContext, GameModule } from '@/shared/contracts/modu
 import type { Interactable } from '@/shared/contracts/interaction';
 import { Tokens } from '@/shared/tokens';
 import { COMMS_EVENTS, Deduper, draftForEvent, toMessage, type CommsDraft, type CommsLookup } from './CommsRules';
+import { NarrativeToken } from '@/narrative/token';
 import { conversation, type DialogueVillager, type DialogueWorld } from './Dialogue';
 import type { CommsKind, CommsMessage } from './types';
 
@@ -16,6 +17,8 @@ declare module '@/shared/events' {
     /** Emitted by any system that revives or recruits a person (e.g. a future revival mechanic). */
     'humanity:revived': { npcId?: string; name?: string };
     'comms:openLog': Record<string, never>;
+    /** A villager speaks one dialogue line (emitted when the line appears). Characters use it for lip-sync and expression. */
+    'npc:spoke': { id: string; text: string; topic: string; bond: 'stranger' | 'acquaintance' | 'friend' | 'close' | 'rival' };
   }
 }
 
@@ -166,6 +169,8 @@ export class CommsModule implements GameModule {
     const civ = this.ctx.services.get(CivilizationWorldToken);
     const v = civ.civ.villagers.get(villagerId);
     if (!v) return;
+    // Characters with authored branching dialogue open the dialogue panel; everyone else uses composed lines.
+    if (this.ctx.services.tryGet(NarrativeToken)?.openConversation(v.id)) return; // the host credits the talk (once per day)
     const player = this.ctx.services.get(Tokens.Player);
     const world = this.ctx.services.get(Tokens.World);
     const climate = this.ctx.services.tryGet(ClimateServiceToken);
@@ -180,7 +185,10 @@ export class CommsModule implements GameModule {
     this.pick.set(v.id, n);
     const lines = conversation(dv, dw, n + Math.floor(world.clock.hour));
     lines.forEach((line, i) => {
-      setTimeout(() => this.post({ kind: 'npc', title: v.name, text: line.text, source: v.name, priority: 'normal' }, { broadcast: false }), i * 900);
+      setTimeout(() => {
+        this.post({ kind: 'npc', title: v.name, text: line.text, source: v.name, priority: 'normal' }, { broadcast: false });
+        this.ctx.events.emit('npc:spoke', { id: v.id, text: line.text, topic: line.topic, bond });
+      }, i * 900);
     });
     // In co-op the session layer routes this to the host (the guest's own copy of the world is replicated).
     if (!this.talkRouter?.(v.id)) this.applyTalk(v.id);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldFeature } from '@/shared/contracts/world';
 import type { FeatureKind } from '@/shared/types';
 import { applyWindSway } from './WindUniforms';
+import { featureCollisionRadius } from './FeatureCollision';
 
 type Slot = 'trunk' | 'crown' | 'rock' | 'bush' | 'reed' | 'pillar' | 'cactus';
 
@@ -34,14 +35,7 @@ export class FeatureRenderer {
 
   /** Visible collision radius used by the player (same numbers drive rendering scale). */
   static collisionRadius(kind: FeatureKind, scale: number): number {
-    switch (kind) {
-      case 'tree': return 0.32 * scale;
-      case 'rock': return 0.55 * scale;
-      case 'ore_outcrop': return 0.7 * scale;
-      case 'ruin_pillar': return 0.5 * scale;
-      case 'cactus': return 0.32 * scale;
-      default: return 0;
-    }
+    return featureCollisionRadius(kind, scale);
   }
 
   build(features: readonly WorldFeature[]): THREE.Group {

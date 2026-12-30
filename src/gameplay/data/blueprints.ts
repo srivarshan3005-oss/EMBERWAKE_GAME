@@ -58,6 +58,8 @@ export interface BlueprintDef {
   maxHp: number;
   provides: BlueprintProvides;
   requiredTech?: string;
+  /** Blueprint this structure can be upgraded to in place (see ConstructionSystem.upgrade). */
+  upgradesTo?: string;
 }
 
 const c = (...pairs: [string, number][]): StackSpec[] => pairs.map(([itemId, count]) => ({ itemId, count }));
@@ -65,13 +67,13 @@ const c = (...pairs: [string, number][]): StackSpec[] => pairs.map(([itemId, cou
 const BASE_BLUEPRINT_DEFS: readonly BlueprintDef[] = [
   { id: 'campfire', name: 'Campfire', era: 'survival', footprint: { w: 1.2, d: 1.2 }, cost: c(['wood', 3], ['stone', 3]), buildWork: 3, maxHp: 20,
     provides: { stations: ['campfire'], fuelCapacity: 1800, warmth: { radius: 6, bonusC: 10 }, comfort: 1 } },
-  { id: 'lean_to', name: 'Lean-to Shelter', era: 'survival', footprint: { w: 3, d: 2.5 }, cost: c(['wood', 6], ['plant_fiber', 6]), buildWork: 8, maxHp: 60,
+  { id: 'lean_to', upgradesTo: 'thatch_hut', name: 'Lean-to Shelter', era: 'survival', footprint: { w: 3, d: 2.5 }, cost: c(['wood', 6], ['plant_fiber', 6]), buildWork: 8, maxHp: 60,
     provides: { housing: 1, shelterRadius: 2.5, warmth: { radius: 2.5, bonusC: 3 }, comfort: 1 } },
-  { id: 'storage_chest', name: 'Storage Chest', era: 'survival', footprint: { w: 1, d: 1 }, cost: c(['wood', 6], ['rope', 1]), buildWork: 4, maxHp: 50,
+  { id: 'storage_chest', upgradesTo: 'storehouse', name: 'Storage Chest', era: 'survival', footprint: { w: 1, d: 1 }, cost: c(['wood', 6], ['rope', 1]), buildWork: 4, maxHp: 50,
     provides: { storageSlots: 20 }, requiredTech: 'communal_hearth' },
   { id: 'farm_plot', name: 'Farm Plot', era: 'community', footprint: { w: 2, d: 2 }, cost: c(['wood', 2], ['plant_fiber', 2]), buildWork: 4, maxHp: 30,
     provides: {}, requiredTech: 'agriculture' },
-  { id: 'thatch_hut', name: 'Thatch Hut', era: 'community', footprint: { w: 3.5, d: 3.5 }, cost: c(['wood', 8], ['plant_fiber', 10], ['rope', 2]), buildWork: 20, maxHp: 120,
+  { id: 'thatch_hut', upgradesTo: 'wooden_house', name: 'Thatch Hut', era: 'community', footprint: { w: 3.5, d: 3.5 }, cost: c(['wood', 8], ['plant_fiber', 10], ['rope', 2]), buildWork: 20, maxHp: 120,
     provides: { housing: 2, shelterRadius: 3, warmth: { radius: 3, bonusC: 6 }, comfort: 2 }, requiredTech: 'shelter_building' },
   { id: 'drying_rack', name: 'Drying Rack', era: 'community', footprint: { w: 1.5, d: 1 }, cost: c(['wood', 4], ['rope', 2]), buildWork: 5, maxHp: 30,
     provides: { stations: ['drying_rack'] }, requiredTech: 'food_preservation' },

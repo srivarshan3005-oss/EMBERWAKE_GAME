@@ -4,6 +4,7 @@ import type { GameEvents } from '@/shared/events';
 import { CHARACTERS } from '@/shared/lore';
 import type { CharacterId } from '@/shared/types';
 import { BUNDLES, HEROES, HUD_PRESET_COUNT, MAP_THEMES, TEAM_MODES, hudCssVars, type ArenaStore, type Hero, type MapTheme } from './arenaData';
+import { createCharacterPreview, type CharacterPreview, type HairStyle } from '@/game/CharacterPreview';
 import { companionArt, heroFigure, heroPortrait, icon } from './heroArt';
 
 type View = 'home' | 'heroes' | 'maps' | 'bundles' | 'hud';
@@ -57,7 +58,13 @@ export class ArenaLobbyScreen implements FlowScreen {
     this.el.style.display = 'block';
     this.render();
   }
-  hide(): void { this.el.style.display = 'none'; }
+  hide(): void { this.el.style.display = 'none'; this.disposePreview(); }
+
+  private preview: CharacterPreview | null = null;
+  private disposePreview(): void { this.preview?.dispose(); this.preview = null; }
+  private static readonly HAIR: Record<string, HairStyle> = { short: 'short', long: 'long', spiky: 'swept', bun: 'tied', hood: 'short' };
+  private is3d(): boolean { try { return localStorage.getItem('emberwake.lobby3d.v1') === '1'; } catch { return false; } }
+  private set3d(on: boolean): void { try { localStorage.setItem('emberwake.lobby3d.v1', on ? '1' : '0'); } catch { /* storage unavailable: the choice just won't persist */ } }
 
   private h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] {
     const e = document.createElement(tag);
@@ -81,6 +88,7 @@ export class ArenaLobbyScreen implements FlowScreen {
   private go(v: View): void { this.view = this.view === v ? 'home' : v; this.render(); }
 
   private render(): void {
+    this.disposePreview();
     const { store } = this.d;
     const st = store.state;
     const hero = store.hero;
@@ -113,8 +121,32 @@ export class ArenaLobbyScreen implements FlowScreen {
     this.stage.append(fig, pet);
     const name = this.h('div', 'ar-name', `${hero.name.toUpperCase()} <em>${hero.perkName}</em>`);
     const tog = this.h('div', 'ar-statebtn');
+    // Opt-in interactive 3D view (same avatar as gameplay). Falls back to the illustration if WebGL is unavailable.
+    const hex = (c: string): number => Number.parseInt(c.replace('#', ''), 16) || 0;
+    if (this.is3d()) {
+      const pv = createCharacterPreview(hex(hero.outfit));
+      pv.setAppearance(hex(hero.skin), hex(hero.hair)); pv.setHairStyle(ArenaLobbyScreen.HAIR[hero.hairStyle] ?? 'short');
+      pv.element.style.cssText += ';position:absolute;left:50%;top:6%;height:78%;width:min(46vw,340px);transform:translateX(-50%);z-index:3;border-radius:14px;background:transparent';
+      pv.element.tabIndex = 0;
+      pv.element.addEventListener('keydown', (e) => {
+        const k = e.key;
+        if (k === 'ArrowLeft') { pv.rotate(-0.25); e.preventDefault(); } else if (k === 'ArrowRight') { pv.rotate(0.25); e.preventDefault(); }
+        else if (k === '+' || k === '=') { pv.zoom(-0.25); e.preventDefault(); } else if (k === '-') { pv.zoom(0.25); e.preventDefault(); }
+      });
+      this.preview = pv; this.stage.append(pv.element); fig.style.visibility = 'hidden';
+      // If the browser refuses WebGL, restore the illustration instead of showing an empty stage.
+      setTimeout(() => { if (this.preview === pv && !pv.ready) { pv.dispose(); this.preview = null; fig.style.visibility = ''; this.set3d(false); this.render(); } }, 1500);
+    }
+    tog.append(this.btn('ar-chipbtn', this.is3d() ? '3D VIEW: ON' : '3D VIEW: OFF', () => { this.set3d(!this.is3d()); this.render(); }, 'Toggle interactive 3D character view'));
+    if (this.preview) {
+      const pv = this.preview;
+      const ctl = (text: string, label: string, run: () => void): void => { const b = this.btn('ar-chipbtn ar-3dctl', text, run, label); b.style.minWidth = '44px'; b.style.minHeight = '44px'; tog.append(b); };
+      ctl('⟲', 'Rotate left', () => pv.rotate(-0.4)); ctl('⟳', 'Rotate right', () => pv.rotate(0.4));
+      ctl('+', 'Zoom in', () => pv.zoom(-0.3)); ctl('−', 'Zoom out', () => pv.zoom(0.3));
+    }
     let stone = false;
-    tog.append(this.btn('ar-chipbtn', 'PREVIEW STONE ⇄ HUMAN', () => {
+    // The stone/human toggle animates the illustration only, so it is omitted while the 3D view is showing.
+    if (!this.preview) tog.append(this.btn('ar-chipbtn', 'PREVIEW STONE ⇄ HUMAN', () => {
       stone = !stone;
       fig.classList.remove('thaw');
       if (!stone) { void fig.offsetWidth; fig.classList.add('thaw'); }

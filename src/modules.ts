@@ -1,12 +1,14 @@
 import { createBattleWorldModules } from '@/battleworld';
 import { civilizationModules } from '@/civilization';
 import { AudioModule } from '@/engine/AudioModule';
+import { GameplayAudioModule } from '@/audio/GameplayAudioModule';
 import { EngineModule } from '@/engine/EngineModule';
 import { GraphicsModule } from '@/engine/GraphicsModule';
 import { SettingsModule } from '@/engine/SettingsModule';
 import { RevivalModule } from '@/revival/RevivalModule';
 import { ScienceProgressModule } from '@/science/ScienceProgressModule';
 import { MapHudModule } from '@/ui/MapHudModule';
+import { VitalsHudModule } from '@/ui/VitalsHudModule';
 import { FlowModule } from '@/game/FlowModule';
 import { GameStateModule } from '@/game/GameStateModule';
 import { gameplayModules } from '@/gameplay';
@@ -26,11 +28,13 @@ import { WorldAtmosphereModule } from '@/expansion/WorldAtmosphereModule';
 import { CinematicIntroModule } from '@/expansion/CinematicIntroModule';
 import { ResourceNodeVisualModule } from '@/expansion/ResourceNodeVisualModule';
 import { Phase6WorldModule } from '@/expansion/Phase6WorldModule';
+import { TransportModule } from '@/expansion/TransportModule';
 import { Phase7SiegeModule } from '@/expansion/Phase7SiegeModule';
 import { WorldModule } from '@/world/WorldModule';
 import { ClimateModule } from '@/world/ClimateModule';
 import { ArenaModule } from '@/arena/ArenaModule';
 import { CommsModule } from '@/comms/CommsModule';
+import { NarrativeModule } from '@/narrative/NarrativeModule';
 import { CoopAudioModule } from '@/multiplayer/coop/CoopAudio';
 import { MultiplayerModule } from '@/multiplayer/MultiplayerModule';
 import { explorationModules } from '@/exploration';
@@ -51,6 +55,8 @@ export function createModules(): GameModule[] {
     new SettingsModule(),
     new GraphicsModule(),
     new AudioModule(),
+    // Gameplay cues, footsteps, ambience and generative score on the live mixer (Team 6).
+    new GameplayAudioModule(),
     new UiModule(),
     new WorldModule(),
     new InputModule(),
@@ -67,6 +73,7 @@ export function createModules(): GameModule[] {
     ...explorationModules,
     new Phase5AdventureModule(),
     new Phase6WorldModule(),
+    new TransportModule(),
     new Phase7SiegeModule(),
     // --- Frontier expansion: voxel building, events, movement and control panels ---
     new FrontierBuildModule(),
@@ -84,6 +91,8 @@ export function createModules(): GameModule[] {
     new RevivalModule(),
     // --- Map HUD (Claude 6) ---
     new MapHudModule(),
+    // Survival vitals, temperature and critical warnings from the live vitals system (Team 6).
+    new VitalsHudModule(),
     // --- Game flow: menu / pause / new game / continue ---
     new FlowModule(),
     // --- Visual presentation: original cinematic intro and living-world details ---
@@ -93,6 +102,8 @@ export function createModules(): GameModule[] {
     new ArenaModule(),
     // Offline NPC/player communication and optional cooperative audio from the original complete track.
     new CommsModule(),
+    // Narrative layer (Claude Team 5): branching dialogue, companions, routines, story encounters.
+    new NarrativeModule(),
     new CoopAudioModule(),
     // Peer-to-peer Duo is layered on the existing offline-first world; it never owns the local player.
     new MultiplayerModule(),

@@ -42,6 +42,8 @@ export interface WildlifeDeps {
   events: EventPort;
   penCenter: () => Vec3;
   playerPosition: () => Vec3 | null;
+  /** Ground where no animal attacks the player (the start camp). */
+  sanctuary?: () => { x: number; z: number; radius: number };
   tribes?: WildlifeTribeLink;
 }
 export interface WildlifeConfig {
@@ -50,12 +52,15 @@ export interface WildlifeConfig {
 }
 export interface WildlifeSave {
   version: number; day: number; nextId: number; sexToggle?: number; acc: number; rngState: number; animals: Animal[]; carcasses: Carcass[];
+  /** Region layout the positions belong to; absent in older saves. */
+  layout?: number;
   regions: Record<string, RegionState>; status: Record<string, WildlifeStatus>; stats: { births: number; deaths: number; kills: number; predations: number };
 }
 export interface LoadReport { loaded: number; dropped: number }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const d2 = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
+// Plain square root: Math.hypot is several times slower and this runs for every animal pair on every step.
+const d2 = (a: Vec3, b: Vec3) => Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.z - b.z) * (a.z - b.z));
 const CELL = 30;
 const cellKey = (x: number, z: number) => (Math.floor(x / CELL) + 5000) * 10007 + (Math.floor(z / CELL) + 5000);
 const finite = (...n: number[]) => n.every((x) => Number.isFinite(x));
@@ -140,12 +145,12 @@ export class WildlifeSystem implements WildlifeHooks {
   private randomPoint(region: RegionId, aquatic: boolean): Vec3 {
     const c = this.d.regions.center(region);
     const water = this.d.regions.waterPoints(region);
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 16; i++) {
       let x: number, z: number;
       if (aquatic && water.length) { const w = this.rng.pick(water); x = w.x + this.rng.range(-14, 14); z = w.z + this.rng.range(-14, 14); }
       else { const ang = this.rng.range(0, Math.PI * 2), r = Math.sqrt(this.rng.next()) * 150; x = c.x + Math.cos(ang) * r; z = c.z + Math.sin(ang) * r; }
       const p = { x, y: this.d.world.groundHeightAt(x, z), z };
-      if (aquatic || this.d.world.isWalkable(p)) return p;
+      if (aquatic || (this.d.world.isWalkable(p) && this.d.regions.regionAt(x, z) === region)) return p;
     }
     return { x: c.x, y: this.d.world.groundHeightAt(c.x, c.z), z: c.z };
   }
@@ -201,12 +206,16 @@ export class WildlifeSystem implements WildlifeHooks {
   }
 
   private nearby(p: Vec3, r: number, pred: (a: Animal) => boolean): Animal | null {
-    let best: Animal | null = null, bd = r;
+    let best: Animal | null = null, bd = r * r;
     const c0 = Math.floor((p.x - r) / CELL), c1 = Math.floor((p.x + r) / CELL), z0 = Math.floor((p.z - r) / CELL), z1 = Math.floor((p.z + r) / CELL);
     for (let cx = c0; cx <= c1; cx++) for (let cz = z0; cz <= z1; cz++) {
       const cell = this.grid.get((cx + 5000) * 10007 + (cz + 5000));
       if (!cell) continue;
-      for (const o of cell) { const dd = d2(p, o.position); if (dd < bd && o.health > 0 && this.animals.has(o.id) && pred(o)) { bd = dd; best = o; } }
+      for (const o of cell) {
+        // Cheapest rejections first; squared distances order the same way.
+        const dx = p.x - o.position.x, dz = p.z - o.position.z, dd = dx * dx + dz * dz;
+        if (dd < bd && pred(o) && o.health > 0 && this.animals.has(o.id)) { bd = dd; best = o; }
+      }
     }
     return best;
   }
@@ -244,7 +253,7 @@ export class WildlifeSystem implements WildlifeHooks {
     // Desperate animals only run from threats that are practically on top of them.
     const desperate = a.thirst < 15 || a.hunger < 10;
     if (threat && (!desperate || d2(a.position, threat) < 12)) { a.state = 'flee'; this.flee(a, def, threat, dt); return; }
-    if (adult && def.aggression > 0 && player && d2(a.position, player) < def.aggression * this.stealth && (a.hunger < 85 || def.territory > 0)) { this.attackPlayer(a, def, dt, player); return; }
+    if (adult && def.aggression > 0 && player && !this.sheltered(player) && d2(a.position, player) < def.aggression * this.stealth && (a.hunger < 85 || def.territory > 0)) { this.attackPlayer(a, def, dt, player); return; }
     if (def.prey.length > 0 && a.hunger < (def.diet === 'omnivore' ? 35 : 60) && this.hunt(a, def, dt, adult ? 1 : 0.5)) return;
     if (a.thirst < 45 || (a.state === 'drink' && a.thirst < 85)) { if (this.drink(a, def, dt, dtDays)) return; }
     if (def.diet !== 'carnivore' && a.hunger < 30 && this.graze(a, def, dt, dtDays, this.rs(a.region))) return;
@@ -255,7 +264,9 @@ export class WildlifeSystem implements WildlifeHooks {
   }
 
   private findThreat(a: Animal, def: SpeciesDef, player: Vec3 | null): Vec3 | null {
-    if (def.skittish > 0 && player && d2(a.position, player) < def.skittish * this.stealth) return player;
+    // An animal that is about to attack the player must not treat them as a threat, or it flees at the range it should strike from.
+    const hunts = a.ageDays >= def.maturityDays && def.aggression > 0 && !!player && !this.sheltered(player) && (a.hunger < 85 || def.territory > 0);
+    if (!hunts && def.skittish > 0 && player && d2(a.position, player) < def.skittish * this.stealth) return player;
     const preds = this.predatorsOf.get(def.id);
     if (!preds) return null;
     const p = this.nearby(a.position, def.sense, (o) => preds.has(o.species) && o.hunger < 75 && !o.domesticated);
@@ -497,6 +508,10 @@ export class WildlifeSystem implements WildlifeHooks {
   }
 
   private breed(day: number, season: Season): void {
+    // Grown males present today, gathered once (newborns added below are never mature, so this stays exact).
+    const mateKey = (m: Animal): string => `${m.species}|${m.region}|${m.domesticated}`;
+    const mates = new Set<string>();
+    for (const m of this.animals.values()) if (m.sex === 'm' && m.ageDays >= this.sp(m.species).maturityDays) mates.add(mateKey(m));
     for (const a of [...this.animals.values()]) {
       const def = this.sp(a.species);
       if (a.pregnantDue !== null && a.pregnantDue <= day) {
@@ -510,7 +525,7 @@ export class WildlifeSystem implements WildlifeHooks {
         }
       } else if (a.sex === 'f' && a.pregnantDue === null && a.ageDays >= def.maturityDays && day - a.lastBirthDay >= def.birthCooldownDays
         && def.breedSeasons.includes(season) && a.hunger > 50 && (def.diet === 'aquatic' || a.thirst > 30)) {
-        const mate = [...this.animals.values()].some((m) => m.species === a.species && m.sex === 'm' && m.ageDays >= def.maturityDays && m.region === a.region && m.domesticated === a.domesticated);
+        const mate = mates.has(mateKey(a));
         if (mate && this.rng.next() < 0.35) a.pregnantDue = day + def.gestationDays;
       }
     }
@@ -610,10 +625,37 @@ export class WildlifeSystem implements WildlifeHooks {
     };
   }
 
+  private sheltered(p: { x: number; z: number }): boolean {
+    const s = this.d.sanctuary?.();
+    return !!s && Math.hypot(p.x - s.x, p.z - s.z) < s.radius;
+  }
+
+  private layout(): number | undefined { return (this.d.regions as { layout?: number }).layout; }
+
+  /** Move wild animals to their region's place in this layout, keeping herds together. Penned stock stays put. */
+  private relocate(): void {
+    const anchors = new Map<string, Vec3>();
+    for (const a of this.animals.values()) {
+      if (a.domesticated || a.state === 'penned') continue;
+      const def = this.sp(a.species);
+      // The species' own habitat wins over wherever the old map said the animal had wandered to.
+      if (!(a.region in def.habitat)) a.region = Object.keys(def.habitat)[0] as RegionId;
+      const aquatic = def.diet === 'aquatic';
+      let at: Vec3;
+      if (a.herdId) {
+        let herd = anchors.get(a.herdId);
+        if (!herd) { herd = this.randomPoint(a.region, aquatic); anchors.set(a.herdId, herd); }
+        at = { x: herd.x + this.rng.range(-8, 8), y: herd.y, z: herd.z + this.rng.range(-8, 8) };
+      } else at = this.randomPoint(a.region, aquatic);
+      a.position = { ...at }; a.home = { ...at }; a.target = null; a.targetId = null; a.state = 'idle';
+    }
+    this.herds.clear(); this.grid.clear();
+  }
+
   // ---- persistence ----------------------------------------------------
   serialize(): WildlifeSave {
     return {
-      version: 1, day: this.day, nextId: this.nextId, sexToggle: this.sexToggle, acc: this.acc, rngState: this.rng.state,
+      version: 1, layout: this.layout(), day: this.day, nextId: this.nextId, sexToggle: this.sexToggle, acc: this.acc, rngState: this.rng.state,
       animals: JSON.parse(JSON.stringify([...this.animals.values()])) as Animal[], carcasses: JSON.parse(JSON.stringify([...this.carcasses.values()])) as Carcass[],
       regions: Object.fromEntries(this.regionState), status: Object.fromEntries(this.status) as Record<string, WildlifeStatus>, stats: { ...this.stats },
     };
@@ -633,6 +675,8 @@ export class WildlifeSystem implements WildlifeHooks {
     for (const r of REGION_IDS) { const saved = s.regions?.[r]; if (saved && finite(saved.vegetation)) this.regionState.set(r, { ...saved }); }
     for (const [k, v] of Object.entries(s.status ?? {})) if (this.species.has(k)) this.status.set(k, v);
     this.day = s.day; this.nextId = s.nextId; this.sexToggle = s.sexToggle ?? 0; this.acc = s.acc; this.rng.state = s.rngState; Object.assign(this.stats, s.stats);
+    // Positions saved under another region layout are moved into the current one (after the RNG state is restored).
+    if (this.layout() !== undefined && s.layout !== this.layout()) this.relocate();
     return { loaded: this.animals.size, dropped };
   }
 }

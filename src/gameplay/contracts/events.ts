@@ -12,11 +12,15 @@ export interface GameplayEventMap {
   'structure:completed': { structureId: string; blueprintId: string; position: Vec3 };
   'structure:demolished': { structureId: string; blueprintId: string };
   'structure:damaged': { structureId: string; hp: number };
+  'structure:repaired': { structureId: string; hp: number; restoredHp: number };
+  'structure:upgraded': { structureId: string; fromBlueprintId: string; blueprintId: string };
   'crop:planted': { plotId: string; cropId: string };
   'crop:harvested': { plotId: string; cropId: string; yields: { itemId: string; count: number }[] };
   'crop:withered': { plotId: string; cropId: string };
   'vitals:critical': { stat: 'health' | 'hunger' | 'thirst' | 'temperature' };
   'player:died': { cause: string };
+  'player:slept': { structureId: string };
+  'item:discarded': { itemId: string; count: number };
   'research:started': { techId: string };
   'research:completed': { techId: string; era: EraId };
   'discovery:made': { discoveryId: string; kind: string; knowledge: number };

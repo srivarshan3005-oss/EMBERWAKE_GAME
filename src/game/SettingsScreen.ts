@@ -64,9 +64,10 @@ export function createSettingsScreen(manager: SettingsManager, audioControls: ()
     const box = el('div'); const g = manager.settings.graphics;
     const lv: ReadonlyArray<readonly [Level3, string]> = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
     box.append(
-      row('Quality preset', select([['auto', 'Auto (this device)'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['custom', 'Custom']] as const, g.preset, (v) => { manager.setPreset(v); render(); }, 'Quality preset')),
+      row('Quality preset', select([['auto', 'Auto (this device)'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['cinematic', 'Cinematic'], ['custom', 'Custom']] as const, g.preset, (v) => { manager.setPreset(v); render(); }, 'Quality preset')),
       row('Render distance (chunks)', slider(2, 8, 1, g.renderDistance, (v) => { manager.updateGraphics({ renderDistance: v }); note.textContent = RESTART_NOTES['renderDistance'] ?? ''; presetSync(); }, 'Render distance')),
-      row('Rendering scale', slider(0.5, 1.5, 0.05, g.renderScale, (v) => { manager.updateGraphics({ renderScale: v }); presetSync(); }, 'Rendering scale')),
+      row('Rendering scale', slider(0.5, 2, 0.05, g.renderScale, (v) => { manager.updateGraphics({ renderScale: v }); presetSync(); }, 'Rendering scale')),
+      row('Target resolution', select([['0', 'Device native × scale'], ['1080', '1080p'], ['1440', '1440p'], ['2160', '4K (3840×2160)']] as const, String(g.targetHeight) as '0', (v) => { manager.updateGraphics({ targetHeight: Number(v) as GraphicsSettings['targetHeight'] }); presetSync(); }, 'Target resolution'), 'Asks for a real drawing buffer of this height. Desktop only; the line below shows what your device actually granted.'),
       row('Frame-rate cap', select([['0', 'Uncapped'], ['30', '30 FPS'], ['45', '45 FPS'], ['60', '60 FPS'], ['90', '90 FPS'], ['120', '120 FPS']] as const, String(g.frameCap) as '0', (v) => { manager.updateGraphics({ frameCap: Number(v) as GraphicsSettings['frameCap'] }); presetSync(); }, 'Frame-rate cap')),
       row('Adaptive resolution', check(g.adaptiveResolution, (v) => { manager.updateGraphics({ adaptiveResolution: v }); presetSync(); }, 'Adaptive resolution'), 'Lowers resolution automatically when frames run long.'),
       row('Shadows', check(g.shadows, (v) => { manager.updateGraphics({ shadows: v }); presetSync(); }, 'Shadows')),
@@ -78,7 +79,7 @@ export function createSettingsScreen(manager: SettingsManager, audioControls: ()
     const summary = el('p', 'ew-menu-copy');
     const presetSync = (): void => {
       const r = manager.resolvedGraphics;
-      summary.textContent = r ? `Active: ${r.chunkRadius}-chunk radius · pixel ratio ${r.pixelRatio.toFixed(2)} · shadows ${r.shadows ? 'on' : 'off'} · ${r.frameCap ? r.frameCap + ' FPS cap' : 'uncapped'}${r.adaptive ? ' · adaptive' : ''}` : '';
+      summary.textContent = r ? `Active: ${r.chunkRadius}-chunk radius · buffer ${r.bufferWidth}×${r.bufferHeight}${r.targetHeight ? (r.targetReached ? ` (target ${r.targetHeight}p met)` : ` (target ${r.targetHeight}p NOT reached on this device)`) : ''} · pixel ratio ${r.pixelRatio.toFixed(2)} · shadows ${r.shadows ? 'on' : 'off'} · ${r.frameCap ? r.frameCap + ' FPS cap' : 'uncapped'}${r.adaptive ? ' · adaptive' : ''}` : '';
     };
     presetSync();
     box.append(note, summary);

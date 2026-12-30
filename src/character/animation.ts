@@ -67,6 +67,8 @@ export interface AnimInput {
   climbDir: number;
   vaulting: boolean;
   carrying: boolean;
+  /** Optional yaw rate in rad/s (positive turns right). Adds a banking lean while turning. */
+  turnRate?: number;
 }
 export const IDLE_INPUT: Readonly<AnimInput> = Object.freeze({
   speed: 0, vy: 0, grounded: true, swimming: false, diving: false, crouched: false, climbing: false, climbDir: 0, vaulting: false, carrying: false,
@@ -100,6 +102,28 @@ function clampUnit(v: number): number { return Math.max(-1, Math.min(1, v)); }
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 const ease = (t: number): number => { const x = clamp01(t); return x * x * (3 - 2 * x); };
+
+/** Distance covered by one full gait cycle (two steps) for each cyclic clip, in world units. */
+export const STRIDE_LENGTH = { walk: 1.7, run: 2.1, sprint: 2.2 } as const;
+/** Highest leg cadence (rad/s of gait phase, about 4 steps per second) so fast movement never looks frantic. */
+export const MAX_STRIDE_OMEGA = 13;
+const STRIDE_MATCH = 0.45;
+
+/**
+ * Gait phase rate for a ground speed. Starts from the original speed-based cadence and moves
+ * part of the way towards true stride matching (feet moving at ground speed), capped by
+ * MAX_STRIDE_OMEGA. This reduces foot sliding without making the legs flail; it cannot remove it
+ * entirely at the game's high movement speeds.
+ */
+export function strideOmega(speed: number, w: { walk: number; run: number; sprint: number }): number {
+  const v = Math.max(0, Number.isFinite(speed) ? speed : 0);
+  const legacy = 3 + v * 1.15;
+  const total = w.walk + w.run + w.sprint;
+  if (total < 0.01) return legacy;
+  const len = (w.walk * STRIDE_LENGTH.walk + w.run * STRIDE_LENGTH.run + w.sprint * STRIDE_LENGTH.sprint) / total;
+  const matched = (2 * Math.PI * v) / len;
+  return Math.min(Math.max(legacy, MAX_STRIDE_OMEGA), legacy + Math.max(0, matched - legacy) * STRIDE_MATCH);
+}
 
 interface ClipCtx { ph: number; time: number; speed: number; variant: string; prog: number; dir: number }
 
@@ -301,6 +325,10 @@ export class AnimationController {
   private stridePhase = 0;
   private time = 0;
   private landAmount = 0;
+  /** Smoothed landing squash used for the pose; `landAmount` itself jumps at impact. */
+  private landVisual = 0;
+  private smoothSpeed = 0;
+  private turnLean = 0;
   private lastGrounded = true;
   private lastVy = 0;
   private vaultTime = 0;
@@ -339,7 +367,7 @@ export class AnimationController {
     for (const l of this.layers) if (!state || l.req.state === state) l.target = 0;
   }
   reset(): void {
-    this.layers.length = 0; this.landAmount = 0; this.carryWeight = 0;
+    this.layers.length = 0; this.landAmount = 0; this.landVisual = 0; this.smoothSpeed = 0; this.turnLean = 0; this.carryWeight = 0;
     for (const s of LOCOMOTION_STATES) this.weights[s] = s === 'idle' ? 1 : 0;
     this.lastGrounded = true; this.lastVy = 0;
     Object.assign(this.pose, NEUTRAL_POSE);
@@ -364,12 +392,18 @@ export class AnimationController {
     if (sum > 0) for (const s of LOCOMOTION_STATES) this.weights[s] /= sum;
 
     // Phase advance depends on the dominant cyclic motion.
-    let omega = 3 + input.speed * 1.15;
+    this.smoothSpeed += (input.speed - this.smoothSpeed) * Math.min(1, step * 12);
+    let omega = strideOmega(this.smoothSpeed, this.weights);
     if (input.climbing) omega = 2.5 + Math.abs(input.climbDir) * 4.5;
     else if (input.swimming) omega = (input.diving ? 2.2 : 3.2) + input.speed * 1.2;
     else if (input.crouched) omega = 2.4 + input.speed * 1.9;
     if (input.climbing && input.climbDir === 0) omega = 0;
     this.stridePhase += step * omega;
+    // Standing still: settle the gait phase onto a foot-planted position so every start looks the same.
+    if (this.weights.idle > 0.97 && input.speed < 0.25 && input.grounded) {
+      const home = Math.round(this.stridePhase / (2 * Math.PI)) * 2 * Math.PI;
+      this.stridePhase += (home - this.stridePhase) * Math.min(1, step * 6);
+    }
     this.vaultTime = input.vaulting ? this.vaultTime + step : 0;
 
     // Weighted locomotion blend.
@@ -384,13 +418,24 @@ export class AnimationController {
     }
     Object.assign(this.pose, acc);
 
-    // Landing squash on the legs.
-    if (this.landAmount > 0.001) {
-      const leg = legIK(0.3 * this.landAmount, 0.05);
-      const a = this.landAmount;
+    // Landing squash on the legs (eased in over a few frames so impact never snaps the pose).
+    this.landVisual += (this.landAmount - this.landVisual) * Math.min(1, step * 30);
+    if (this.landVisual > 0.001) {
+      const a = this.landVisual;
+      const leg = legIK(0.3 * a, 0.05);
       this.pose.hipL = lerp(this.pose.hipL, leg.hip, a); this.pose.hipR = lerp(this.pose.hipR, leg.hip, a);
       this.pose.kneeL = lerp(this.pose.kneeL, leg.knee, a); this.pose.kneeR = lerp(this.pose.kneeR, leg.knee, a);
       this.pose.rootY = lerp(this.pose.rootY, -0.3 * a, a); this.pose.spine += 0.25 * a; this.pose.shoulderSpreadL += 0.3 * a; this.pose.shoulderSpreadR += 0.3 * a;
+    }
+
+    // Banking lean while turning (smoothed; only when grounded and moving so idle turns stay calm).
+    const turnGoal = input.grounded && !input.swimming && !input.climbing ? Math.max(-3, Math.min(3, input.turnRate ?? 0)) * Math.min(1, this.smoothSpeed / 4) : 0;
+    this.turnLean += (turnGoal - this.turnLean) * Math.min(1, step * 8);
+    if (Math.abs(this.turnLean) > 0.002) {
+      // Right turn (positive rate) banks and twists to the right; avatar +roll/+yaw lean left.
+      this.pose.rootRoll -= this.turnLean * 0.05;
+      this.pose.spineRoll -= this.turnLean * 0.04;
+      this.pose.spineTwist -= this.turnLean * 0.03;
     }
 
     // Carry overlay (arms hold a load at the chest).

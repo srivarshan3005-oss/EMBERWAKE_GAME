@@ -6,7 +6,9 @@ export const UI_CSS = `
 .ew-root{position:absolute;inset:0;pointer-events:none;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#f3e9d8}
 .ew-panel{background:rgba(14,17,22,.82);border:1px solid rgba(255,138,61,.35);border-radius:14px;backdrop-filter:blur(6px);box-shadow:0 8px 30px rgba(0,0,0,.45)}
 .ew-btn{pointer-events:auto;cursor:pointer;border:1px solid rgba(255,138,61,.6);background:rgba(255,138,61,.12);color:#fff;font:600 16px system-ui;padding:12px 22px;border-radius:10px;min-width:220px;min-height:44px}
-.ew-btn:hover,.ew-btn:focus-visible{background:rgba(255,138,61,.3);outline:none}
+.ew-btn:hover,.ew-btn:focus-visible{background:rgba(255,138,61,.3)}
+/* Keyboard focus must always be visible (WCAG 2.4.7): one consistent ring for every interactive control. */
+.ew-btn:focus-visible,.ew-input:focus-visible,.ew-screen button:focus-visible,.ew-screen input:focus-visible,.ew-screen select:focus-visible,.ew-screen [tabindex]:focus-visible,.ew-map canvas:focus-visible,.ew-map-zoom button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .ew-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .ew-btn[disabled]{opacity:.4;cursor:not-allowed}
 .ew-toasts{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center}
@@ -74,7 +76,7 @@ export const UI_CSS = `
 .ew-frontier-overlay>div:nth-child(2){flex:0 0 auto;min-height:48px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;touch-action:pan-x}
 .ew-frontier-overlay>div:last-child{flex:1 1 auto;min-height:0;height:auto!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 @media(max-width:600px){.ew-frontier-overlay{inset:2vh 2vw!important;border-radius:12px}.ew-frontier-overlay .ew-btn{min-height:44px;touch-action:manipulation}.ew-frontier-overlay>div:first-child{padding:8px 10px!important}.ew-frontier-overlay>div:first-child strong{font-size:10px!important}.ew-frontier-overlay>div:nth-child(2){padding:6px!important}.ew-frontier-overlay>div:nth-child(2) .ew-btn{font-size:11px!important;padding:8px 10px!important}.ew-frontier-overlay>div:last-child{padding:10px!important}}
-@media(max-height:460px){.ew-action-pad{--touch-size:clamp(42px,11vmin,50px);gap:4px}.ew-system-pad{top:max(6px,env(safe-area-inset-top,0px));left:max(6px,env(safe-area-inset-left,0px))}.ew-tbtn--pause,.ew-tbtn--menu,.ew-tbtn--quick-build,.ew-tbtn--quick-character{height:38px;min-height:38px}.ew-frontier-overlay{inset:1vh 1vw!important}.ew-frontier-overlay>div:first-child{padding:5px 8px!important}.ew-frontier-overlay>div:nth-child(2){min-height:40px}.ew-frontier-overlay>div:last-child{padding:8px!important}}
+@media(max-height:460px){.ew-action-pad{--touch-size:clamp(44px,11vmin,50px);gap:4px}.ew-system-pad{top:max(6px,env(safe-area-inset-top,0px));left:max(6px,env(safe-area-inset-left,0px))}.ew-tbtn--pause,.ew-tbtn--menu,.ew-tbtn--quick-build,.ew-tbtn--quick-character{height:38px;min-height:38px}.ew-frontier-overlay{inset:1vh 1vw!important}.ew-frontier-overlay>div:first-child{padding:5px 8px!important}.ew-frontier-overlay>div:nth-child(2){min-height:40px}.ew-frontier-overlay>div:last-child{padding:8px!important}}
 @media(orientation:portrait) and (max-width:600px){.ew-action-pad{--touch-size:clamp(46px,11vmin,56px);right:max(8px,env(safe-area-inset-right,0px));bottom:max(8px,env(safe-area-inset-bottom,0px))}}
 
 /* === EMBERWAKE: FRONTIER COMMAND LOBBY / TACTICAL HUD REDESIGN === */
@@ -168,6 +170,9 @@ export const UI_CSS = `
 .ew-screen>:first-child{margin-top:auto}
 .ew-screen>:last-child{margin-bottom:auto}
 @media(max-height:820px) and (min-width:761px){.ew-main-menu{padding-top:60px;padding-bottom:28px;gap:8px}.ew-main-menu .ew-menu-copy{margin:0}}
+@media(pointer:coarse){.ew-story-waiting{top:calc(214px + env(safe-area-inset-top,0px))!important}}
+@media(pointer:coarse){.ew-system-pad button,.ew-quick-pad button{min-height:44px!important}}
+@media(max-width:900px) and (max-height:500px){.ew-main-menu:after{display:none}}
 `;
 
 export class UiModule implements GameModule {
@@ -198,6 +203,7 @@ export class UiModule implements GameModule {
     el.textContent = message;
     this.toasts.appendChild(el);
     setTimeout(() => el.remove(), 3300);
-    while (this.toasts.childElementCount > 4) this.toasts.firstElementChild?.remove();
+    // A burst of story messages must not wipe out a warning (usually the answer to the player's own key press).
+    while (this.toasts.childElementCount > 4) (this.toasts.querySelector(':scope > :not(.warning)') ?? this.toasts.firstElementChild)?.remove();
   }
 }

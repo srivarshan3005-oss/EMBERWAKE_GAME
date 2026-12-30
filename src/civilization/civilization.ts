@@ -84,6 +84,8 @@ export class CivilizationSystem implements SaveContributor<CivilizationSave> {
   private readonly contactRadius: number;
 
   siteOf(id: TribeId): Vec3 { return { ...this.sites[id] }; }
+  /** A new world seed can change which ground is dry. Updated in place: trade reads the same object. */
+  setSites(sites: Partial<Record<TribeId, Vec3>>): void { for (const id of TRIBE_IDS) { const s = sites[id]; if (s) this.sites[id] = { ...s }; } }
 
   /** Reseeds civilization economy, diplomacy, trade, growth and villager decisions. */
   reseed(seed: number): void {

@@ -142,6 +142,11 @@ export class TerrainSampler {
     }
   }
 
+  /** True when island patches or sea lanes override the terrain at (x, z) (structures are ignored there). */
+  touchesIslandOverlay(x: number, z: number): boolean {
+    return this.islandPatches.length > 0 && this.islandTouches(x, z);
+  }
+
   private islandTouches(x: number, z: number): boolean {
     for (const p of this.islandPatches) if (Math.abs(x - p.x) <= p.radius + 28 && Math.abs(z - p.z) <= p.radius + 28) return true;
     for (const lane of this.seaLanes) {

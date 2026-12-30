@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { lerp } from '@/core/math';
 import { CameraRig } from './CameraRig';
-import { PlayerAvatar } from './PlayerAvatar';
+import type { PlayerAvatar } from './PlayerAvatar';
 import { insideSolidBox, resolveFeatureCollisions, resolveSolidBoxes } from './collision';
 import type { SolidBox } from './collision';
 import { Traversal } from '@/character/traversal';
@@ -17,6 +17,7 @@ import type { IWorldService, WorldFeature } from '@/shared/contracts/world';
 import type { BiomeId, RegionId, Vec3 } from '@/shared/types';
 import type { AnimInput } from '@/character/animation';
 import { Tokens } from '@/shared/tokens';
+import { createAvatar } from '@/character/avatarFactory';
 
 const EYE_HEIGHT = 1.62;
 
@@ -273,13 +274,15 @@ export class PlayerModule implements GameModule {
   private player!: PlayerController;
   private avatar!: PlayerAvatar;
   private regionTimer = 0;
-  private readonly animInput: AnimInput = { speed: 0, vy: 0, grounded: true, swimming: false, diving: false, crouched: false, climbing: false, climbDir: 0, vaulting: false, carrying: false };
+  private readonly animInput: AnimInput = { speed: 0, vy: 0, grounded: true, swimming: false, diving: false, crouched: false, climbing: false, climbDir: 0, vaulting: false, carrying: false, turnRate: 0 };
+  private lastAvatarYaw: number | null = null;
 
   init(ctx: GameContext): void {
     this.ctx = ctx;
     const world = ctx.services.get(Tokens.World);
     this.player = new PlayerController(world, ctx.render.camera);
-    this.avatar = new PlayerAvatar();
+    // Private materials: the arena stone effect tints this avatar's materials and must not leak onto shared ones.
+    this.avatar = createAvatar({ privateMaterials: true });
     ctx.render.scene.add(this.avatar.group);
     ctx.services.register(PlayerAvatarToken, this.avatar);
     this.player.rig.viewTransitionSeconds = 0.3;
@@ -336,6 +339,13 @@ export class PlayerModule implements GameModule {
     ai.speed = Math.hypot(p.motor.vx, p.motor.vz); ai.vy = p.motor.vy; ai.grounded = p.motor.grounded;
     ai.swimming = p.motor.swimming; ai.diving = p.motor.diving; ai.crouched = p.motor.crouched;
     ai.climbing = p.climbing; ai.climbDir = p.traversal.climbDir; ai.vaulting = p.vaulting; ai.carrying = p.carrying;
+    const yaw = p.motor.yaw;
+    if (this.lastAvatarYaw !== null && frame.dt > 0) {
+      const d = Math.atan2(Math.sin(yaw - this.lastAvatarYaw), Math.cos(yaw - this.lastAvatarYaw));
+      // Yaw rate in the avatar's convention: positive = turning right. Clamped inside the animation controller.
+      ai.turnRate = -d / frame.dt;
+    } else ai.turnRate = 0;
+    this.lastAvatarYaw = yaw;
     this.avatar.step(frame.dt, ai);
 
     if (game.phase !== 'playing') return;

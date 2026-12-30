@@ -252,3 +252,7 @@ Adds a responsive mobile action pad for jump, interact/gather, attack, island gr
 ## Unified three-archive package
 
 This package combines the mobile/PWA + Arena frontend baseline with the original archive's offline communications, cooperative audio and optional self-hosted server. See `UNIFIED-MERGE-REPORT.md` for source selection, integration details and the exact verification status. The Arena archive's stylesheet is also applied.
+
+## License
+
+EMBERWAKE is released under the [MIT License](LICENSE). Third-party components keep their own licences; see `THIRD_PARTY_NOTICES.md` and `ASSET_LICENSES.md`.

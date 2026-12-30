@@ -1,8 +1,8 @@
+import { campShelter, worldRegionPort, worldTribeSites } from './worldRegions';
 import type { GameContext, GameModule } from '@/shared/contracts/module';
 import type { Saveable } from '@/shared/contracts/save';
 import { Tokens } from '@/shared/tokens';
 import { WorldSystem } from './world';
-import { RegionLayout } from './regions';
 import type { CivDeps } from './context';
 import type { ResourceKind } from './ports';
 import type { Vec3 } from './types';
@@ -145,13 +145,22 @@ export class FoundationCivilizationModule implements GameModule {
       housing: { capacity: () => gameplay.settlement.getHousingCapacity() },
       tech: { currentEra: () => ['survival','community','craftsmanship','metallurgy','engineering','scientific','electrical','industrial'].indexOf(game.era) + 1 },
     };
-    const regionLayout = new RegionLayout();
+    // Regions are the walkable world's own, so animals, tribes, sites and visit credit match the ground underfoot.
+    const regionLayout = worldRegionPort(world);
     this.worldSystem = new WorldSystem(deps, {
       seed: world.seed,
       dayLengthSeconds: world.clock.dayLengthSeconds,
       regions: regionLayout,
+      tribeSites: worldTribeSites(regionLayout, world),
+      // The player's settlement is at the start camp.
+      settlementRegion: 'verdant_expanse',
+      // New and respawned players start here; stripe cats and boar live in the same region.
+      sanctuary: () => campShelter(world.spawnPoint, this.worldSystem?.civ.day ?? 0),
     });
-    this.offs.push(ctx.events.on('world:seedChanged', ({ seed }) => this.worldSystem?.reseed(seed)));
+    this.offs.push(ctx.events.on('world:seedChanged', ({ seed }) => {
+      this.worldSystem?.reseed(seed);
+      this.worldSystem?.civ.setSites(worldTribeSites(regionLayout, world));
+    }));
     ctx.services.register(CivilizationWorldToken, this.worldSystem);
     const workshopAutomation = new WorkshopAutomation(
       RECIPE_DEFS,

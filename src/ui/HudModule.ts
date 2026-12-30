@@ -1,4 +1,6 @@
+import { Vector2 } from 'three';
 import { REGION_BY_ID } from '@/shared/regions';
+import { buildDiagnostics } from './renderDiagnostics';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
 import { Tokens } from '@/shared/tokens';
 import { ClimateServiceToken } from '@/world/ClimateModule';
@@ -14,6 +16,7 @@ export class HudModule implements GameModule {
   readonly dependsOn = ['ui', 'world', 'player', 'interaction', 'input', 'climate'] as const;
   private ctx!: GameContext;
   private prompt!: HTMLElement;
+  private hint!: HTMLElement;
   private banner!: HTMLElement;
   private clock!: HTMLElement;
   private debug!: HTMLElement;
@@ -34,6 +37,9 @@ export class HudModule implements GameModule {
     };
     this.prompt = mk('ew-panel ew-prompt');
     this.prompt.style.display = 'none';
+    this.hint = mk('ew-panel ew-prompt ew-hint');
+    this.hint.style.display = 'none';
+    this.hint.style.bottom = 'calc(22% + 54px)';
     this.banner = mk('ew-banner');
     this.clock = mk('ew-panel');
     this.clock.style.cssText = 'position:absolute;top:10px;right:12px;padding:6px 12px;font-size:13px;display:none';
@@ -53,11 +59,19 @@ export class HudModule implements GameModule {
       this.prompt.append(key, document.createTextNode(prompt));
       this.prompt.style.display = 'block';
     });
+    ctx.events.on('transport:hint', ({ text, key }) => {
+      if (!text) { this.hint.style.display = 'none'; return; }
+      this.hint.innerHTML = '';
+      const hk = document.createElement('b');
+      hk.textContent = touch ? 'CART' : (key ?? '\\');
+      this.hint.append(hk, document.createTextNode(text));
+      this.hint.style.display = 'block';
+    });
     ctx.events.on('player:regionChanged', ({ to, isNewDiscovery }) => this.showBanner(REGION_BY_ID[to].name, isNewDiscovery ? 'New region discovered' : REGION_BY_ID[to].description));
     ctx.events.on('game:phaseChanged', ({ to }) => {
       const playing = to === 'playing' || to === 'paused';
       this.clock.style.display = playing ? 'block' : 'none';
-      if (!playing) this.prompt.style.display = 'none';
+      if (!playing) { this.prompt.style.display = 'none'; this.hint.style.display = 'none'; }
     });
   }
 
@@ -102,12 +116,22 @@ export class HudModule implements GameModule {
         const info = this.ctx.render.renderer.info;
         const w = world as unknown as { loadedChunkCount?: number };
         this.debug.style.display = 'block';
+        const r = this.ctx.render.renderer;
+        const buffer = r.getDrawingBufferSize(new Vector2());
+        const css = r.getSize(new Vector2());
+        const perf = services.tryGet(Tokens.Perf)?.snapshot;
+        const diag = buildDiagnostics({
+          screenWidth: window.screen.width, screenHeight: window.screen.height, devicePixelRatio: window.devicePixelRatio || 1,
+          cssWidth: css.x, cssHeight: css.y, bufferWidth: buffer.x, bufferHeight: buffer.y,
+          fps: this.fps, frameMs: this.fps > 0 ? 1000 / this.fps : 0, drawCalls: info.render.calls, triangles: info.render.triangles,
+          heapMb: perf?.heapMb ?? null,
+        });
         this.debug.textContent =
-          `${this.fps.toFixed(0)} fps  ${this.ctx.config.quality}\n` +
+          `${this.ctx.config.quality} tier\n${diag.lines.join('\n')}\n` +
           `pos ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}\n` +
           `${world.getRegionAt(p.x, p.z)} / ${world.getBiomeAt(p.x, p.z)}\n` +
           `seed ${world.seed}  chunks ${w.loadedChunkCount ?? '?'}\n` +
-          `calls ${info.render.calls}  tris ${info.render.triangles}` + this.perfLine();
+          this.perfLine().trimStart();
       }
     }
   }

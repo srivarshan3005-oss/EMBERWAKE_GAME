@@ -19,6 +19,17 @@ describe('InteractionSystem', () => {
     s.update(origin, 0);
     expect(onFocusChanged).toHaveBeenCalledTimes(1);
   });
+  it('reports again when the focused target changes its prompt', () => {
+    const onFocusChanged = vi.fn();
+    const s = new InteractionSystem({ onFocusChanged });
+    const site = at('site', 0, -1, { prompt: 'Build hut' });
+    s.register(site);
+    s.update(origin, 0);
+    (site as { prompt: string }).prompt = 'Repair hut';
+    s.update(origin, 0); s.update(origin, 0);
+    expect(onFocusChanged).toHaveBeenCalledTimes(2);
+    expect(onFocusChanged.mock.calls[1]![0].prompt).toBe('Repair hut');
+  });
   it('ignores out-of-range, disabled and behind-the-player targets', () => {
     const s = new InteractionSystem();
     s.register(at('out', 0, -10)); s.register(at('off', 0, -1, { isEnabled: () => false })); s.register(at('behind', 0, 2.5));
@@ -57,6 +68,22 @@ describe('InteractionSystem', () => {
 
 
 describe('gameplay interaction adapter', () => {
+  it('names the verb and missing tool for tool-gated resources, and explains a failed attempt', () => {
+    const perform = vi.fn(() => ({ ok: false as const, reason: 'wrong_tool' }));
+    const notify = vi.fn();
+    const tree: GameplayTarget = {
+      id: 'broadleaf_tree@3,4', kind: 'resource', label: 'Broadleaf Tree', position: { x: 3, y: 0, z: 4 },
+      actions: ['gather'], verb: 'Chop', needsTool: 'axe',
+    };
+    const mapped = toGameplayInteractable(tree, perform, notify);
+    expect(mapped?.prompt).toBe('Chop Broadleaf Tree (needs axe)');
+    mapped?.onInteract();
+    expect(notify).toHaveBeenCalledWith('You need an axe for the Broadleaf Tree.', 'warning');
+    // With a suitable tool the "(needs ...)" hint disappears but the verb stays.
+    const ready = toGameplayInteractable({ ...tree, needsTool: undefined }, perform, notify);
+    expect(ready?.prompt).toBe('Chop Broadleaf Tree');
+  });
+
   it('turns resource targets into working gather actions', () => {
     const perform = vi.fn(() => ({ ok: true as const, detail: 'depleted' }));
     const notify = vi.fn();

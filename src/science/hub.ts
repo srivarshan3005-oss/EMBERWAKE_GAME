@@ -1,3 +1,4 @@
+import { ClueBook, dossierEffects, type ClueDef } from './clues';
 import type { StackSpec, Vec3 } from '@/gameplay/contracts/types';
 import type { BlueprintDef } from '@/gameplay/data/blueprints';
 import type { RecipeDef } from '@/gameplay/data/recipes';
@@ -86,6 +87,9 @@ export class ProgressionHub {
   readonly power: PowerGrid;
   readonly production: ProductionSystem;
   readonly revival: RevivalSystem;
+  /** Petrification evidence (the Stilling Dossier). Host-authoritative in co-op; persisted additively in the science section. */
+  readonly clues = new ClueBook();
+  private blockedSeen = new Set<string>();
   readonly objectives: ObjectiveBoard;
   readonly inventions: readonly InventionDef[];
   private readonly inventionById: Map<string, InventionDef>;
@@ -189,6 +193,7 @@ export class ProgressionHub {
   setWorldSeed(seed: number): void {
     this.seed = seed >>> 0;
     this.revival.setSites(this.p.externalRevival ? [] : generateSleeperSites(seed, this.p.site), seed);
+    this.clues.place(seed, (x, z) => this.p.site.isLand(x, z));
   }
 
   // ------------------------------------------------------------------ actions
@@ -487,10 +492,46 @@ export class ProgressionHub {
     }
   }
 
+  // ------------------------------------------------------------------ petrification evidence
+  /** Understands the evidence the acting player stands beside. Idempotent: a clue pays once, whoever asks and however often. */
+  examineClue(id: string): Ok<{ clue: ClueDef; knowledge: number }> {
+    if (typeof id !== 'string') return { ok: false, reason: 'unknown_clue' };
+    const science = this.p.gameplay.science;
+    const r = this.clues.examine(id, this.p.player.position(), { isResearched: (t) => science.isResearched(t) }, this.p.day());
+    if (!r.ok) return { ok: false, reason: r.reason === 'needs_clue' ? `needs_clue:${r.detail ?? ''}` : r.reason === 'needs_tech' ? `needs_tech:${r.detail ?? ''}` : r.reason };
+    const d = r.clue;
+    science.awardDiscovery(`clue:${d.id}`, 'clue', d.knowledge);
+    this.log.add('discovery', d.title, d.text, `Evidence understood: ${d.title}`);
+    this.p.emit('clue:found', { id: d.id, region: d.region });
+    this.p.signal?.('science:discovered', { id: `clue:${d.id}` });
+    this.p.setFlag?.(`clue_${d.id}`);
+    const prog = this.clues.regionProgress(d.region);
+    if (prog.done === prog.total) {
+      this.p.setFlag?.(`clue_region_${d.region}`);
+      this.log.add('discovery', 'A region understood', `You have pieced together everything the ${d.region.replace(/_/g, ' ')} can tell you about the Stilling. Your methods improve (+1% knowledge, +1% research speed).`, 'Region evidence complete: permanent research bonus');
+      this.p.emit('clue:regionCompleted', { region: d.region });
+    }
+    if (this.clues.collectedCount() === this.clues.all().length) {
+      this.p.setFlag?.('clue_dossier_complete');
+      this.log.add('discovery', 'The Stilling Dossier is complete', 'Every piece of evidence agrees: the sleepers were put away to be woken, not lost. Your research culture gains a lasting bonus.', 'Stilling Dossier complete');
+    }
+    this.effectsDirty = true;
+    return { ok: true, clue: d, knowledge: d.knowledge };
+  }
+
+  /** Records that an experiment could not be run (once per experiment, reason and day) so the journal shows why. */
+  noteBlockedExperiment(experimentId: string, name: string, why: string): void {
+    const key = `${Math.floor(this.p.day())}:${experimentId}:${why}`;
+    if (this.blockedSeen.has(key)) return;
+    if (this.blockedSeen.size > 200) this.blockedSeen.clear();
+    this.blockedSeen.add(key);
+    this.log.add('experiment', `${name}: not run`, `The trial could not be started. ${why}`);
+  }
+
   /** Pushes aggregated bonuses into the gameplay systems. */
   applyEffects(): void {
     const g = this.p.gameplay;
-    const src = { researched: new Set(g.science.getCompletedTechs()), completeAges: this.completedAges, refinementLevels: this.refinementLevels, extra: this.revival.specialistBonuses() };
+    const src = { researched: new Set(g.science.getCompletedTechs()), completeAges: this.completedAges, refinementLevels: this.refinementLevels, extra: [...this.revival.specialistBonuses(), ...dossierEffects(this.clues.collectedIds())] };
     this.effects = computeEffects(src);
     const e = this.effects;
     g.science.researchSpeedMultiplier = 1 + e.researchSpeed;
@@ -518,7 +559,12 @@ export class ProgressionHub {
       this.revival.update(step);
       this.objectives.setLevel('power', this.generatingKw());
     }
-    if (this.scanTimer >= 1) { this.scanTimer = 0; this.revival.scan(this.p.player.position()); }
+    if (this.scanTimer >= 1) {
+      this.scanTimer = 0;
+      const here = this.p.player.position();
+      this.revival.scan(here);
+      for (const found of this.clues.scan(here)) this.p.notify(`Something here looks significant: ${found.glimpse}`, 'info');
+    }
     if (this.objTimer >= 10) { this.objTimer = 0; this.tickInsight(); this.objectives.tick(); this.operatorBonus = this.p.workforce.operatorBonus(); this.checkAges(); }
   }
 
@@ -542,7 +588,7 @@ export class ProgressionHub {
       studied: [...this.studied], compounds: [...this.compounds], refinements: [...this.refinementLevels.entries()], built: [...this.built], proven: [...this.proven],
       completedAges: [...this.completedAges], objectives: this.objectives.serialize(), log: this.log.serialize(), power: this.power.serialize(),
       production: this.production.serialize(), revival: this.revival.serialize(), stats: { ...this.stats },
-      insightDay: this.insightDay, archive: { day: this.archive.day, total: this.archive.total, perItem: [...this.archive.perItem.entries()] },
+      clues: this.clues.serialize(), insightDay: this.insightDay, archive: { day: this.archive.day, total: this.archive.total, perItem: [...this.archive.perItem.entries()] },
     };
   }
 
@@ -564,9 +610,12 @@ export class ProgressionHub {
     this.log.restore(d.log);
     this.power.restore(d.power);
     this.production.restore(d.production);
-    const hadRevival = d.revival && typeof d.revival === 'object' && Array.isArray((d.revival as { sites?: unknown }).sites) && ((d.revival as { sites: unknown[] }).sites.length > 0);
+    // When the named-sleeper registry is the revival authority, sleepers saved by an older hub are not restored: they would be a second, competing population.
+    const hadRevival = !this.p.externalRevival && d.revival && typeof d.revival === 'object' && Array.isArray((d.revival as { sites?: unknown }).sites) && ((d.revival as { sites: unknown[] }).sites.length > 0);
     if (hadRevival) { this.revival.restore(d.revival); this.seed = this.revival.getSites().length ? (((d.revival as { seed?: number }).seed ?? 0) >>> 0) : this.seed; }
     else this.setWorldSeed(this.seed);
+    this.clues.restore(d.clues); // after placement: restore keeps positions, replaces progress; old saves simply have no clues yet
+    this.clues.place(this.seed, (x, z) => this.p.site.isLand(x, z));
     this.insightDay = typeof d.insightDay === 'number' && Number.isFinite(d.insightDay) ? d.insightDay : Math.floor(this.p.day());
     const ar = (d.archive ?? {}) as { day?: unknown; total?: unknown; perItem?: unknown };
     this.archive = { day: typeof ar.day === 'number' ? ar.day : -1, total: num(ar.total), perItem: new Map() };
@@ -584,6 +633,7 @@ export class ProgressionHub {
     this.studied.clear(); this.compounds.clear(); this.refinementLevels.clear(); this.built.clear(); this.proven.clear(); this.completedAges.clear();
     this.objectives.restore([]); this.log.restore(null); this.power.restore(null); this.production.restore(null);
     this.revival.setSites([], this.seed);
+    this.clues.reset(); this.blockedSeen.clear();
     this.insightDay = -1; this.archive = { day: -1, perItem: new Map(), total: 0 };
     this.stats.manualsRead = 0; this.stats.cyclesRun = 0; this.stats.revivalsAttempted = 0;
     this.effectsDirty = true;

@@ -8,6 +8,8 @@ try { pw = await import('playwright'); } catch { console.error('The `playwright`
 export const chromium = pw.chromium;
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export const results = [];
+// Any failed check makes the process exit non-zero, so CI and `node tNN.mjs` can catch regressions.
+process.on('exit', (code) => { if (code === 0 && results.some((r) => !r.ok)) process.exitCode = 1; });
 export function check(name, ok, detail = '') { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  — ' + detail : ''}`); }
 export async function setup({ withServer = true } = {}) {
   const base = (process.env.E2E_URL ?? '').replace(/\/$/, '');
@@ -19,7 +21,7 @@ export async function setup({ withServer = true } = {}) {
 }
 export const errors = [];
 export async function newPage(env, name, { server = true, query = '' } = {}) {
-  const ctx = await env.browser.newContext({ permissions: ['microphone'], viewport: { width: 1280, height: 800 } });
+  const ctx = await env.browser.newContext({ permissions: ['microphone'], viewport: { width: Number(process.env.E2E_VW || 1280), height: Number(process.env.E2E_VH || 800) } });
   const page = await ctx.newPage(); page.setDefaultTimeout(120000);
   page.on('pageerror', (e) => { errors.push(`[${name}] pageerror ${e.message}`); console.log(`[${name}] pageerror`, e.message.slice(0, 300)); });
   page.on('console', (m) => { if (m.type() === 'error') { errors.push(`[${name}] ${m.text()}`); console.log(`[${name}] console.error`, m.text().slice(0, 300)); } });

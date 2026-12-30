@@ -459,3 +459,48 @@ describe('quest persistence', () => {
     expect(() => b.w.quests.deserialize({ ...s, instances: null as never })).toThrow();
   });
 });
+
+describe('the Ember Road with a save and reload at every stage', () => {
+  /** Save, then carry on in a brand new world loaded from that save. */
+  const reload = (t: World): World => {
+    const next = makeWorld();
+    next.tech.era = t.tech.era;
+    next.stockpile.items = new Map(t.stockpile.items);
+    next.w.deserialize(JSON.parse(JSON.stringify(t.w.serialize())));
+    const road = state(t, 'main_ember_road')!;
+    expect(state(next, 'main_ember_road')).toMatchObject({ status: road.status, stageId: road.stageId, awaitingChoice: road.awaitingChoice });
+    return next;
+  };
+  it.each([['rekindle', 'rekindling'], ['concord', 'concord'], ['seal', null], ['claim', null]] as const)('reaches the "%s" ending', (choice, endingId) => {
+    let t = makeWorld();
+    t = reload(t);
+    crew(t); t.stockpile.add('food', 20); t.w.quests.evaluate();
+    expect(state(t, 'main_ember_road')?.stageId).toBe('wake_stone');
+    t = reload(t);
+    reach(t, 'hearthstone_verdant');
+    expect(state(t, 'main_ember_road')?.stageId).toBe('fragments');
+    t = reload(t);
+    for (const f of ['sylvan', 'rivermark', 'greenhollow', 'windward']) t.w.story.setFlag(`frag_${f}`);
+    t.w.quests.evaluate();
+    expect(state(t, 'main_ember_road')?.stageId).toBe('reach');
+    t = reload(t);
+    reach(t, 'lattice_vault_reach');
+    t = reload(t);
+    expect(t.w.excavate('lattice_vault_reach', 100).complete).toBe(true);
+    t.w.quests.evaluate();
+    expect(state(t, 'main_ember_road')).toMatchObject({ stageId: 'choice', awaitingChoice: true });
+    t = reload(t);
+    if (choice === 'rekindle') t.tech.era = 4;
+    if (choice === 'concord') {
+      for (const id of ['sylvan', 'rivermark', 'windward'] as const) friendWith(t.w.civ, id);
+      for (const v of t.w.civ.villagers.list()) t.w.civ.villagers.relationships.adjust('player', v.id, 0, 60);
+    }
+    expect(t.w.chooseQuest('main_ember_road', choice).ok).toBe(true);
+    const ending = t.w.ending();
+    expect(ending).toBeTruthy();
+    if (endingId) expect(ending!.id).toBe(endingId);
+    t = reload(t);
+    expect(state(t, 'main_ember_road')).toMatchObject({ status: 'completed', outcome: choice });
+    expect(t.w.ending()?.id).toBe(ending!.id);
+  });
+});

@@ -3,12 +3,15 @@ import { CHUNK_SIZE, DEFAULT_SEED, WATER_LEVEL, WORLD_HALF, WORLD_SIZE } from '@
 import { generateChunkFeatures } from './FeatureGenerator';
 import { TerrainSampler } from './TerrainSampler';
 import { WorldClock } from './WorldClock';
+import { CaveService, generateCaveSites, installCaves } from './CaveSites';
+import { NavigationService } from './Navigation';
 import { getBattleWorld } from '@/battleworld/layout';
 import type { BattleLayout } from '@/battleworld/types';
 import type { IslandTerrainPatch } from './IslandTerrainMath';
 import type { GameEvents } from '@/shared/events';
 import type { IWorldService, WorldFeature } from '@/shared/contracts/world';
 import type { Saveable } from '@/shared/contracts/save';
+import type { CaveSite } from '@/shared/contracts/caves';
 import type { BiomeId, RegionId, Vec3 } from '@/shared/types';
 
 interface LogicChunk {
@@ -42,6 +45,11 @@ export class WorldService implements IWorldService, Saveable {
   private islandPatches: readonly IslandTerrainPatch[] = [];
   /** Deterministic settlements, roads and structures for the current seed. */
   layout: BattleLayout;
+  /** Deterministic caves (walls/pads live in the structure layer; never saved). */
+  readonly caves = new CaveService();
+  /** Walkability, A* pathfinding, line of sight and terrain raycasts. */
+  readonly navigation = new NavigationService(this);
+  private allCaves: CaveSite[] = [];
 
   constructor(private readonly events?: EventBus<GameEvents>, seed = DEFAULT_SEED) {
     this.clock = new WorldClock(
@@ -54,7 +62,27 @@ export class WorldService implements IWorldService, Saveable {
     const bw = getBattleWorld(seed);
     this.layout = bw.layout;
     this.sampler.setLayer(bw.layer);
+    this.initCaves();
     this.spawnPoint = this.findSpawn();
+  }
+
+  /** Generates caves for the current sampler and installs their pads/walls before any chunk is meshed. */
+  private initCaves(): void {
+    this.allCaves = generateCaveSites(this.sampler);
+    const layer = this.sampler.structureLayer;
+    if (layer) installCaves(layer, this.allCaves);
+    this.refreshActiveCaves();
+  }
+
+  /** Caves whose footprint island terrain overrides are dropped (structures are ignored there). */
+  private refreshActiveCaves(): void {
+    const t = this.sampler;
+    const active = this.allCaves.filter((c) => {
+      const { x0, z0, x1, z1 } = c.bounds;
+      return ![[c.x, c.z], [x0, z0], [x1, z0], [x0, z1], [x1, z1], [c.entrance.x, c.entrance.z]].some(([x, z]) => t.touchesIslandOverlay(x as number, z as number));
+    });
+    this.caves.setSites(active);
+    this.events?.emit('world:cavesChanged', { count: active.length });
   }
 
   get terrain(): TerrainSampler {
@@ -73,6 +101,7 @@ export class WorldService implements IWorldService, Saveable {
   setIslandPatches(patches: readonly IslandTerrainPatch[]): void {
     this.islandPatches = patches.map((patch) => ({ ...patch }));
     this.sampler.setIslandPatches(this.islandPatches);
+    this.refreshActiveCaves();
     // Regenerate loaded feature lists against the new land/water surface as well as terrain.
     const loaded = [...this.chunks.values()].map(({ cx, cz }) => ({ cx, cz }));
     for (const chunk of loaded) this.unloadChunk(this.chunks.get(keyOf(chunk.cx, chunk.cz))!);
@@ -206,6 +235,7 @@ export class WorldService implements IWorldService, Saveable {
     this.layout = bw.layout;
     this.sampler.setLayer(bw.layer);
     this.sampler.setIslandPatches(this.islandPatches);
+    this.initCaves();
     this.removed = new Set();
     this.discovered = new Set();
     this.isReady = false;

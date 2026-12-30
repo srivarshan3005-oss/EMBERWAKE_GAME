@@ -1,3 +1,4 @@
+import { REGION_DEFS } from './regions';
 import type { DiplomacySystem } from './diplomacy';
 import type { TribeEconomy } from './economy';
 import type { Bundle } from './goods';
@@ -23,6 +24,8 @@ export interface Environment {
   activeEvents: Array<{ id: string; kind: WorldEventKind; name: string; region: RegionId | null; tribeId: TribeId | null; severity: number; endDay: number }>;
 }
 export interface WorldEventsSave {
+  /** Region layout the discovery positions belong to; absent in older saves. */
+  layout?: number;
   nextId: number; active: WorldEvent[]; cooldowns: Record<string, number>; discoveries: Discovery[]; milestones: string[];
   lastTrades: number; rngState: number; phenomena: Record<string, number>;
 }
@@ -188,7 +191,7 @@ export class WorldEventSystem {
         const region = e.region ?? 'sunken_plains', c = this.e.regions.center(region);
         const kinds: Array<[string, Bundle]> = [['ore_vein', { ore: 6 + 3 * sev, stone: 8 }], ['clay_bed', { clay: 12 + 4 * sev }], ['salt_flat', { salt: 6 + 2 * sev }], ['ancient_cache', { relic: sev, herbs: 4 }]];
         const [kind, goods] = this.rng.pick(kinds);
-        const d: Discovery = { id: `disc_${e.id}`, kind, region, position: { x: c.x + this.rng.range(-90, 90), z: c.z + this.rng.range(-90, 90) }, goods, expiresDay: e.endDay };
+        const d: Discovery = { id: `disc_${e.id}`, kind, region, position: this.settle(region, { x: c.x + this.rng.range(-90, 90), z: c.z + this.rng.range(-90, 90) }), goods, expiresDay: e.endDay };
         this.discoveries.set(d.id, d); e.data.discovery = d.id;
         this.e.events.emit('world:discovery', { id: d.id, region });
         break;
@@ -367,8 +370,19 @@ export class WorldEventSystem {
       activeEvents: act.map((x) => ({ id: x.id, kind: x.kind, name: x.name, region: x.region, tribeId: x.tribeId, severity: x.severity, endDay: x.endDay })) };
   }
 
+  private settle(region: RegionId, p: { x: number; z: number }): { x: number; z: number } {
+    return this.e.regions.settle?.(region, p) ?? p;
+  }
+
+  /** A discovery saved under the older region layout keeps its bearing from the region centre. */
+  private relocated(d: Discovery): { x: number; z: number } {
+    const from = REGION_DEFS.find((r) => r.id === d.region)!.center, to = this.e.regions.center(d.region);
+    return this.settle(d.region, { x: to.x + d.position.x - from.x, z: to.z + d.position.z - from.z });
+  }
+
   serialize(): WorldEventsSave {
     return {
+      layout: this.e.regions.layout,
       nextId: this.nextId, active: this.activeEvents(), cooldowns: Object.fromEntries(this.cooldowns), discoveries: this.discoveryList(),
       milestones: this.milestoneList(), lastTrades: this.lastTrades, rngState: this.rng.state, phenomena: Object.fromEntries(this.phenomena),
     };
@@ -378,7 +392,8 @@ export class WorldEventSystem {
     this.nextId = s.nextId; this.lastTrades = s.lastTrades; this.rng.state = s.rngState;
     this.active = new Map(s.active.filter((e) => Number.isFinite(e.endDay) && e.kind in DEFAULT_DURATION).map((e) => [e.id, { ...e, data: { ...e.data } }]));
     this.cooldowns = new Map(Object.entries(s.cooldowns));
-    this.discoveries = new Map(s.discoveries.map((d) => [d.id, { ...d, goods: { ...d.goods } }]));
+    const move = this.e.regions.layout !== undefined && s.layout !== this.e.regions.layout;
+    this.discoveries = new Map(s.discoveries.map((d) => [d.id, { ...d, position: move ? this.relocated(d) : { ...d.position }, goods: { ...d.goods } }]));
     this.milestones = new Set(s.milestones); this.phenomena = new Map(Object.entries(s.phenomena));
     this.rebuild();
   }

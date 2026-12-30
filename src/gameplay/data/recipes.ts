@@ -1,4 +1,5 @@
 import type { StackSpec, StationId } from '../contracts/types';
+import { CLOTHING_RECIPE_DEFS } from './ext/clothingExt';
 import { EXT_RECIPE_DEFS } from './ext/recipesExt';
 
 export interface RecipeProcess {
@@ -120,4 +121,4 @@ const BASE_RECIPE_DEFS: readonly RecipeDef[] = [
   }),
 ];
 
-export const RECIPE_DEFS: readonly RecipeDef[] = [...BASE_RECIPE_DEFS, ...EXT_RECIPE_DEFS];
+export const RECIPE_DEFS: readonly RecipeDef[] = [...BASE_RECIPE_DEFS, ...EXT_RECIPE_DEFS, ...CLOTHING_RECIPE_DEFS];

@@ -33,6 +33,16 @@ export const LORE: readonly LoreEntry[] = [
   { id: 'silver_stag_lore', title: 'Silver Stags', category: 'nature', text: 'Silver stags graze only where the ground is faintly warm. Sylvan call them lattice-walkers and forbid the hunt.' },
   { id: 'glass_eel_lore', title: 'Glass Eels', category: 'nature', text: 'Glass eels mark clean water in the Mistveil. Greenhollow will not trade a single one.' },
   { id: 'plains_monolith_lore', title: 'The Plains Monolith', category: 'ruin', text: 'A leaning stone in the Sunken Plains carries a map scratched in a hundred hands: six rivers, six peoples, one empty circle.' },
+  { id: 'kairo_memory_cairn', title: 'A Scout’s Cairn', category: 'mystery', text: 'Seven stones, stacked by a patient hand, with a scout’s knot scratched into the lowest one. You have made this mark before. You do not remember when.' },
+  { id: 'kairo_memory_ring', title: 'The Ring of Sleepers', category: 'mystery', text: 'Stone figures face inward on the plain in a perfect ring, each with one hand lifted toward the centre. Something in the arrangement feels like a memory returning.' },
+  { id: 'meridian_bridge', title: 'Lines Between the Stones', category: 'science', text: 'The sleepers stand where the old lattice lines cross the land. Whoever stilled them chose places the lattice already warmed.' },
+  { id: 'taven_watch_lore', title: 'The Warden’s Watchtower', category: 'ruin', text: 'A stone tower above the pass, its beacon basin black with old soot. The last log entry reads: “Signal failed. Staying anyway.”' },
+  { id: 'drowned_archive_lore', title: 'The Drowned Archive', category: 'ruin', text: 'Shelves of clay tablets under a skin of silt. The Vael recorded their experiments as carefully as their harvests, and their last tablets are all warnings about the same word: enough.' },
+  { id: 'lanternfall_lore', title: 'Lanternfall Pier', category: 'ruin', text: 'A broken pier lined with iron lamp-posts. Windward sailors still leave a lit lantern here on the longest night, for whoever is out past the reef.' },
+  { id: 'sleepers_ring_lore', title: 'The Sleepers’ Ring', category: 'mystery', text: 'Nineteen stone figures stand in a ring on the plain, faces turned inward. They were not scattered by chance: someone gathered them here, gently, before they were stilled.' },
+  { id: 'herbwife_journal', title: 'The Herbwife’s Last Entry', category: 'history', text: 'A water-stained journal in an abandoned marsh hut: “The fever left no one to nurse. I am planting what I can, for whoever comes next.”' },
+  { id: 'wardens_camp_lore', title: 'The Last Wardens’ Camp', category: 'history', text: 'Bedrolls still laid out around a cold fire, tools stacked as if for morning. The wardens did not flee the Quenching. They stayed to close the gate behind everyone else.' },
+  { id: 'seven_silences', title: 'The Seven Silences', category: 'mystery', text: 'Seven places across Auren where people stopped mid-task and never resumed: a cairn, a tower, an archive, a pier, a ring, a hut, a camp. They were not abandoned. They were left in order, with care.' },
   { id: 'concord_vision', title: 'A Shared Hearth', category: 'history', text: 'A line on the monolith reads: “What six peoples keep apart, six peoples may kindle together.”' },
 ];
 export const LORE_BY_ID: ReadonlyMap<string, LoreEntry> = new Map(LORE.map((l) => [l.id, l]));
@@ -59,6 +69,13 @@ export const SITES: readonly SiteDef[] = [
   { id: 'ashen_gate', name: 'The Ashen Gate', region: 'forgotten_reach', offset: { x: -30, z: 0 }, kind: 'gate', lore: ['cinder_key'] },
   { id: 'lattice_vault_reach', name: 'The Sealed Vault', region: 'forgotten_reach', offset: { x: 40, z: 40 }, kind: 'vault', lore: ['vault_door'], hidden: { flag: 'found_hearthstone' },
     dig: { effort: 100, artifacts: { lattice_shard: 3, relic: 3 }, lore: ['lattice_heart'] } },
+  { id: 'travellers_cairn', name: 'The Traveller’s Cairn', region: 'verdant_expanse', offset: { x: -25, z: -45 }, kind: 'ruin', lore: ['kairo_memory_cairn'] },
+  { id: 'wardens_watchtower', name: 'The Warden’s Watchtower', region: 'ironback_highlands', offset: { x: 35, z: -25 }, kind: 'ruin', lore: ['taven_watch_lore'] },
+  { id: 'drowned_archive', name: 'The Drowned Archive', region: 'silverflow_basin', offset: { x: -55, z: -35 }, kind: 'hall', lore: ['drowned_archive_lore'], hidden: { flag: 'found_hearthstone' } },
+  { id: 'lanternfall_pier', name: 'Lanternfall Pier', region: 'endless_coast', offset: { x: -35, z: -30 }, kind: 'ruin', lore: ['lanternfall_lore'] },
+  { id: 'sleepers_ring', name: 'The Sleepers’ Ring', region: 'sunken_plains', offset: { x: -50, z: -45 }, kind: 'monolith', lore: ['sleepers_ring_lore'] },
+  { id: 'herbwife_hut', name: 'The Herbwife’s Hut', region: 'mistveil_wetlands', offset: { x: -35, z: 40 }, kind: 'ruin', lore: ['herbwife_journal'] },
+  { id: 'last_wardens_camp', name: 'The Last Wardens’ Camp', region: 'forgotten_reach', offset: { x: -60, z: -35 }, kind: 'ruin', lore: ['wardens_camp_lore'] },
 ];
 
 export interface EndingDef { id: string; title: string; path: string; text: string; requires: Cond }
@@ -132,7 +149,8 @@ export class StorySystem {
     const s = this.sites.get(id);
     if (!s) return null;
     const c = this.d.regions.center(s.region);
-    return { x: c.x + s.offset.x, z: c.z + s.offset.z };
+    const wanted = { x: c.x + s.offset.x, z: c.z + s.offset.z };
+    return this.d.regions.settle?.(s.region, wanted) ?? wanted;
   }
   isHidden(id: string): boolean {
     const s = this.sites.get(id);

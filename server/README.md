@@ -17,8 +17,7 @@ npm run test:server     # node:test suite (framing, rooms, signaling, profiles, 
 ```
 
 Open the game in two browser tabs, choose **Co-op → Host a room** in one and **Join room** (6-character code) in the other.
-For two devices on one network use `npm run dev:coop` (it passes `--host`) and open `http://<your-LAN-IP>:5173`. WebRTC needs
-HTTPS **or** localhost; for LAN devices use the "Direct Link" method or serve the game over HTTPS.
+For two devices on one network use `npm run dev:coop` (it passes `--host`) and open `http://<your-LAN-IP>:5173`. If using the room server from a LAN browser, add that exact LAN origin to `EMBERWAKE_ALLOWED_ORIGINS`; the default allow-list intentionally does not include arbitrary LAN hosts. WebRTC needs HTTPS **or** localhost; for LAN devices use the "Direct Link" method or serve the game over HTTPS.
 
 ## What the server does (and does not)
 
@@ -46,7 +45,7 @@ shared world. If the host leaves, the room closes and guests keep their last syn
 | `PORT` / `EMBERWAKE_PORT` | `8787` | Listen port |
 | `EMBERWAKE_HOST` | `0.0.0.0` | Bind address |
 | `EMBERWAKE_DATA_DIR` | `./server/data` | Where `profiles.json` is stored |
-| `EMBERWAKE_ALLOWED_ORIGINS` | any | Comma-separated browser origins, e.g. `https://you.github.io` |
+| `EMBERWAKE_ALLOWED_ORIGINS` | EMBERWAKE GitHub Pages + localhost dev/preview origins | Comma-separated exact browser origins, e.g. `https://you.github.io`. Set `*` only for a deliberate public-open deployment. An explicitly empty value denies all browser origins. |
 | `EMBERWAKE_ICE_SERVERS` | Google STUN | JSON array of ICE servers handed to clients (add your own TURN/coturn here) |
 | `EMBERWAKE_TLS_CERT` / `EMBERWAKE_TLS_KEY` | – | Serve `wss://` directly |
 | `EMBERWAKE_TRUST_PROXY` | – | `1` to use `X-Forwarded-For` for per-IP limits behind a reverse proxy |
@@ -64,7 +63,7 @@ A page served over `https://` must connect with `wss://`. Easiest free options:
    `wss://…/ws` address into the Co-op panel.
 
 Set the GitHub repository variable `EMBERWAKE_SERVER_URL` to pre-fill the address in the Pages build, or leave it unset and let
-players type it in. No paid service is required by anything in this project.
+players type it in. On a custom Pages domain, add its exact origin to `EMBERWAKE_ALLOWED_ORIGINS`. The server defaults to the project's GitHub Pages origin plus local Vite/preview origins; other browser origins are rejected unless explicitly added. No paid service is required by anything in this project.
 
 ## Protocol summary
 

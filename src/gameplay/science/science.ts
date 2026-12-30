@@ -1,3 +1,4 @@
+import { completedWithoutPrereqs } from './prereqAudit';
 import type { EventSink } from '../contracts/ports';
 import { ALL_STATIONS, ERA_ORDER, type EraId, type StackSpec, type StationId } from '../contracts/types';
 import type { BlueprintDef } from '../data/blueprints';
@@ -7,7 +8,7 @@ import type { RecipeDef } from '../data/recipes';
 import type { TechDef } from '../data/tech';
 import type { UnlockQuery } from '../crafting/crafting';
 import type { Inventory } from '../inventory/inventory';
-import { SaveDataError, asArray, asNumber, asRecord, asString } from '../util/errors';
+import { asArray, asNumber, asRecord, asString } from '../util/errors';
 
 export type ResearchBlock =
   | 'unknown_tech' | 'already_researched' | 'already_researching' | 'era_locked' | 'missing_prereqs'
@@ -277,9 +278,10 @@ export class ScienceSystem implements UnlockQuery {
 
   restore(data: unknown, warnings?: string[]): void {
     const r = asRecord(data, 'science');
-    const knowledge = asNumber(r.knowledge, 'knowledge', 0);
+    // Fields that an older or partial save may simply not have default to empty; a field of the wrong type is still corruption and still throws.
+    const knowledge = r.knowledge === undefined ? 0 : asNumber(r.knowledge, 'knowledge', 0);
     const completed = new Set<string>();
-    for (const [i, id] of asArray(r.completed, 'completed').entries()) {
+    for (const [i, id] of asArray(r.completed ?? [], 'completed').entries()) {
       const s = asString(id, `completed[${i}]`);
       if (this.techs.has(s)) completed.add(s);
       else warnings?.push(`dropped unknown tech "${s}"`);
@@ -288,12 +290,18 @@ export class ScienceSystem implements UnlockQuery {
     if (r.active !== null && r.active !== undefined) {
       const a = asRecord(r.active, 'active');
       const techId = asString(a.techId, 'techId');
-      if (!this.techs.has(techId)) throw new SaveDataError(`active research references unknown tech ${techId}`);
-      active = { techId, remaining: asNumber(a.remaining, 'remaining', 0) };
+      const remaining = asNumber(a.remaining, 'remaining', 0);
+      // A stale entry must never cost the player their whole research history: drop just the in-progress item, like an unknown completed tech.
+      if (!this.techs.has(techId)) warnings?.push(`dropped active research "${techId}": unknown tech`);
+      // A tech cannot be both finished and in progress (the game never writes that); finishing it again would repeat its unlock event and rewards.
+      else if (completed.has(techId)) warnings?.push(`dropped active research "${techId}": already completed`);
+      else active = { techId, remaining };
     }
-    const discoveries = new Set(asArray(r.discoveries, 'discoveries').map((d, i) => asString(d, `discoveries[${i}]`)));
+    // Saves from older releases can hold techs whose prerequisites were added later. Keep them (never erase earned progress) but say so.
+    for (const gap of completedWithoutPrereqs(completed, [...this.techs.values()])) warnings?.push(`kept "${gap.techId}" although prerequisites are not completed: ${gap.missing.join(', ')}`);
+    const discoveries = new Set(asArray(r.discoveries ?? [], 'discoveries').map((d, i) => asString(d, `discoveries[${i}]`)));
     const runs = new Map<string, number>();
-    for (const [i, e] of asArray(r.experimentRuns, 'experimentRuns').entries()) {
+    for (const [i, e] of asArray(r.experimentRuns ?? [], 'experimentRuns').entries()) {
       const t = asArray(e, `experimentRuns[${i}]`);
       runs.set(asString(t[0], 'id'), asNumber(t[1], 'runs', 0));
     }
