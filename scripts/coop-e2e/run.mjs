@@ -23,10 +23,10 @@ async function waitFor(url, ms = 30_000) {
 if (!process.env.E2E_URL) {
   if (!fs.existsSync(path.join(root, 'dist', 'index.html'))) {
     console.log('[e2e] no dist/ found: running `npm run build` …');
-    const b = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd: root, stdio: 'inherit' });
+    const b = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32', windowsHide: true });
     if (b.status !== 0) { console.error('[e2e] build failed'); process.exit(1); }
   }
-  preview = spawn(npx, ['vite', 'preview', '--port', '4173', '--strictPort', '--host', 'localhost'], { cwd: root, stdio: 'ignore' });
+  preview = spawn(npx, ['vite', 'preview', '--port', '4173', '--strictPort', '--host', 'localhost'], { cwd: root, stdio: 'ignore', shell: process.platform === 'win32', windowsHide: true });
   process.env.E2E_URL = 'http://localhost:4173';
   if (!(await waitFor(process.env.E2E_URL))) { console.error('[e2e] preview server did not start'); preview.kill(); process.exit(1); }
 }

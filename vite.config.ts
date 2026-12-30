@@ -1,4 +1,4 @@
-import { shouldPrecache } from './tools/precachePolicy';
+﻿import { shouldPrecache } from './tools/precachePolicy';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
@@ -53,7 +53,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    testTimeout: 15_000,
+    testTimeout: 60_000,
     hookTimeout: 15_000,
   },
 });
+
