@@ -93,6 +93,8 @@ export class TransportModule implements GameModule, Saveable {
     this.player.setSpeedModifier('cart', on ? CART_SPEED : 1);
     this.player.setSprintBlocked('cart', on);
     if (on) this.lastSafe = { x: this.player.position.x, z: this.player.position.z };
+    // Refresh the prompt immediately instead of waiting for the next fixed tick.
+    this.publishHint();
   }
 
   private waterDepth(x: number, z: number): number { return this.world.waterLevel - this.world.getHeightAt(x, z); }
