@@ -223,11 +223,12 @@ export class TouchControls {
         button.setAttribute('aria-pressed', 'true');
         this.state.keyDown(code);
       }
-      else this.state.tap(code);
     });
     const finish = (event: Event): void => {
       const e = event as PointerEvent;
       if (!pointers.delete(e.pointerId)) return;
+      // Trigger taps on completed pointer gestures for reliable mobile delivery.
+      if (mode === 'tap' && e.type === 'pointerup') this.state.tap(code);
       if (pointers.size === 0) release();
     };
     this.listen(button, 'pointerup', finish);

@@ -58,13 +58,15 @@ const yaw0 = await svc('player', (s) => s.lookYaw);
 await touch('touchStart', vp.width * 0.8, vp.height * 0.4, 2); for (let i = 1; i <= 6; i++) await touch('touchMove', vp.width * 0.8 + i * 25, vp.height * 0.4, 2); await touch('touchEnd'); await wait(400);
 check('touch drag on the right side rotates the camera', Math.abs((await svc('player', (s) => s.lookYaw)) - yaw0) > 0.05, `${yaw0.toFixed(3)} -> ${(await svc('player', (s) => s.lookYaw)).toFixed(3)}`);
 // action buttons call real gameplay actions
-const tapBtn = async (re) => { const pt = await page.evaluate((src) => { const b = [...document.querySelectorAll('.ew-tbtn')].find((x) => new RegExp(src, 'i').test(x.getAttribute('aria-label') || x.textContent) && x.offsetParent !== null); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, re); if (!pt) return false; await page.touchscreen.tap(pt[0], pt[1]); return true; };
+const tapBtn = async (re) => { const pt = await page.evaluate((src) => { const b = [...document.querySelectorAll('.ew-tbtn')].find((x) => new RegExp(src, 'i').test(x.getAttribute('aria-label') || x.textContent) && x.offsetParent !== null); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, re); if (!pt) return false; await touch('touchStart', pt[0], pt[1], 4); await touch('touchEnd'); return true; };
 const y0 = await svc('player', (s) => s.position.y);
 const jp = await page.evaluate(() => { const b = [...document.querySelectorAll('.ew-tbtn')].find((x) => /jump/i.test(x.getAttribute('aria-label') || x.textContent) && x.offsetParent !== null); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
 const jumped = !!jp; let y1 = y0; if (jp) { await touch('touchStart', jp[0], jp[1], 3); for (let i = 0; i < 6; i++) { await wait(150); y1 = Math.max(y1, await svc('player', (s) => s.position.y)); } await touch('touchEnd'); }
 check('JUMP button makes the player jump', jumped && y1 > y0 + 0.05, `${y0.toFixed(2)} -> ${y1.toFixed(2)}`);
 await wait(1200);
-check('BAG button opens the inventory panel', (await tapBtn('inventory|bag')) && (await wait(700), await page.evaluate(() => /Inventory|INVENTORY/.test(document.body.innerText))));
+const bagTapped = await tapBtn('inventory|bag');
+await page.waitForFunction(() => /Inventory|INVENTORY/.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {});
+check('BAG button opens the inventory panel', bagTapped && await page.evaluate(() => /Inventory|INVENTORY/.test(document.body.innerText)));
 const closePt = await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^\s*Close\s*×/.test(x.textContent) && x.offsetParent !== null); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width, r.height]; });
 check('the open panel shows a Close control that is a usable touch target', !!closePt && closePt[2] >= 40 && closePt[3] >= 40, JSON.stringify(closePt));
 if (closePt) await page.touchscreen.tap(closePt[0], closePt[1]);

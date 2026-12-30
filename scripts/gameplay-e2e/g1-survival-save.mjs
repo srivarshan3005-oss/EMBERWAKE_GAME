@@ -35,7 +35,7 @@ check('W moves the player', moved && movement > 0.5, `moved ${movement.toFixed(2
 const yaw0 = await page.svc('player', (s) => s.lookYaw);
 // NOTE: real pointer lock crashes headless Chromium for this game (see UNIFIED-AUDIT-REPORT.md), so the lock state is faked and real mousemove events carry movementX.
 await page.evaluate(() => { const c = document.querySelector('canvas'); Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => c }); });
-await page.evaluate(() => { for (let i = 0; i < 8; i++) document.dispatchEvent(new MouseEvent('mousemove', { movementX: 40, movementY: 0 })); }); await wait(300);
+await page.evaluate(() => { for (let i = 0; i < 8; i++) { const event = new MouseEvent('mousemove', { bubbles: true }); Object.defineProperty(event, 'movementX', { value: 40 }); Object.defineProperty(event, 'movementY', { value: 0 }); document.dispatchEvent(event); } }); await wait(300);
 const yaw1 = await page.svc('player', (s) => s.lookYaw);
 const locked = await page.evaluate(() => !!document.pointerLockElement);
 check('mouse look (mousemove movementX with pointer lock state) changes camera yaw', Math.abs(yaw1 - yaw0) > 0.01, `lock=${locked} yaw ${yaw0.toFixed(3)} -> ${yaw1.toFixed(3)}`);
