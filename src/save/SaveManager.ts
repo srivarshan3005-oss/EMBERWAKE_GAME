@@ -109,12 +109,17 @@ export class SaveManager implements ISaveService {
   }
 
   save(slot: string = this.selectedSlot, reason: 'manual' | 'auto' = 'manual'): Promise<boolean> {
-    if (this.suspended) return Promise.resolve(false); // e.g. a match is running: the journey slot stays untouched
+    if (this.suspended) return Promise.resolve(this.refused(reason)); // e.g. a match is running: the journey slot stays untouched
     return this.enqueue(() => this.writeSave(slot, reason));
   }
 
+  private refused(reason: 'manual' | 'auto'): false {
+    this.log.warn(`${reason} save refused: saving is suspended by ${[...this.suspensions].join(', ')}`);
+    return false;
+  }
+
   private async writeSave(slot: string, reason: 'manual' | 'auto'): Promise<boolean> {
-    if (this.suspended) return false;
+    if (this.suspended) return this.refused(reason);
     try {
       const sections: Record<string, SaveSection> = {};
       const warnings: string[] = [];

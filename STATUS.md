@@ -112,3 +112,8 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 - Fixed: Survival HUD buttons 38-42 px, MATCH 36 px, menu title under the Field Map card at 844x390, story chip overlap; minimap moved down.
 - No URL "join by link" exists on this branch, in its history, or in GitHub main at 88418d2; joining uses a room code or pasted invitation text.
 - Needs a phone: real safe areas/notch, install prompt, joystick feel, performance.
+
+## Save durability - fixed two loss paths; original failure still unexplained
+- save() returns false when suspended (death, match; now logged with the reason) or when a storage write throws (already logged).
+- Fixed: a write counted as saved before its transaction committed; a failed database open was cached, so every later save failed until reload. `tests/save-durability.test.ts` fails on the old code.
+- The staged-run "saved: false" with research back at 0 was not reproduced, so neither fix is shown to be its cause. Progress made while dead or in a match is not saved, by design.
