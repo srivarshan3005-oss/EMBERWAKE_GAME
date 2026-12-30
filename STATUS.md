@@ -117,3 +117,6 @@ Files: `scripts/gameplay-e2e/staged/` (g9-revival.mjs + g9-final.mjs, g10-skiff-
 - save() returns false when suspended (death, match; now logged with the reason) or when a storage write throws (already logged).
 - Fixed: a write counted as saved before its transaction committed; a failed database open was cached, so every later save failed until reload. `tests/save-durability.test.ts` fails on the old code.
 - The staged-run "saved: false" with research back at 0 was not reproduced, so neither fix is shown to be its cause. Progress made while dead or in a match is not saved, by design.
+
+## t3 host avatar position - not reproduced
+- 10 runs: the avatar matched the host position in all of them. 3 of the first 5 failed "host ping appears for guest too" while my position log added 3 s before that check (likely marker expiry, not verified); runs 6-10 without it were 14/14. The one earlier avatar failure (0,0) stays unexplained. Test unchanged.
