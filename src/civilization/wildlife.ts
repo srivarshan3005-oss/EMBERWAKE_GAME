@@ -283,7 +283,9 @@ export class WildlifeSystem implements WildlifeHooks {
 
   private attackPlayer(a: Animal, def: SpeciesDef, dt: number, player: Vec3): void {
     a.state = 'hunt';
-    if (d2(a.position, player) > 2) { this.move(a, player, def.speed * 1.1, dt); return; }
+    // A sprinting survivor moves at 7.8 m/s. Predators remain faster than walking,
+    // but must not outrun a healthy player who commits to sprinting away.
+    if (d2(a.position, player) > 2) { this.move(a, player, def.speed * 0.85, dt); return; }
     if (a.attackCooldown <= 0) { a.attackCooldown = 2; this.d.events.emit('wildlife:playerAttack', { id: a.id, species: a.species, damage: def.damage }); }
   }
 

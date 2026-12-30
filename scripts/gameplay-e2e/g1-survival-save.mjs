@@ -22,9 +22,15 @@ check('controls unlocked after intro', (await page.svc('player', (s) => s.contro
 
 // movement (keyboard)
 const p0 = await page.svc('player', (s) => [s.position.x, s.position.z]);
-await page.keyboard.down('KeyW'); await wait(1500); await page.keyboard.up('KeyW');
+await page.keyboard.down('KeyW');
+const moved = await page.waitForFunction(([x, z]) => {
+  const player = [...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'player')?.[1];
+  return !!player && Math.hypot(player.position.x - x, player.position.z - z) > 0.5;
+}, p0, { timeout: 5000, polling: 100 }).then(() => true).catch(() => false);
+await page.keyboard.up('KeyW');
 const p1 = await page.svc('player', (s) => [s.position.x, s.position.z]);
-check('W moves the player', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.5, `moved ${Math.hypot(p1[0] - p0[0], p1[1] - p0[1]).toFixed(2)}`);
+const movement = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+check('W moves the player', moved && movement > 0.5, `moved ${movement.toFixed(2)}`);
 // camera (mouse look through pointer lock, fall back to keyboard turn if lock unavailable)
 const yaw0 = await page.svc('player', (s) => s.lookYaw);
 // NOTE: real pointer lock crashes headless Chromium for this game (see UNIFIED-AUDIT-REPORT.md), so the lock state is faked and real mousemove events carry movementX.
