@@ -1,4 +1,4 @@
-/* global document, window, navigator, innerWidth, innerHeight */
+/* global document, window, innerWidth, innerHeight */
 // Mobile audit: visible buttons under 44 px, overlapping buttons, manifest, offline reload. Not a substitute for a physical phone.
 import { chromium } from 'playwright';
 const url = process.env.E2E_URL ?? 'http://localhost:4173';
