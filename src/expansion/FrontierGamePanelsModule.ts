@@ -60,6 +60,8 @@ export class FrontierGamePanelsModule implements GameModule {
   /** Two-step discard: the item id armed for confirmation (auto-disarms). */
   private discardArmed: string | null = null;
   private discardTimer: number | undefined;
+  /** A letter pressed while the panel is open. Game input is off then, so the tab hotkeys are read here. */
+  private panelKey: string | null = null;
 
   init(ctx: GameContext): void {
     this.ctx = ctx;
@@ -84,12 +86,23 @@ export class FrontierGamePanelsModule implements GameModule {
     this.content.style.cssText = 'padding:14px 18px 22px;overflow:auto;flex:1 1 auto;min-height:0;box-sizing:border-box;-webkit-overflow-scrolling:touch';
     this.overlay.append(head, nav, this.content);
     root.appendChild(this.overlay);
+    window.addEventListener('keydown', (e) => {
+      if (!this.opened || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement | null)?.closest?.('input,select,textarea')) return;
+      this.panelKey = e.code;
+    });
     ctx.events.on('ui:openPanel', ({ tab }) => { if (ctx.services.get(Tokens.Game).phase === 'playing') this.show(tab); });
   }
 
   update(frame: FrameInfo): void {
     if (this.ctx.services.get(Tokens.Game).phase !== 'playing') return;
     const input = this.ctx.services.get(Tokens.Input);
+    const code = this.panelKey; this.panelKey = null;
+    const hot = this.opened ? TABS.find((t) => code === `Key${t.key}`) : undefined;
+    if (hot) {
+      if (hot.id === this.active) { this.close(); return; }
+      this.show(hot.id);
+    }
     const keys: Record<string, Tab> = { inventory: 'inventory', crafting: 'craft', research: 'research', journal: 'journal', map: 'map', build: 'build', blocks: 'blocks', adventure: 'events', villagers: 'villagers' };
     for (const [action, tab] of Object.entries(keys)) if (input.wasPressed(action)) this.show(tab);
     if (input.wasPressed('civilization')) this.show('civilization');
