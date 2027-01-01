@@ -1,6 +1,6 @@
 # EMBERWAKE status — candidate branch `combine/s6`
 
-This file describes the open PR #7 candidate, not the deployed `main` branch. The candidate is not merged or deployed. The GitHub Actions CI run for the candidate passed integrity, typecheck, lint, unit tests, cooperative server tests, and production build. CI does not run the browser gameplay or co-op E2E suites.
+This file describes the open PR #7 candidate, not the deployed `main` branch. The candidate is not merged or deployed. The earlier candidate commit passed the configured GitHub Actions checks; the latest documentation commit is undergoing a new CI run. CI does not run the browser gameplay or co-op E2E suites.
 
 ## Candidate changes in PR #7
 - Adds join by invite link (`?room=CODE`), the Silverflow region mission, save recovery, remote-avatar placement handling, and panel keyboard/layering fixes.
@@ -10,7 +10,7 @@ This file describes the open PR #7 candidate, not the deployed `main` branch. Th
 ## Current summary (read this first; sections below are history and may be older)
 | Item | State |
 |---|---|
-| Gathering, research, building, siege, transport, hazards | Done for what g1-g14 cover (231 checks) |
+| Gathering, research, building, siege, transport, hazards | Selected tests passed in earlier local runs; not a complete gameplay certification |
 | Revival real flow | Partial: passed once (one matcher fix, stage not rerun); g10 not run |
 | Revival line save/reload | Partial: passes headless with injected objectives |
 | Regions | Partial: Silverflow mission added; full region coverage not verified |
@@ -18,7 +18,7 @@ This file describes the open PR #7 candidate, not the deployed `main` branch. Th
 | Two-client multiplayer, mobile (R2), release (R3) | Not done this round |
 | Hunting, taming, eight-arc story | Missing |
 
-Candidate CI: integrity, typecheck, lint, unit tests, cooperative server tests, and production build passed. Historical local test counts below may refer to earlier candidate snapshots.
+Earlier candidate CI passed integrity, typecheck, lint, unit tests, cooperative server tests, and production build. Latest commit CI status is tracked separately in GitHub Actions. Historical local test counts below refer to earlier snapshots unless explicitly stated.
 
 ## R1.1 clay walk - Done (seed 1337)
 - `g16-clay-walk.mjs`: teleport 12 m from the nearest Clay Bank (302 m from camp), walk in with W: 6/6 dry bearings reached it (1.1-2.2 m); 2 bearings start in water, skipped. No trap found on the final approach. The full route from camp was not walked.
@@ -27,8 +27,8 @@ Candidate CI: integrity, typecheck, lint, unit tests, cooperative server tests, 
 - `tests/revival/line-reload.test.ts`: all 12 main missions complete in order, saved and reloaded into a fresh world before and after each. Discovery, revival, tech, builds and stock use real state; metrics, tier, job, regions, sample, experiment, talk and condition revivals are injected, so their in-game reachability is NOT proven.
 - Latest run: tsc and lint clean, Vitest 144 files / 1390 tests passed (browser tests not rerun).
 
-## R1.3 regions - Partial (only gap: no Silverflow mission)
-- Missions by walking: 5 regions in g17, verdant in g15; silverflow_basin has sleepers but NO region mission. Shortcuts: teleports, prerequisites, 15 preset discoveries for main_reach.
+## R1.3 regions - Partial (Silverflow mission added; full coverage still unverified)
+- Earlier region test coverage used 5 regions in g17 and verdant in g15. PR #7 adds the Silverflow Basin mission and a dedicated `g18-silverflow.mjs` regression script; its presence does not establish a full unshortened region-coverage pass. Shortcuts in earlier tests included teleports, prerequisites, and preset discoveries.
 - Hazards: predator damage in verdant, mistveil, sunken, ironback, reach (adult predator, forced hungry, 3 days skipped); drowning on coast and silverflow.
 - Fixed: ash wolves fled at the same range they should attack (`tests/civilization/wolf-attack.test.ts` fails without the fix). Effect: hungry wolves now damage players after the grace days.
 
@@ -37,7 +37,7 @@ Candidate CI: integrity, typecheck, lint, unit tests, cooperative server tests, 
 - Vitest 145 files / 1392 tests, tsc, lint, build OK.
 - Staged revival, first full run: all ingredients crafted, sleeper revived, and NPC verified after reload. One FAIL at the revive stage (HUD counter read null) was a test matcher bug (the counter is one line of a multi-line element); fixed, and the verify stage then read hud=1. The revive stage was not rerun.
 - OPEN, intermittent: in a second fresh run, manual save returned false 4 times at the end of stage 1 (6 techs done, campfire site); on resume research was 0. The first run also logged `saved: false` at stage 1 but kept progress. Two more fresh runs with death/suspend logging saved normally (no deaths, not suspended), so not reproduced. Code: save returns false only when suspended (death, battle royale) or a storage write throws. A death is a guess, not shown. Health ended at 60-64 in the logged runs; damage source not logged.
-- NOT run: g10 skiff real-research stage.
+- NOT run: g10 skiff real-research stage. The PR #7 browser E2E scripts are not part of the configured GitHub CI workflow.
 
 ## S1 fixes - Done
 - [x] Story-cutscene test flake, clay distance (20 seeds, 222-362 m straight line) and full-map marker, mobile minimap, distant-villager stand-in.
@@ -74,7 +74,7 @@ Candidate CI: integrity, typecheck, lint, unit tests, cooperative server tests, 
 - Top-left mobile HUD panels appear to overlap at 844x390.
 
 ## Not done
-- [ ] S4 saves, S5 multiplayer/mobile, S6 release and report consolidation.
+- [ ] Full S4 save certification, full S5 multiplayer/mobile certification, S6 release certification and report consolidation.
 - [ ] Co-op t6 (four players): owner to run on a PC.
 
 ## Characters and graphics (earlier steps)
