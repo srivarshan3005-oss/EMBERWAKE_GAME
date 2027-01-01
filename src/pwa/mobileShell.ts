@@ -36,6 +36,14 @@ function registerServiceWorker(): void {
   });
 }
 
+/**
+ * A second touch within 300 ms is cancelled to stop double-tap zoom, but cancelling `touchend` also cancels the click.
+ * Controls are exempt: otherwise Close tapped right after the button that opened a panel does nothing.
+ */
+export function suppressesDoubleTap(target: Pick<Element, 'closest'> | null, msSinceLastTap: number): boolean {
+  return msSinceLastTap < 300 && !target?.closest('button,a,label,summary,[role="button"],input,textarea,select');
+}
+
 function blockBrowserGestures(): void {
   const stop = (e: Event): void => e.preventDefault();
   // iOS Safari pinch gestures and double-tap zoom; Android/desktop long-press context menu.
@@ -45,7 +53,7 @@ function blockBrowserGestures(): void {
   document.addEventListener('touchend', (e) => {
     const target = e.target as HTMLElement | null;
     const now = Date.now();
-    if (now - lastTap < 300 && !target?.closest('input,textarea,select')) e.preventDefault();
+    if (suppressesDoubleTap(target, now - lastTap)) e.preventDefault();
     lastTap = now;
   }, { passive: false });
   // Multi-touch on the canvas must never zoom the page.

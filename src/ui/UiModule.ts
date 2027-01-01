@@ -10,6 +10,7 @@ export const UI_CSS = `
 /* Keyboard focus must always be visible (WCAG 2.4.7): one consistent ring for every interactive control. */
 .ew-btn:focus-visible,.ew-input:focus-visible,.ew-screen button:focus-visible,.ew-screen input:focus-visible,.ew-screen select:focus-visible,.ew-screen [tabindex]:focus-visible,.ew-map canvas:focus-visible,.ew-map-zoom button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .ew-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,a,label,summary,[role=button]{touch-action:manipulation}
 .ew-btn[disabled]{opacity:.4;cursor:not-allowed}
 .ew-toasts{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center}
 .ew-toast{padding:9px 16px;font-size:14px;animation:ewfade 3.2s forwards}
