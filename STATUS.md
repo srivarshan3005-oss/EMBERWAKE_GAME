@@ -2,6 +2,10 @@
 
 Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "Latest test run".
 
+## Merge of release/s6 with the panel fix
+- Adds join by link (?room=CODE), Silverflow region mission, save recovery, avatar fix. s6 docs not merged.
+- tsc, lint, integrity, build OK; Vitest 1401; server 24; g1-g15, g16-touch, g17-save, g18 x2, t3, t4, t14 passed. Not run: g16-clay, g17-region, other co-op tests, staged revival.
+
 ## Current summary (read this first; sections below are history and may be older)
 | Item | State |
 |---|---|
