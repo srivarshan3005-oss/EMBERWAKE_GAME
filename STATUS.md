@@ -1,10 +1,11 @@
-# EMBERWAKE status (single source of truth; older report files are pending consolidation)
+# EMBERWAKE status — candidate branch `combine/s6`
 
-Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "Latest test run".
+This file describes the open PR #7 candidate, not the deployed `main` branch. The candidate is not merged or deployed. The GitHub Actions CI run for the candidate passed integrity, typecheck, lint, unit tests, cooperative server tests, and production build. CI does not run the browser gameplay or co-op E2E suites.
 
-## Merge of release/s6 with the panel fix
-- Adds join by link (?room=CODE), Silverflow region mission, save recovery, avatar fix. s6 docs not merged.
-- tsc, lint, integrity, build OK; Vitest 1401; server 24; g1-g15, g16-touch, g17-save, g18 x2, t3, t4, t14 passed. Not run: g16-clay, g17-region, other co-op tests, staged revival.
+## Candidate changes in PR #7
+- Adds join by invite link (`?room=CODE`), the Silverflow region mission, save recovery, remote-avatar placement handling, and panel keyboard/layering fixes.
+- The supplied development report records 1401 unit tests, 24 server tests, and selected browser E2E passes. These counts and selected E2E results are report-provided; the GitHub CI job independently confirms its configured checks passed.
+- Not completed for this candidate: full gameplay E2E, full co-op E2E, full staged revival, four-player co-op, physical-device mobile testing, and release certification.
 
 ## Current summary (read this first; sections below are history and may be older)
 | Item | State |
@@ -12,12 +13,12 @@ Branch `wip/s2`, software-rendered sandbox. Test counts are listed once, under "
 | Gathering, research, building, siege, transport, hazards | Done for what g1-g14 cover (231 checks) |
 | Revival real flow | Partial: passed once (one matcher fix, stage not rerun); g10 not run |
 | Revival line save/reload | Partial: passes headless with injected objectives |
-| Regions | Partial: no Silverflow mission |
+| Regions | Partial: Silverflow mission added; full region coverage not verified |
 | Intermittent save=false; `=` hitch failure | Open, not reproduced |
 | Two-client multiplayer, mobile (R2), release (R3) | Not done this round |
 | Hunting, taming, eight-arc story | Missing |
 
-Baseline: tsc and lint clean, Vitest 145 files / 1392 tests, build OK (server result in Latest test run).
+Candidate CI: integrity, typecheck, lint, unit tests, cooperative server tests, and production build passed. Historical local test counts below may refer to earlier candidate snapshots.
 
 ## R1.1 clay walk - Done (seed 1337)
 - `g16-clay-walk.mjs`: teleport 12 m from the nearest Clay Bank (302 m from camp), walk in with W: 6/6 dry bearings reached it (1.1-2.2 m); 2 bearings start in water, skipped. No trap found on the final approach. The full route from camp was not walked.
