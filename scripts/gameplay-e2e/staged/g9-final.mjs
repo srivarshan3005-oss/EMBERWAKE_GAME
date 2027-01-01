@@ -10,7 +10,8 @@ const villagerInfo = (page, id) => page.mod('character', (m, g, a) => {
   let meshes = 0; if (grp) grp.traverse((o) => { if (o.isMesh) meshes++; });
   return { id: v.id, name: v.name, job: v.job ?? null, pos: { x: v.position.x, z: v.position.z }, hasBody: !!grp, inScene, bodyVisible: !!(grp && grp.visible), meshes, bodyPos: grp ? { x: grp.position.x, z: grp.position.z } : null, total: m.civ.civ.villagers.list().length };
 }, id);
-const hudVillagers = (page) => page.evaluate(() => { for (const e of document.querySelectorAll('div,span')) { const t = e.textContent ?? ''; const m = e.children.length === 0 && t.match(/(?:^|\n)Villagers: (\d+)(?:\n|$)/); if (m) return m[1]; } return null; });
+// The counter is the first line of the map caption.
+const hudVillagers = (page) => page.evaluate(() => { for (const e of document.querySelectorAll("div,span")) { const m = e.children.length === 0 && (e.textContent ?? "").match(/^\s*Villagers:\s*(\d+)/); if (m) return m[1]; } return null; });
 
 export async function run(c) {
   const { mode, page, ctx, state, log, gp, inv, tp, closeAnyPanel, clickThroughCutscene, errors, STATE, saveState } = c;

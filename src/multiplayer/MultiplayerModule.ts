@@ -1,3 +1,4 @@
+import { roomFromSearch } from './inviteLink';
 import { parseSeed } from '@/game/FlowModule';
 import { GameplayActorToken, GameplayApiToken } from '@/gameplay/FoundationGameplayModule';
 import type { GameplayAction, GameplayApi } from '@/gameplay/GameplayModule';
@@ -124,6 +125,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
   voice!: VoiceChat;
   private signaling: SignalingClient | null = null;
   private ui!: CoopUi;
+  private linkRoom: string | null = null;
   private statusValue: DuoConnectionState = 'offline';
   private detailValue = 'No peer connected.';
   private readonly remotes = new Map<string, Remote>();
@@ -257,6 +259,9 @@ export class MultiplayerModule implements GameModule, CoopApi {
 
     this.ui = new CoopUi(this, ctx.services.get(Tokens.Ui).root);
     this.offs.push(() => this.ui.dispose());
+    // Opened from an invite link: show the co-op screen now and join once the server answers.
+    this.linkRoom = typeof location === 'undefined' ? null : roomFromSearch(location.search);
+    if (this.linkRoom) this.ui.open();
 
     this.offs.push(ctx.events.on('multiplayer:open', () => this.ui.open()));
     this.offs.push(ctx.events.on('game:phaseChanged', ({ to }) => {
@@ -918,7 +923,6 @@ export class MultiplayerModule implements GameModule, CoopApi {
       if (r.look) r.avatar.setLook(r.look, r.name, r.color);
       this.ctx.render.scene.add(r.avatar.group);
       if (r.snapshot) r.avatar.setSnapshot(r.snapshot);
-      r.avatar.group.visible = true;
     }
     return r.avatar;
   }
@@ -1185,6 +1189,11 @@ export class MultiplayerModule implements GameModule, CoopApi {
 
   // ---------- Frame update ----------
   update(frame: FrameInfo): void {
+    if (this.linkRoom && this.phase === 'menu' && this.signaling?.isOnline) {
+      const code = this.linkRoom;
+      this.linkRoom = null; // one attempt: a bad or full code is reported and not retried
+      this.joinRoom(code);
+    }
     const input = this.ctx.services.get(Tokens.Input);
     const playing = this.phase === 'playing';
     this.net.tick();
@@ -1236,7 +1245,7 @@ export class MultiplayerModule implements GameModule, CoopApi {
     const camera = this.ctx.render.camera;
     this.markerRenderer?.update(camera.position, frame.time);
     for (const r of this.remotes.values()) {
-      if (r.avatar) r.avatar.group.visible = playing;
+      if (r.avatar) r.avatar.group.visible = playing && r.avatar.placed;
       r.avatar?.update(frame.realDt, camera.position);
     }
     this.ui.update();

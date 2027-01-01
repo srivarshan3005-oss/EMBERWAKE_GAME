@@ -124,7 +124,23 @@ export class SaveManager implements ISaveService {
       const sections: Record<string, SaveSection> = {};
       const warnings: string[] = [];
       let previous: SaveEnvelope | null | undefined;
+      // A deliberate save accepts the current state over sections that would not load, but only after the whole
+      // unreadable save is backed up. Autosaves never do: they keep the stored copy (below).
+      if (reason === 'manual' && this.lastLoadErrors.length > 0 && this.pending) {
+        const backup = `${this.pending.slot}.recovery`.slice(0, 128);
+        await this.storage.put({ ...this.pending, slot: backup });
+        this.log.warn(`unreadable save kept in slot "${backup}"; sections: ${this.lastLoadErrors.join(', ')}`);
+        this.lastLoadErrors = [];
+      }
       for (const s of this.saveables.values()) {
+        // A section that failed to load was reset to empty. Writing that would destroy the player's stored progress
+        // (research, inventory, buildings), so autosaves carry the stored copy forward.
+        const stored = this.lastLoadErrors.includes(s.saveId) ? this.pending?.sections[s.saveId] : undefined;
+        if (stored) {
+          sections[s.saveId] = stored;
+          warnings.push(s.saveId);
+          continue;
+        }
         try {
           // JSON round-trip guarantees plain, serializable data and drops accidental class instances.
           sections[s.saveId] = { version: s.saveVersion, data: JSON.parse(JSON.stringify(s.serialize() ?? null)) };

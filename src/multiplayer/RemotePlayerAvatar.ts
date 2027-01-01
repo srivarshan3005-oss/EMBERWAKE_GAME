@@ -55,8 +55,12 @@ export class RemotePlayerAvatar {
     else this.avatar.setOutfitColor(outfitColor);
   }
 
+  /** True once a position has been received. */
+  get placed(): boolean { return this.target !== null; }
+
   setSnapshot(snapshot: RemoteSnapshot): void {
-    if (!this.target) this.group.position.set(snapshot.x, snapshot.y, snapshot.z);
+    // Stay hidden until the first position arrives, so nobody appears at the world origin.
+    if (!this.target) { this.group.position.set(snapshot.x, snapshot.y, snapshot.z); this.group.visible = true; }
     this.target = snapshot;
     // A received expression is held briefly and refreshed by every snapshot that repeats it, so a sender that
     // goes neutral (and therefore stops sending the field) is shown neutral again without any extra message.

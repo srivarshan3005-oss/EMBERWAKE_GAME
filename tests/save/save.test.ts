@@ -140,3 +140,67 @@ describe('IndexedDbSaveStorage', () => {
     expect(await s.get('slot1')).toBeNull();
   });
 });
+
+describe('a section that failed to load', () => {
+  type Stored = { techs: string[] };
+  /** A module whose `bad` data cannot be restored, like a damaged section or a bug in one version. */
+  const game = (storage: MemorySaveStorage) => {
+    const state = { techs: [] as string[] };
+    const m = new SaveManager(storage);
+    m.register({ saveId: 'gameplay', saveVersion: 1, serialize: () => ({ techs: state.techs }),
+      deserialize: (d: unknown) => { const t = (d as Stored).techs; if (t.includes('bad')) throw new Error('corrupt'); state.techs = t; },
+      reset: () => { state.techs = []; } });
+    return { m, state };
+  };
+  const stored = async (storage: MemorySaveStorage, slot: string) => ((await storage.get(slot))!.sections.gameplay!.data as Stored).techs;
+  const corrupted = async () => {
+    const storage = new MemorySaveStorage();
+    const first = game(storage);
+    first.state.techs = ['a', 'bad'];
+    await first.m.save('s');
+    const next = game(storage);
+    await next.m.load('s');
+    expect(next.m.lastLoadErrors).toEqual(['gameplay']);
+    return { storage, ...next };
+  };
+
+  it('keeps its stored copy through autosaves', async () => {
+    const { storage, m, state } = await corrupted();
+    state.techs = ['new'];
+    expect(await m.save('s', 'auto')).toBe(true);
+    await m.save('s', 'auto');
+    expect(m.lastSaveWarnings).toEqual(['gameplay']);
+    expect(await stored(storage, 's')).toEqual(['a', 'bad']);
+    expect(await storage.get('s.recovery')).toBeFalsy();
+  });
+  it('a deliberate save backs it up once, then the slot is healthy again', async () => {
+    const { storage, m, state } = await corrupted();
+    state.techs = ['new'];
+    expect(await m.save('s', 'manual')).toBe(true);
+    expect(await stored(storage, 's')).toEqual(['new']);
+    expect(await stored(storage, 's.recovery')).toEqual(['a', 'bad']);
+    state.techs = ['new', 'more'];
+    await m.save('s', 'auto');
+    const after = game(storage);
+    await after.m.load('s');
+    expect(after.m.lastLoadErrors).toEqual([]);
+    expect(after.state.techs).toEqual(['new', 'more']);
+  });
+});
+
+describe('a save written by an older section version', () => {
+  it('still loads, and is rewritten at the current version', async () => {
+    const storage = new MemorySaveStorage();
+    const old = new SaveManager(storage);
+    old.register({ saveId: 'gameplay', saveVersion: 1, serialize: () => ({ tech: 'fire' }), deserialize: () => {} });
+    await old.save('s');
+    let techs: string[] = [];
+    const current = new SaveManager(storage);
+    current.register({ saveId: 'gameplay', saveVersion: 2, serialize: () => ({ techs }),
+      deserialize: (d: unknown, version: number) => { techs = version < 2 ? [(d as { tech: string }).tech] : (d as { techs: string[] }).techs; } });
+    expect(await current.load('s')).toBe(true);
+    expect([techs, current.lastLoadErrors]).toEqual([['fire'], []]);
+    await current.save('s');
+    expect((await storage.get('s'))!.sections.gameplay).toEqual({ version: 2, data: { techs: ['fire'] } });
+  });
+});

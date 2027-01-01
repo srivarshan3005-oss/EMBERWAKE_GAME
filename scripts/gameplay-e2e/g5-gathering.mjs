@@ -31,7 +31,8 @@ const before = await inv();
 let presses = 0;
 for (; presses < 4 && total(await inv()) <= total(before); ) { await press('KeyX'); presses++; await wait(800); }
 const after = await inv();
-check('pressing X (gather) increases the inventory', total(after) > total(before), `${free[0].name}: ${total(before)} -> ${total(after)} after ${presses} press(es) ${JSON.stringify(after)}`);
+const why = total(after) > total(before) ? "" : JSON.stringify(await page.evaluate(() => { const sv = (n) => [...window.__emberwake.services.services.entries()].find(([k]) => k.name === n)?.[1]; const p = sv("player"); return { locked: p.controlsLocked, grounded: p.grounded, swimming: p.swimming, pos: [p.position.x, p.position.y, p.position.z].map((v) => Math.round(v)), enabled: sv("input").gameplayEnabled, toasts: [...document.querySelectorAll(".ew-toast")].map((e) => e.textContent.slice(0, 70)) }; }));
+check("pressing X (gather) increases the inventory", total(after) > total(before), `${free[0].name}: ${total(before)} -> ${total(after)} after ${presses} press(es) ${JSON.stringify(n0)} ${why}`);
 
 // 2) Several different toolless node types, each gathered with real key presses.
 let gathered = 0; const log = [];

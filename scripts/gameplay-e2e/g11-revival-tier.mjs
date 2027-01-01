@@ -24,10 +24,10 @@ const of = (id) => gp((s, g, a) => s.construction.getAll().filter((x) => x.bluep
 const home = await page.svc('player', (s) => ({ x: s.position.x, y: s.position.y, z: s.position.z }));
 const prompt = () => page.evaluate(() => { const e = document.querySelector('.ew-prompt:not(.ew-hint)'); return e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).opacity !== '0' && e.getClientRects().length ? e.textContent : ''; }); // only what the player can see
 /** Stand beside a structure where the on-screen prompt names it. */
-async function approach(site, name) {
+async function approach(site, name, face = false) {
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2; const r = k % 2 ? 2.2 : 1.5;
-    await page.svc('player', (s, g, p) => s.teleportTo(p.x, p.z, p.y), { x: site.x + Math.cos(a) * r, z: site.z + Math.sin(a) * r, y: site.y + 2 });
+    await page.svc('player', (s, g, p) => { s.teleportTo(p.x, p.z, p.y); if (p.yaw !== null) s.rig.yaw = p.yaw; }, { x: site.x + Math.cos(a) * r, z: site.z + Math.sin(a) * r, y: site.y + 2, yaw: face ? Math.atan2(Math.cos(a), Math.sin(a)) : null }); // buildings only: face it, so a node behind you does not take E
     await wait(900); if ((await prompt()).includes(name)) return true;
   }
   return false;
@@ -90,7 +90,7 @@ if (hit) {
   await stock();
   await gp((s) => { for (const [id, n] of [['plant_fiber', 20], ['wood', 30], ['stone', 20], ['clay', 10]]) s.inventory.add(id, n); }); // shortcut
   const name = await gp((s, g, id) => s.construction.getBlueprint(id).name, hit.blueprint);
-  await approach(hit, name);
+  await approach(hit, name, true);
   const before = (await buildings()).find((b) => b.id === hit.id).hp;
   await press('KeyE'); await wait(1000);
   const after = (await buildings()).find((b) => b.id === hit.id).hp;
