@@ -1,4 +1,4 @@
-import { setup, check, wait, startPair, modOf, avatars, mp, errors, newPage, joinViaUi, skipIntro, clickText } from './lib.mjs';
+import { setup, check, wait, startPair, modOf, avatars, mp, errors, newPage, joinViaUi, skipIntro, clickText, dismissStory } from './lib.mjs';
 const env = await setup();
 const { host, guests, code } = await startPair(env, ['Hosty', 'Anna', 'Ben', 'Cleo']);
 const all = [host, ...guests]; const names = ['Hosty', 'Anna', 'Ben', 'Cleo'];
@@ -21,6 +21,8 @@ await modOf(guests[2], (m) => m.sendChat('from Cleo'));
 for (let i = 0; i < 40; i++) { const ls = await Promise.all(all.map((p) => modOf(p, (m) => m.chat.map((c) => c.text)))); if (ls.every((l) => l.includes('from Cleo'))) break; await wait(300); }
 check('chat from guest 3 reaches all four players', (await Promise.all(all.map((p) => modOf(p, (m) => m.chat.map((c) => c.text))))).every((l) => l.includes('from Cleo')));
 // pings from different guests
+// Guests click through the opening story scene first: it holds their controls, so the ping key would do nothing.
+for (const g of [guests[0], guests[1]]) for (let i = 0; i < 12; i++) { await dismissStory(g); await wait(300); if (!(await g.evaluate(() => [...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'player')[1].controlsLocked))) break; }
 await guests[0].keyboard.press('Slash'); await wait(300); await guests[1].keyboard.press('Slash'); await wait(900);
 check('two guests\' pings visible to all four', (await Promise.all(all.map((p) => modOf(p, (m) => m.markers().length)))).every((n) => n === 2));
 // shared state: host item visible to everyone

@@ -28,7 +28,7 @@ if (MODE === 'mission') {
       if (await walk(() => page.svc('RevivalSystem', (s, g, c) => s.allStatues().find((o) => o.characterId === c).discovered, sl.id), 20)) got++;
     }
     await wait(3000);
-    const status = id ? await page.svc('RevivalSystem', (s, g, i) => s.missionStatus(i), id) : 'no region mission';
+    const status = id ? await page.svc('RevivalSystem', (s, g, i) => s.missionStatus(i), id) : 'mission covered by g18-silverflow';
     check(`${region}: sleepers found by walking${id ? `, ${id} completes` : ''}`, got === (need || 1) && (!id || status === 'completed'), `found ${got}, ${status}`);
   }
 } else if (MODE === 'predator') {
