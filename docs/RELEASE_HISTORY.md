@@ -1,16 +1,12 @@
 # EMBERWAKE — Release Documentation Map
 
-Use these files for the current v0.6.1 status:
+Use `../STATUS.md` and `RELEASE_VERIFICATION.md` for the current v0.8.0 release-candidate status. Older version reports are historical records, not current release certification:
 
-- `EMBERWAKE-v0.6.1-REPAIR-REPORT.md` — current patch scope, integrity audit and limitations.
-- `EMBERWAKE-v0.6.0-RELEASE-REPORT.md` — original experimental multiplayer scope and limitations.
-- `TEST_REPORT.md` — exact checks performed and checks still blocked.
-- `FEATURE_REGISTRY.md` — current system-by-system completeness status.
-- `multiplayer/DUO_COOP.md` — manual WebRTC setup, supported shared actions, safety and test checklist.
-- `BASELINE_AUDIT.md` — source inventory and original audit findings.
-- `IMPLEMENTATION_ROADMAP.md` — remaining ordered development gates.
-- `WINDOWS_11_SETUP.md` — setup and verification instructions.
-- `../ASSET_LICENSES.md` and `../ASSET_CREDITS.md` — asset/dependency licence notes.
+- `../README.md` — project overview and setup.
+- `RELEASE_VERIFICATION.md` — exact release checks, outstanding gates and manual verification requirements.
+- `../ASSET_LICENSES.md` — third-party asset licence notes.
+- `history/` — archived implementation reports and earlier verification snapshots.
+
 
 ## Release history
 
@@ -20,7 +16,7 @@ Use these files for the current v0.6.1 status:
 - v0.4.0: fresh-journey save reset integration repair.
 - v0.3.2: supplied Phase 1 checkpoint.
 
-Earlier handoffs and reports are historical. In case of conflict, use the current v0.6.1 repair report, test report and feature registry.
+All entries below v0.8.0 are historical. In case of conflict, use the root `STATUS.md` and this branch's `RELEASE_VERIFICATION.md`.
 
 
 ## v0.6.2 — Phase 1 shell foundation
