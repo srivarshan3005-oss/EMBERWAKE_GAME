@@ -463,9 +463,11 @@ export class Phase6WorldModule implements GameModule, Saveable, Phase6WorldServi
     const port = this.findPortAtWater(this.boatX, this.boatZ, 12);
     if (port && this.boatSpeed < 1.35 && this.world.isWater(port.x, port.z)) {
       if (this.dockedId !== port.id) {
+        // Docking records the nearby harbour but must not teleport the vessel. In particular,
+        // restoring a save while already inside the harbour radius must preserve the exact
+        // saved boat position instead of snapping it several metres to the port marker.
         this.dockedId = port.id;
-        this.boatX = port.x; this.boatZ = port.z; this.boatSpeed = 0;
-        this.boatYaw = port.angle + Math.PI;
+        this.boatSpeed = 0;
         this.ctx.events.emit('ui:toast', { message: `Docked at ${port.name}. Press E to disembark or open Expeditions to transfer cargo.`, kind: 'success' });
       }
     } else if (this.dockedId && (!port || port.id !== this.dockedId || this.boatSpeed > 1.6)) this.dockedId = null;
