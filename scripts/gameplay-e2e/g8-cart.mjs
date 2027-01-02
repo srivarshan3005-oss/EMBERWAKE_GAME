@@ -17,7 +17,7 @@ const fillPack = () => gp((s) => {
   for (const x of [...inv.getSlots()]) if (x) { const max = s.items.get(x.itemId).stackSize; if (x.count < max) inv.add(x.itemId, max - x.count); }
   inv.overflow = had;
 });
-const emptyStone = () => gp((s) => { for (const stack of [...s.inventory.getSlots()]) if (stack) s.inventory.remove(stack.itemId, stack.count); return true; });
+const emptyStone = () => gp((s) => { for (const stack of [...s.inventory.getSlots()]) if (stack && Number.isInteger(stack.count) && stack.count > 0) s.inventory.remove(stack.itemId, stack.count); return true; });
 const hint = () => page.evaluate(() => { const e = document.querySelector('.ew-hint'); return e && getComputedStyle(e).display !== 'none' ? { key: e.querySelector('b')?.textContent, text: e.textContent } : null; });
 const boot = async (resume) => {
   await clickContains(page, 'SURVIVAL MODE'); await wait(500); await clickContains(page, resume ? 'RESUME OPERATION' : 'DEPLOY');
