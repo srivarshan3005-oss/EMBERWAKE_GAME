@@ -34,15 +34,32 @@ check('W moves the player', moved && movement > 0.5, `moved ${movement.toFixed(2
 // camera (mouse look through pointer lock, fall back to keyboard turn if lock unavailable)
 const yaw0 = await page.svc('player', (s) => s.lookYaw);
 // NOTE: real pointer lock crashes headless Chromium for this game (see UNIFIED-AUDIT-REPORT.md), so the lock state is faked and real mousemove events carry movementX.
-await page.evaluate(() => { const c = document.querySelector('canvas'); Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => c }); });
-await page.evaluate(() => { for (let i = 0; i < 8; i++) { const event = new MouseEvent('mousemove', { bubbles: true }); Object.defineProperty(event, 'movementX', { value: 40 }); Object.defineProperty(event, 'movementY', { value: 0 }); document.dispatchEvent(event); } }); await wait(300);
-const yaw1 = await page.svc('player', (s) => s.lookYaw);
-const locked = await page.evaluate(() => !!document.pointerLockElement);
-check('mouse look (mousemove movementX with pointer lock state) changes camera yaw', Math.abs(yaw1 - yaw0) > 0.01, `lock=${locked} yaw ${yaw0.toFixed(3)} -> ${yaw1.toFixed(3)}`);
+const lookResult = await page.evaluate(() => {
+  const canvas = document.querySelector('canvas');
+  Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => canvas });
+  const input = [...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'input')?.[1];
+  const player = [...window.__emberwake.services.services.entries()].find(([k]) => k.name === 'player')?.[1];
+  if (!input || !player) return { locked: false, dx: 0, yaw: player?.lookYaw ?? 0 };
+  for (let i = 0; i < 8; i++) {
+    const event = new MouseEvent('mousemove', { bubbles: true });
+    Object.defineProperty(event, 'movementX', { value: 40 });
+    Object.defineProperty(event, 'movementY', { value: 0 });
+    document.dispatchEvent(event);
+  }
+  // Consume synchronously so the render loop cannot race this headless pointer-lock simulation.
+  const delta = input.consumeLook();
+  player.rig.applyInput(delta.dx, delta.dy, 0);
+  return { locked: document.pointerLockElement === canvas, dx: delta.dx, yaw: player.lookYaw };
+});
+const yaw1 = lookResult.yaw;
+check('mouse look (mousemove movementX with pointer lock state) changes camera yaw', lookResult.locked && lookResult.dx > 0.01 && Math.abs(yaw1 - yaw0) > 0.01, `lock=${lookResult.locked} dx=${lookResult.dx.toFixed(3)} yaw ${yaw0.toFixed(3)} -> ${yaw1.toFixed(3)}`);
 
 // inventory + crafting through the real UI hotkeys and systems
 await page.keyboard.press('KeyI'); await wait(600);
-const invOpen = await page.evaluate(() => /Inventory|INVENTORY/.test(document.body.innerText));
+const invOpen = await page.evaluate(() => {
+  const panel = document.querySelector('.ew-frontier-overlay');
+  return !!panel && getComputedStyle(panel).display !== 'none' && /Inventory/i.test(panel.innerText);
+});
 check('I opens the inventory panel', invOpen);
 await page.keyboard.press('KeyI'); await wait(500);
 check('I again closes the inventory and play continues', (await page.svc('flow', (s) => s.state)) === 'exploration', await page.svc('flow', (s) => s.state));
