@@ -1,4 +1,5 @@
 import { createToken } from '@/core/ServiceRegistry';
+import { ADJACENT_SLEEPER_M, E_TIER } from '@/interaction/priority';
 import type { GameContext, GameModule, FrameInfo } from '@/shared/contracts/module';
 import type { Saveable } from '@/shared/contracts/save';
 import type { Interactable } from '@/shared/contracts/interaction';
@@ -359,7 +360,7 @@ export class CharacterModule implements GameModule, Saveable, CharacterApi {
     if (stone) {
       const st = this.petrified.statusOf(stone.id);
       const prompt = st === 'examined' ? `Revive ${stone.name}` : `Examine petrified ${st === 'hidden' ? 'human' : stone.name}`;
-      out.push({ id: `character:${stone.id}`, position: pos(stone.x, stone.z), radius: 4.6, prompt, priority: 8, onInteract: () => (st === 'examined' ? this.tryRevive(stone) : this.startExamine(stone)) });
+      out.push({ id: `character:${stone.id}`, position: pos(stone.x, stone.z), radius: 4.6, prompt, priority: Math.hypot(stone.x - px, stone.z - pz) <= ADJACENT_SLEEPER_M ? E_TIER.adjacentSleeper : E_TIER.sleeper, onInteract: () => (st === 'examined' ? this.tryRevive(stone) : this.startExamine(stone)) });
     }
 
     const cache = this.exploration.searchableNear(px, pz);
