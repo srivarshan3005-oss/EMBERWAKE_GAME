@@ -2,6 +2,15 @@
 
 This file describes the open PR #7 candidate, not the deployed `main` branch. The candidate is not merged or deployed. The earlier candidate commit passed the configured GitHub Actions checks; the latest documentation commit is undergoing a new CI run. CI does not run the browser gameplay or co-op E2E suites.
 
+## Latest verification (combine/s6) - supersedes older sections below
+- Static: integrity, tsc, lint, build OK. Vitest 151 files / 1404 tests. Server 24/24.
+- Gameplay E2E: 22 files, 279 checks, 0 failed. Region coverage mission, predator (6/6) and water modes pass.
+- Co-op: all 14 files pass (t6 needs a small viewport, E2E_VW/E2E_VH, on a software renderer).
+- Staged revival: revive 13/13, verify 10/10, skiff 8/8. Mobile audit 844x390 and 390x844: no issues.
+- Fixed: the double-tap zoom guard cancelled button clicks made within 300 ms.
+- Open, intermittent: one t7 push-to-talk failure (cause unknown); t6 late joiner sometimes exceeds the 120 s load limit.
+- Not verified: physical phones, two home networks, real GPU/4K, a human play-through. PR unmerged, so the public site does not include this.
+
 ## Candidate changes in PR #7
 - Adds join by invite link (`?room=CODE`), the Silverflow region mission, save recovery, remote-avatar placement handling, and panel keyboard/layering fixes.
 - The supplied development report records 1401 unit tests, 24 server tests, and selected browser E2E passes. These counts and selected E2E results are report-provided; the GitHub CI job independently confirms its configured checks passed.
