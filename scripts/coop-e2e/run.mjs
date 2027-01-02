@@ -12,7 +12,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const filter = process.argv[2] ?? '';
 let preview = null;
-const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+const viteCli = path.join(root, 'node_modules', 'vite', 'bin', 'vite.js');
+const tscCli = path.join(root, 'node_modules', 'typescript', 'bin', 'tsc');
 
 async function waitFor(url, ms = 30_000) {
   const t0 = Date.now();
@@ -23,12 +24,17 @@ async function waitFor(url, ms = 30_000) {
 if (!process.env.E2E_URL) {
   if (!fs.existsSync(path.join(root, 'dist', 'index.html'))) {
     console.log('[e2e] no dist/ found: running `npm run build` …');
-    const b = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], { cwd: root, stdio: 'inherit', shell: process.platform === 'win32', windowsHide: true });
-    if (b.status !== 0) { console.error('[e2e] build failed'); process.exit(1); }
+    const tsc = spawnSync(process.execPath, [tscCli, '--noEmit'], { cwd: root, stdio: 'inherit', windowsHide: true });
+    if (tsc.status !== 0) { console.error('[e2e] TypeScript check failed'); process.exit(1); }
+    const build = spawnSync(process.execPath, [viteCli, 'build'], { cwd: root, stdio: 'inherit', windowsHide: true });
+    if (build.status !== 0) { console.error('[e2e] Vite build failed'); process.exit(1); }
   }
-  preview = spawn(npx, ['vite', 'preview', '--port', '4173', '--strictPort', '--host', 'localhost'], { cwd: root, stdio: 'ignore', shell: process.platform === 'win32', windowsHide: true });
+  preview = spawn(process.execPath, [viteCli, 'preview', '--port', '4173', '--strictPort', '--host', 'localhost'], { cwd: root, stdio: 'ignore', windowsHide: true });
+  preview.on('error', (error) => console.error(`[e2e] preview process failed: ${error.message}`));
+  const stopPreview = () => { if (preview && preview.exitCode === null && !preview.killed) preview.kill(); };
+  process.once('exit', stopPreview);
   process.env.E2E_URL = 'http://localhost:4173';
-  if (!(await waitFor(process.env.E2E_URL))) { console.error('[e2e] preview server did not start'); preview.kill(); process.exit(1); }
+  if (!(await waitFor(process.env.E2E_URL))) { console.error('[e2e] preview server did not start'); stopPreview(); process.exit(1); }
 }
 console.log(`[e2e] game under test: ${process.env.E2E_URL}`);
 
@@ -43,6 +49,6 @@ for (const f of files) {
   pass += p; fail += x;
   if (r.status !== 0 || x > 0) { failed.push(f); if (x === 0) fail++; }
 }
-preview?.kill();
+if (preview && preview.exitCode === null && !preview.killed) preview.kill();
 console.log(`\n[e2e] ${files.length} scenario files · ${pass} checks passed · ${fail} failed${failed.length ? ` · failing: ${failed.join(', ')}` : ''}`);
 process.exit(fail ? 1 : 0);

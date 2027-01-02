@@ -1,0 +1,31 @@
+name: Gameplay browser E2E
+
+on:
+  push:
+    branches: ['fix/r3-release-gates']
+  pull_request:
+    branches: [main]
+
+jobs:
+  gameplay:
+    name: g1-g17 real-browser gameplay
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Build production bundle
+        run: npm run build
+      - name: Run gameplay scenarios
+        env:
+          E2E_EXTRA_ARGS: --enable-webgl --use-gl=angle --use-angle=swiftshader
+        run: npm run test:gameplay

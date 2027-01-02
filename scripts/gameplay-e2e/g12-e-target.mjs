@@ -50,5 +50,19 @@ check('both adjacent: the prompt names the sleeper', /Examine the petrified huma
 await press();
 after = await state();
 check('E examines the adjacent sleeper and gathers nothing', after.locked && after.items === before.items, JSON.stringify({ locked: after.locked }));
+// Story sleepers (named, CharacterModule) follow the same distance tiers as revival sleepers.
+await page.evaluate(() => window.__emberwake.modules.registered.find((m) => m.panel?.close && m.system?.allStatues).panel.close()); await wait(800); // shortcut: close the sleeper panel
+await moveSleeper(40); // setup: get the revival sleeper out of reach
+// The first node is used up by now, so pick a fresh one.
+const node2 = await gp((s, g, a) => { const all = s.resources.getNodesNear({ x: 0, y: 0, z: 0 }, 400); const n = all.find((c) => !s.resources.getDef(c.defId).tool && Math.hypot(c.position.x - a.x, c.position.z - a.z) > 20 && Math.hypot(c.position.x, c.position.z) > 40 && all.every((b) => b === c || Math.hypot(c.position.x - b.position.x, c.position.z - b.position.z) > 8)); return n ? { x: n.position.x, y: n.position.y, z: n.position.z, name: s.resources.getDef(n.defId).name } : null; }, node);
+check('found a second resource node', !!node2);
+const moveStory = (dz) => page.evaluate((a) => { const d = window.__emberwake.modules.registered.find((m) => m.petrified).petrified.defs[0]; d.x = a.x; d.z = a.z; return d.name; }, { x: node2.x, z: node2.z + dz });
+const stand2 = () => page.svc('player', (s, g, a) => { s.teleportTo(a.x, a.z + 1.5, a.y + 1); s.rig.yaw = 0; }, node2);
+await moveStory(-2.6); await stand2(); await wait(1500); await dismissStory(page); await wait(400);
+before = await state();
+check('node beside you, story sleeper farther off: the prompt names the node', before.prompt.includes(node2.name), before.prompt);
+const storyName = await moveStory(-0.8); await stand2(); await wait(1500); await dismissStory(page); await wait(400);
+before = await state();
+check('story sleeper adjacent: the prompt is the story sleeper', /Examine petrified /.test(before.prompt), `${storyName}: ${before.prompt}`);
 check('no page errors', problems.length === 0, problems.join(';'));
 await env.close();

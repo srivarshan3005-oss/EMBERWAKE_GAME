@@ -19,11 +19,14 @@ const CSS = `
 .ew-dlg-choices .ew-btn{min-width:0;width:100%;text-align:left;font-size:15px;min-height:44px;padding:10px 14px}
 .ew-dlg-choices .ew-btn[disabled]{opacity:.45;cursor:not-allowed}
 .ew-dlg-hint{display:block;font:italic 12px system-ui;opacity:.7;margin-top:2px}
-.ew-trk{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:calc(max(10px,env(safe-area-inset-top,0px)) + 54px);z-index:30;max-width:min(280px,46vw);padding:8px 10px;display:none;flex-direction:column;gap:4px;font:12px/1.35 system-ui;color:#eef6f8;pointer-events:none}
+.ew-trk{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:calc(max(10px,env(safe-area-inset-top,0px)) + 54px);z-index:24;max-width:min(280px,46vw);padding:8px 10px;display:none;flex-direction:column;gap:4px;font:12px/1.35 system-ui;color:#eef6f8;pointer-events:none}
 .ew-trk b{font-size:12px;letter-spacing:.06em;color:#f2c49d}
 .ew-trk .ew-trk-row{display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto}
 .ew-trk .ew-btn{min-width:44px;min-height:44px;padding:6px 10px;font-size:12px}
-.ew-trk-flash{color:#9fe3b0;font-weight:700}`;
+.ew-trk-flash{color:#9fe3b0;font-weight:700}
+/* Touch screens: sit below the button rows (one row in landscape, two in portrait) so it never covers them. */
+@media(pointer:coarse){.ew-trk{top:calc(max(10px,env(safe-area-inset-top,0px)) + 106px)}}
+@media(pointer:coarse) and (orientation:portrait){.ew-trk{top:calc(max(10px,env(safe-area-inset-top,0px)) + 156px)}}`;
 
 const REMOTE_WAIT_MS = 6000;
 

@@ -1,4 +1,4 @@
-import { setup, check, wait, startPair, modOf, mp, errors } from './lib.mjs';
+import { setup, check, wait, startPair, modOf, mp, errors , dismissStory } from './lib.mjs';
 const env = await setup();
 const { host, guests: [guest], code } = await startPair(env);
 const vstate = (p) => modOf(p, (m) => ({ mic: m.voice.mic, perm: m.voice.permission, ptt: m.voice.pushToTalk, links: m.voice.peerStates().map((x) => [x.link, x.mic, x.speaking]) }));
@@ -65,6 +65,9 @@ await host.goto('about:blank'); await wait(3500);
 check('guest is told the session ended and keeps playing (phase playing)', (await guest.svc('game', (s) => s.phase)) === 'playing' && (await mp(guest, (s) => s.state)) !== 'connected');
 const crafted = await guest.svc('GameplayApi', (s) => { s.inventory.add('plant_fiber', 6); return s.crafting.enqueue('rope'); });
 check('offline fallback: crafting runs locally again (proxy removed)', crafted.ok === true && crafted.queueId >= 0, JSON.stringify(crafted));
+// Once alone, the guest gets the unwatched story scene, which holds the controls until clicked through.
+await dismissStory(guest);
+for (let i = 0; i < 10 && await guest.svc('player', (s) => s.controlsLocked); i++) { await wait(500); await dismissStory(guest); }
 const pos0 = await guest.svc('player', (s) => [s.position.x, s.position.z]); await guest.keyboard.down('KeyD');
 let pos1 = pos0; for (let i = 0; i < 12 && Math.hypot(pos1[0] - pos0[0], pos1[1] - pos0[1]) <= 0.3; i++) { await wait(500); pos1 = await guest.svc('player', (s) => [s.position.x, s.position.z]); }
 await guest.keyboard.up('KeyD');

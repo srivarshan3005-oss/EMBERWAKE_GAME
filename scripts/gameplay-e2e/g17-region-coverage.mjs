@@ -28,7 +28,7 @@ if (MODE === 'mission') {
       if (await walk(() => page.svc('RevivalSystem', (s, g, c) => s.allStatues().find((o) => o.characterId === c).discovered, sl.id), 20)) got++;
     }
     await wait(3000);
-    const status = id ? await page.svc('RevivalSystem', (s, g, i) => s.missionStatus(i), id) : 'no region mission';
+    const status = id ? await page.svc('RevivalSystem', (s, g, i) => s.missionStatus(i), id) : 'mission covered by g18-silverflow';
     check(`${region}: sleepers found by walking${id ? `, ${id} completes` : ''}`, got === (need || 1) && (!id || status === 'completed'), `found ${got}, ${status}`);
   }
 } else if (MODE === 'predator') {
@@ -47,12 +47,13 @@ if (MODE === 'mission') {
     check(`${region}: predator attacks`, hurt, `${cat.sp} ${before.toFixed(0)} -> ${(await hp()).toFixed(0)}`);
   }
 } else {
+  // Dive spots need more than 2 m: in shallower water the head stays above the surface and breath never drops.
   for (const region of ['endless_coast', 'silverflow_basin']) {
     const shore = await page.svc('world', (w, g, region) => {
       const c = region === 'endless_coast' ? [0, 860] : [620, 300];
       for (let r = 0; r < 500; r += 4) for (let k = 0; k < 32; k++) {
         const a = (k / 32) * Math.PI * 2, at = (d) => [c[0] + Math.cos(a) * d, c[1] + Math.sin(a) * d];
-        if (!w.isWater(...at(r)) && w.getRegionAt(...at(r + 12)) === region && [6, 9, 12, 16].every((m) => w.waterLevel - w.getHeightAt(...at(r + m)) > 1.4)) return { x: at(r)[0], z: at(r)[1], tx: at(r + 16)[0], tz: at(r + 16)[1] };
+        if (!w.isWater(...at(r)) && w.getRegionAt(...at(r + 12)) === region && [6, 9, 12, 16].every((m) => w.waterLevel - w.getHeightAt(...at(r + m)) > 2.2)) return { x: at(r)[0], z: at(r)[1], tx: at(r + 16)[0], tz: at(r + 16)[1] };
       }
       return null;
     }, region);

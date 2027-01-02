@@ -43,7 +43,8 @@ const prompt = () => page.evaluate(() => { const e = document.querySelector('.ew
 async function approach(site, name) {
   for (let k = 0; k < 12; k++) {
     const a = (k / 12) * Math.PI * 2; const r = k % 2 ? 2.2 : 1.5;
-    await page.svc('player', (s, g, p) => s.teleportTo(p.x, p.z, p.y), { x: site.x + Math.cos(a) * r, z: site.z + Math.sin(a) * r, y: site.y + 2 });
+    // Face the building, as a player would: a node behind you no longer competes for E.
+    await page.svc('player', (s, g, p) => { s.teleportTo(p.x, p.z, p.y); s.rig.yaw = p.yaw; }, { x: site.x + Math.cos(a) * r, z: site.z + Math.sin(a) * r, y: site.y + 2, yaw: Math.atan2(Math.cos(a), Math.sin(a)) });
     await wait(600); if ((await prompt()).includes(name)) return true;
   }
   return false;

@@ -10,6 +10,7 @@ export const UI_CSS = `
 /* Keyboard focus must always be visible (WCAG 2.4.7): one consistent ring for every interactive control. */
 .ew-btn:focus-visible,.ew-input:focus-visible,.ew-screen button:focus-visible,.ew-screen input:focus-visible,.ew-screen select:focus-visible,.ew-screen [tabindex]:focus-visible,.ew-map canvas:focus-visible,.ew-map-zoom button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
 .ew-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,a,label,summary,[role=button]{touch-action:manipulation}
 .ew-btn[disabled]{opacity:.4;cursor:not-allowed}
 .ew-toasts{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center}
 .ew-toast{padding:9px 16px;font-size:14px;animation:ewfade 3.2s forwards}
@@ -76,6 +77,8 @@ export const UI_CSS = `
 .ew-frontier-overlay>div:nth-child(2){flex:0 0 auto;min-height:48px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;touch-action:pan-x}
 .ew-frontier-overlay>div:last-child{flex:1 1 auto;min-height:0;height:auto!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 @media(max-width:600px){.ew-frontier-overlay{inset:2vh 2vw!important;border-radius:12px}.ew-frontier-overlay .ew-btn{min-height:44px;touch-action:manipulation}.ew-frontier-overlay>div:first-child{padding:8px 10px!important}.ew-frontier-overlay>div:first-child strong{font-size:10px!important}.ew-frontier-overlay>div:nth-child(2){padding:6px!important}.ew-frontier-overlay>div:nth-child(2) .ew-btn{font-size:11px!important;padding:8px 10px!important}.ew-frontier-overlay>div:last-child{padding:10px!important}}
+/* Touch screens: nothing tappable is smaller than 44 px, whatever a panel's own style says. */
+@media(pointer:coarse){button{min-width:44px!important;min-height:44px!important}}
 @media(max-height:460px){.ew-action-pad{--touch-size:clamp(44px,11vmin,50px);gap:4px}.ew-system-pad{top:max(6px,env(safe-area-inset-top,0px));left:max(6px,env(safe-area-inset-left,0px))}.ew-tbtn--pause,.ew-tbtn--menu,.ew-tbtn--quick-build,.ew-tbtn--quick-character{height:38px;min-height:38px}.ew-frontier-overlay{inset:1vh 1vw!important}.ew-frontier-overlay>div:first-child{padding:5px 8px!important}.ew-frontier-overlay>div:nth-child(2){min-height:40px}.ew-frontier-overlay>div:last-child{padding:8px!important}}
 @media(orientation:portrait) and (max-width:600px){.ew-action-pad{--touch-size:clamp(46px,11vmin,56px);right:max(8px,env(safe-area-inset-right,0px));bottom:max(8px,env(safe-area-inset-bottom,0px))}}
 

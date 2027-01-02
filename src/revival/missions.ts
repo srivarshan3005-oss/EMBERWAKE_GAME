@@ -100,6 +100,9 @@ const SIDE: MissionDef[] = [
 ];
 
 const EXPLORE: MissionDef[] = [
+  { id: 'exp_silverflow', title: 'Along the Silverflow', category: 'exploration', giver: 'Journal', requires: ['main_hands'],
+    text: 'Follow the river basin. People worked these banks once, and some of them are standing there still.', outro: 'Channels, reeds and patient stone faces, all marked on the map.',
+    objectives: [o({ kind: 'discover', count: 2, label: 'Find 2 sleepers in Silverflow Basin', region: 'silverflow_basin' })], reward: { knowledge: 6, reputation: 4 } },
   { id: 'exp_survey_plains', title: 'Survey the Plains', category: 'exploration', giver: 'Journal', requires: ['main_sleepers'],
     text: 'Walk the wide plains and note any figures standing in the grass.', outro: 'You return with a notebook full of coordinates.',
     objectives: [o({ kind: 'discover', count: 1, label: 'Find a sleeper on the Sunken Plains', region: 'sunken_plains' })], reward: { knowledge: 4, reputation: 3 } },

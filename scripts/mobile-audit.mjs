@@ -12,6 +12,7 @@ for (const [w, h] of [[844, 390], [390, 844]]) {
   await page.waitForTimeout(14000); // without ?debug=1 the game exposes no hook, and debug stays off
   await page.waitForTimeout(6000);
   for (let i = 0; i < 12; i++) { const b = page.locator('button:visible', { hasText: /^(skip|continue|close|next)/i }).first(); if (!(await b.count())) break; await b.tap().catch(() => {}); await page.waitForTimeout(500); }
+  for (let i = 0; i < 20 && await page.getByText("click to continue").first().isVisible().catch(() => false); i++) { await page.getByText("click to continue").first().tap().catch(() => {}); await page.waitForTimeout(700); }
   const r = await page.evaluate(() => {
     const list = [...document.querySelectorAll('button,[role="button"]')].map((e) => ({ e, r: e.getBoundingClientRect(), n: (e.getAttribute('aria-label') || e.textContent || e.className).trim().slice(0, 18) }))
       .filter(({ e, r }) => r.width && r.height && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button,[role="button"]') === e);
@@ -20,7 +21,7 @@ for (const [w, h] of [[844, 390], [390, 844]]) {
     const off = list.filter(({ r }) => r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).map(({ n }) => n);
     return { buttons: list.length, small, over, off };
   });
-  console.log(`${w}x${h}`, JSON.stringify(r));
+  console.log(`${w}x${h}`, JSON.stringify(r)); if (!r.buttons) { console.log(`FAIL ${w}x${h} measured no buttons`); process.exitCode = 1; }
   await page.screenshot({ path: `/tmp/m${w}.png` });
   if (w === 844) {
     const sw = await page.evaluate(async () => { const m = await (await fetch(document.querySelector('link[rel=manifest]').href)).json(); const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 8000))]); return { display: m.display, icons: m.icons.map((i) => i.sizes).join(), sw: !!reg?.active }; });

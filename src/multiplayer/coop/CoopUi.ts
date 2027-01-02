@@ -1,3 +1,4 @@
+import { inviteLink } from '../inviteLink';
 import type { CoopApi, PlayerRow } from './CoopApi';
 import { MARKER_COLOR, MARKER_LABEL } from './Markers';
 import { MARKER_KINDS, type MarkerKind } from '../DuoProtocol';
@@ -306,7 +307,7 @@ export class CoopUi {
     const room = s?.room;
     if (room && a.net.mode === 'room') {
       items.push(h('div', { class: 'card' }, h('h3', {}, `ROOM ${room.code}`),
-        h('div', { class: 'row' }, btn('Copy room code', () => { void this.copy(room.code); }), h('span', { class: 'pill' }, `${room.members.length}/${room.maxPlayers} players`), h('span', { class: 'pill' }, room.state === 'playing' ? 'IN PLAY' : 'LOBBY'),
+        h('div', { class: 'row' }, btn('Copy room code', () => { void this.copy(room.code); }), btn('Copy invite link', () => { void this.copy(inviteLink(location.href, room.code)); }), h('span', { class: 'pill' }, `${room.members.length}/${room.maxPlayers} players`), h('span', { class: 'pill' }, room.state === 'playing' ? 'IN PLAY' : 'LOBBY'),
           h('span', { class: 'pill' }, room.public ? 'PUBLIC' : 'PRIVATE')),
         h('p', {}, room.members.map((m) => `${m.name}${m.isHost ? ' (host)' : ''}${m.connected ? '' : ' — reconnecting'}`).join(' · '))));
     }

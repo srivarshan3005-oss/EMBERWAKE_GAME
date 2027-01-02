@@ -121,7 +121,8 @@ async function build(bpName, bpId) {
   }
   if (!site) return { ok: existing.some((x) => x.complete) };
   await clickThroughCutscene();
-  await tp(site.x + 1.4, site.z, site.y + 2); await wait(1300);
+  await tp(site.x + 1.4, site.z, site.y + 2);
+  await page.svc("player", (s) => { s.rig.yaw = Math.PI / 2; }); await wait(1300); // face the site (it is west of us): targets behind you are ignored
   for (let i = 0; i < 40 && left() > 5; i++) {
     await page.keyboard.press('KeyE'); await wait(450);
     if (i % 8 === 7) { const note = await researchTick(); if (note) log(note); await clickThroughCutscene(); }
