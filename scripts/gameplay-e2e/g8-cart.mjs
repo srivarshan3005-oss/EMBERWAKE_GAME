@@ -17,7 +17,7 @@ const fillPack = () => gp((s) => {
   for (const x of [...inv.getSlots()]) if (x) { const max = s.items.get(x.itemId).stackSize; if (x.count < max) inv.add(x.itemId, max - x.count); }
   inv.overflow = had;
 });
-const emptyStone = () => gp((s) => { const count = s.inventory.count('stone'); return count > 0 ? s.inventory.remove('stone', count) : true; });
+const emptyStone = () => gp((s) => { for (const stack of [...s.inventory.getSlots()]) if (stack) s.inventory.remove(stack.itemId, stack.count); return true; });
 const hint = () => page.evaluate(() => { const e = document.querySelector('.ew-hint'); return e && getComputedStyle(e).display !== 'none' ? { key: e.querySelector('b')?.textContent, text: e.textContent } : null; });
 const boot = async (resume) => {
   await clickContains(page, 'SURVIVAL MODE'); await wait(500); await clickContains(page, resume ? 'RESUME OPERATION' : 'DEPLOY');
@@ -51,7 +51,7 @@ const packFull = await packTotal(); const loadBefore = (await cart()).load;
 // Keep clear of petrified sleepers: E beside one opens its panel instead of gathering.
 const sleepers = await page.svc('RevivalSystem', (s) => s.allStatues().map((x) => ({ x: x.position.x, z: x.position.z })));
 const node = await gp((s, g, statues) => { for (const r of [40, 90, 160]) for (const n of s.resources.getNodesNear({ x: 0, y: 0, z: 0 }, r)) { const d = s.resources.getDef(n.defId); if (!d.tool && /Berry|Fibrous|Legume|Tuber|Herb/.test(d.name) && statues.every((p) => Math.hypot(p.x - n.position.x, p.z - n.position.z) > 9)) return { x: n.position.x, y: n.position.y, z: n.position.z, name: d.name }; } return null; }, sleepers);
-await page.svc('player', (s, g, a) => s.teleportTo(a.x + 1.2, a.z, a.y + 2), node); await wait(1200);
+await page.svc('player', (s, g, a) => { s.teleportTo(a.x + 1.2, a.z, a.y + 2); const dx = a.x - s.position.x; const dz = a.z - s.position.z; s.rig.yaw = Math.atan2(-dx, -dz); }, node); await wait(1200);
 // Stop as soon as it lands: a used-up patch hands E to whatever else is nearby.
 const why = () => page.evaluate((n) => { const g = window.__emberwake; const sv = (k) => [...g.services.services.entries()].find(([t]) => t.name === k)?.[1]; const p = sv('player'); const f = sv('interaction').getFocused(); const gp = sv('GameplayApi'); return { node: n, focus: f && [f.id, f.prompt, f.priority], at: [p.position.x, p.position.y, p.position.z].map((v) => +v.toFixed(1)), swim: p.swimming, locked: p.controlsLocked, near: gp.resources.getNodesNear(p.position, 6).map((x) => [x.defId, +Math.hypot(x.position.x - p.position.x, x.position.z - p.position.z).toFixed(1)]), toasts: [...document.querySelectorAll('.ew-toast')].map((e) => e.textContent.slice(0, 80)) }; }, node);
 for (let i = 0; i < 4 && (await cart()).load <= loadBefore; i++) {
@@ -61,7 +61,7 @@ for (let i = 0; i < 4 && (await cart()).load <= loadBefore; i++) {
 const loadAfter = (await cart()).load; const packAfter = await packTotal();
 check(`full pack: gathering ${node?.name} with E puts the yield in the cart`, loadAfter > loadBefore, `cart ${loadBefore} -> ${loadAfter}`);
 check('...and the backpack total did not change (no duplication)', packAfter === packFull, `${packFull} -> ${packAfter}`);
-check('hint shows the cart load', new RegExp(`Unload handcart \\(${loadAfter} item`).test((await hint())?.text ?? ''), JSON.stringify(await hint()));
+check('hint shows the cart load', ((await hint())?.text ?? '').includes(`Unload handcart (${loadAfter} item`), JSON.stringify(await hint()));
 const cap = await mod('transport', (m) => { let max = 0; for (const s of m.cartInventory.getSlots()) if (s) max += s.count; return { slots: m.cartInventory.slotCount, load: max }; });
 check('the cart has a hard capacity of 16 slots', cap.slots === 16, JSON.stringify(cap));
 
