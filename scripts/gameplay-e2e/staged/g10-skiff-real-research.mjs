@@ -14,8 +14,10 @@ check('Woodworking is researched in this save', await page.svc('GameplayApi', (s
 check('the research table exists (the station the tech needs)', await page.svc('GameplayApi', (s) => s.construction.getAll().some((x) => x.blueprintId === 'research_table' && x.complete)));
 const b0 = await mod((m) => ({ x: m.boatX, z: m.boatZ, aboard: m.aboard }));
 const shore = await page.svc('world', (s, g, a) => { for (const r of [3, 4, 5, 6, 7]) for (let i = 0; i < 36; i++) { const x = a.x + Math.cos(i / 36 * 6.283) * r; const z = a.z + Math.sin(i / 36 * 6.283) * r; if (!s.isWater(x, z) && s.getHeightAt(x, z) > s.waterLevel + 0.2) return { x, z, h: s.getHeightAt(x, z) }; } return null; }, b0);
-check('setup: a dry spot within boarding range of the skiff exists', !!shore, JSON.stringify({ boat: b0, shore }));
-await page.svc('player', (s, g, a) => s.teleportTo(a.x, a.z, a.h + 1), shore); await wait(1500);
+// The skiff can float more than 7 m from land; a player then swims to it, so fall back to a spot in the water beside it.
+const spot = shore ?? { x: b0.x + 2.5, z: b0.z, h: 0 };
+check('setup: a spot within boarding range of the skiff (dry land, else swimming)', Math.hypot(spot.x - b0.x, spot.z - b0.z) <= 7, JSON.stringify({ boat: b0, shore }));
+await page.svc('player', (s, g, a) => s.teleportTo(a.x, a.z, a.h + 1), spot); await wait(1500);
 await page.keyboard.press('KeyE'); await wait(1200);
 check('E boards the skiff (no API grant: the unlock came from the real research)', (await mod((m) => m.aboard)) === true);
 await page.keyboard.down('KeyW'); await page.keyboard.down('KeyA'); await wait(2500); await page.keyboard.up('KeyA'); await wait(2500); await page.keyboard.up('KeyW');
