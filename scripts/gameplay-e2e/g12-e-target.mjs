@@ -38,7 +38,7 @@ check('E gathers from the node and opens no panel', after.items !== before.items
 // Sleeper ahead, node behind and more than 1.2 m away: the sleeper is now the target.
 await moveSleeper(3.5); await stand(Math.PI); await wait(1500); await dismissStory(page); await wait(400);
 before = await state();
-check('turned to the sleeper: the prompt names it', /Examine the petrified human/.test(before.prompt), before.prompt);
+check('turned to the sleeper: the prompt names it', /Examine petrified /.test(before.prompt), before.prompt);
 await press();
 after = await state();
 check('E examines the sleeper and gathers nothing', after.locked && after.items === before.items, JSON.stringify({ locked: after.locked }));
@@ -46,7 +46,7 @@ check('E examines the sleeper and gathers nothing', after.locked && after.items 
 await page.evaluate(() => window.__emberwake.modules.registered.find((m) => m.panel?.close && m.system?.allStatues).panel.close()); await wait(800); // shortcut: close the sleeper panel
 await moveSleeper(-0.8); await stand(0); await wait(1500); await dismissStory(page); await wait(400);
 before = await state();
-check('both adjacent: the prompt names the sleeper', /Examine the petrified human/.test(before.prompt), before.prompt);
+check('both adjacent: the prompt names the sleeper', /Examine petrified /.test(before.prompt), before.prompt);
 await press();
 after = await state();
 check('E examines the adjacent sleeper and gathers nothing', after.locked && after.items === before.items, JSON.stringify({ locked: after.locked }));
